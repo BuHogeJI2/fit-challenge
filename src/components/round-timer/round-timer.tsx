@@ -53,7 +53,7 @@ export function RoundTimer() {
       const next = readFrame(active, elapsedAt(clock, Date.now()));
       const tone = cue(previous.current, next, active);
       previous.current = next;
-      if (tone && !document.hidden) signal(audio.current, tone, buzz);
+      if (tone && !document.hidden) signal(sound ? audio.current : null, tone, buzz);
       setFrame(next);
     };
     tick();
@@ -65,7 +65,7 @@ export function RoundTimer() {
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("pageshow", tick);
     };
-  }, [active, clock, stopped, complete, buzz]);
+  }, [active, clock, stopped, complete, buzz, sound]);
   useEffect(
     () => () => {
       void audio.current?.close().catch(() => undefined);
@@ -148,7 +148,7 @@ export function RoundTimer() {
               onClick={() => {
                 const current = Date.now();
                 if (stopped) {
-                  if (audio.current?.state === "suspended")
+                  if (sound && audio.current?.state === "suspended")
                     void audio.current.resume().catch(() => undefined);
                   adjust({ ...clock, since: current });
                 } else {

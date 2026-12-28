@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { saveWorkout } from "../db/workout.repo";
 import type { TDraft } from "./workout.types";
 
@@ -42,11 +42,5 @@ export function useDraft(original: TDraft, generation: number) {
     if (stopped.current) throw Error("Resolve the save error first.");
     return result;
   };
-  useEffect(() => {
-    if (!pending) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    addEventListener("beforeunload", warn);
-    return () => removeEventListener("beforeunload", warn);
-  }, [pending]);
   return { draft, update, pending, failure, retry, flush };
 }

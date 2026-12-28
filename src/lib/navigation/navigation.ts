@@ -19,6 +19,37 @@ const sections = new Map<string, string>();
 let progressSection = "/weight";
 export const getProgressPath = () => getSectionPath(progressSection);
 let observedPath: string | null = null;
+let allowNavigation: ((to: string) => boolean) | undefined;
+
+export function useUnsavedChanges(unsaved: boolean, message: string) {
+  const [path] = useAppLocation();
+  const search = useAppSearch();
+  useLayoutEffect(() => {
+    if (!unsaved) return;
+    const url = location.href;
+    const state = history.state;
+    const allow = (to: string) => parseAppHash(to).path === path || window.confirm(message);
+    allowNavigation = allow;
+    const navigation = "navigation" in window ? (window.navigation as EventTarget) : null;
+    const onHistory = (event: Event) => {
+      if ("navigationType" in event && event.navigationType !== "traverse") return;
+      if (allow(getAppPath())) return;
+      event.stopImmediatePropagation();
+      history.pushState(state, "", url);
+    };
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    if (navigation) navigation.addEventListener("currententrychange", onHistory, true);
+    else window.addEventListener("popstate", onHistory, true);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      allowNavigation = undefined;
+      navigation?.removeEventListener("currententrychange", onHistory, true);
+      window.removeEventListener("popstate", onHistory, true);
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [unsaved, message, path, search]);
+}
+
 const notify = () => {
   closing = false;
   if (observedPath) {
@@ -74,6 +105,7 @@ export const rememberView = (path = getAppPath()) => {
 
 /** Navigates within the hash and synchronously notifies the router. */
 export const navigateApp = (to: string, { replace = false, state = null }: TNavigationOptions = {}) => {
+  if (allowNavigation && !allowNavigation(to)) return;
   const current = getAppPath();
   const { path } = parseAppHash(current);
   if (

@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "wouter";
-import { navigateApp, useAppSearch } from "../../lib/navigation";
+import { navigateApp, useAppSearch, useUnsavedChanges } from "../../lib/navigation";
 import { useToday } from "../../lib/dates";
 import { listExercises, listSets } from "../../lib/db";
 import { createId } from "../../lib/db/record-fields";
@@ -81,11 +81,7 @@ function WorkoutEditor({ initial, generation, exercises, sets, revision }: IWork
   const done = rows.filter((row) => row.completed).length;
   const dirtyElsewhere = !pending && revision > draft.revision && !saving;
   const close = () => (history.state?.picker ? history.back() : navigateApp("/workout", { replace: true }));
-  useEffect(() => {
-    const guard = (event: BeforeUnloadEvent) => event.preventDefault();
-    if (failure) window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [failure]);
+  useUnsavedChanges(pending || !!failure, "Leave workout? Unsaved changes may be lost.");
 
   const finish = async (discard = false) => {
     if (saving || pending) return;
@@ -126,9 +122,7 @@ function WorkoutEditor({ initial, generation, exercises, sets, revision }: IWork
           {failure && <Button onClick={retry}>Retry save</Button>}
           <Button
             variant="outline"
-            onClick={() => {
-              if (!failure || confirm("Replace unsaved edits with the stored workout?")) location.reload();
-            }}
+            onClick={() => location.reload()}
           >
             Reload draft
           </Button>

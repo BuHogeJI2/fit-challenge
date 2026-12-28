@@ -80,6 +80,72 @@ test("a second editor cannot replace a saved draft, reload finishes it once", as
   });
 });
 
+test("failed workout edits survive cancelled navigation and retry", async ({ page }) => {
+  await button(page, "Start workout").click();
+  const name = input(page, "Workout name");
+  await name.fill("Original");
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await page.evaluate(async (path) => {
+    const { db } = await import(path);
+    const stop = () => {
+      db.drafts.hook("updating").unsubscribe(stop);
+      throw new DOMException("Storage full", "QuotaExceededError");
+    };
+    db.drafts.hook("updating", stop);
+  }, "/src/lib/db/index.ts");
+  await name.fill("Unsaved workout");
+  await expect(page.getByRole("alert")).toContainText("Storage full");
+  const today = page.getByRole("link", { name: "Today", exact: true });
+  const prompts: string[] = [];
+  page.on("dialog", async (dialog) => {
+    prompts.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await today.click();
+  await expect(name).toHaveValue("Unsaved workout");
+  await page.evaluate(() => history.back());
+  await expect.poll(() => prompts.length).toBe(2);
+  await expect(page).toHaveURL(/#\/workout$/);
+  await expect(name).toHaveValue("Unsaved workout");
+  await button(page, "Retry save").click();
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await today.click();
+  await expect(page).toHaveURL(/#\/today$/);
+  await button(page, "Resume workout · Unsaved workout").click();
+  await expect(name).toHaveValue("Unsaved workout");
+  expect(prompts).toHaveLength(2);
+});
+
+test("disabling timer sound after reset silences later rounds", async ({ page }) => {
+  await page.goto("/#/train/timer");
+  await page.clock.install({ time: new Date(2026, 11, 27, 15) });
+  let count = 0;
+  await page.exposeFunction("recordCue", () => count++);
+  await page.evaluate(() => {
+    const create = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      void (window as Window & typeof globalThis & { recordCue(): Promise<void> }).recordCue();
+      return create.call(this);
+    };
+  });
+  await input(page, "Preparation").fill("00:01");
+  await input(page, "Rounds").fill("1");
+  await input(page, "Round").fill("00:04");
+  await button(page, "Start timer").click();
+  await page.clock.fastForward(1200);
+  await expect.poll(() => count).toBeGreaterThan(0);
+  await button(page, "Reset").click();
+  await input(page, "Sound").uncheck();
+  const before = count;
+  await button(page, "Start timer").click();
+  await page.clock.fastForward(1200);
+  await button(page, "Pause").click();
+  await button(page, "Resume").click();
+  await page.clock.fastForward(4500);
+  await expect(button(page, "Skip")).toBeVisible();
+  expect(count).toBe(before);
+});
+
 test("a cooked portion retains its nutrient snapshot across reload", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 680 });
   await page.goto("/#/food");
