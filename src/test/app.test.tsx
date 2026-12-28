@@ -14,37 +14,38 @@ describe("App shell", () => {
     cleanup();
   });
 
-  it("redirects an empty route to weight", async () => {
+  it("redirects an empty route to Today", async () => {
     render(<App />);
 
-    expect(window.location.hash).toBe("#/weight");
-    expect(await screen.findByText("No weigh-ins yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Weight" })).toHaveAttribute(
+    expect(await screen.findByText("Log your first weight")).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/today");
+    expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute(
       "aria-current",
       "page",
     );
   });
 
-  it("redirects an unknown route to weight", () => {
+  it("redirects an unknown route to Today", async () => {
     window.location.hash = "#/nowhere";
     render(<App />);
+    await screen.findByText("Log your first weight");
 
-    expect(window.location.hash).toBe("#/weight");
+    expect(window.location.hash).toBe("#/today");
   });
 
   it("switches between modes", async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(screen.getByRole("link", { name: "Exercises" }));
+    await user.click(screen.getByRole("link", { name: "Train" }));
 
     expect(window.location.hash).toBe("#/exercises");
     expect(await screen.findByRole("group", { name: "Training view" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Exercises" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Train" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(screen.getByRole("link", { name: "Weight" })).not.toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Progress" })).not.toHaveAttribute(
       "aria-current",
     );
   });
@@ -89,15 +90,15 @@ describe("Section swipe boundaries", () => {
 
   afterEach(() => cleanup());
 
-  it("uses top tabs for sections and ignores swipes on main content", async () => {
+  it("uses bottom navigation for sections and ignores swipes on main content", async () => {
     await renderAt("#/weight", "No weigh-ins yet");
     swipe([600, 300], [480, 310]);
     expect(window.location.hash).toBe("#/weight");
-    await userEvent.setup().click(screen.getByRole("link", { name: "Exercises" }));
+    await userEvent.setup().click(screen.getByRole("link", { name: "Train" }));
     await screen.findByRole("group", { name: "Training view" });
     swipe([400, 300], [520, 290]);
     expect(window.location.hash).toBe("#/exercises");
-    await userEvent.setup().click(screen.getByRole("link", { name: "Weight" }));
+    await userEvent.setup().click(screen.getByRole("link", { name: "Progress" }));
     expect(await screen.findByText("No weigh-ins yet")).toBeInTheDocument();
   });
 });

@@ -8,6 +8,7 @@ export type TSetSheetState =
   | null;
 
 export interface ISetEntryFormProps {
+  chooseActivity?: () => void;
   exercise: TExercise;
   set: TSet | null;
   sets: TSet[];
@@ -32,6 +33,7 @@ export interface ISetEntryBodyProps extends Omit<ISetEntrySheetProps, "onClose">
 }
 
 export interface ISetEntrySheetProps {
+  chooseActivity?: () => void;
   state: TSetSheetState;
   exercises: TExercise[];
   sets: TSet[];

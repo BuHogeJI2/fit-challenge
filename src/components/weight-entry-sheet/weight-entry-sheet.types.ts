@@ -7,5 +7,5 @@ export interface IWeightEntrySheetProps {
   todayKey: string;
   onClose: () => void;
   onSaved: (entry: TWeightEntry) => void;
-  onDelete: (entry: TWeightEntry) => Promise<void>;
+  onDelete: (entry: TWeightEntry, generation: number) => Promise<void>;
 }

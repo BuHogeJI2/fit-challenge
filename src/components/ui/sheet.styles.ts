@@ -1,18 +1,18 @@
 import clsx from "clsx";
 
 const dialog = clsx(
-  "m-0 mt-auto max-h-[92vh] w-full max-w-none bg-transparent p-0 text-ink",
-  "sm:mx-auto sm:max-w-md",
-  "backdrop:bg-ink/45",
+  "m-0 mt-auto max-h-[92dvh] w-full max-w-none bg-transparent p-0 text-ink",
+  "sm:mx-auto sm:max-w-lg",
+  "backdrop:bg-overlay",
 );
 
 const panel = clsx(
-  "flex flex-col gap-5 rounded-t-3xl bg-ground px-6 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))]",
+  "flex flex-col gap-5 rounded-t-2xl bg-ground-raised px-4 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))]",
 );
 
 const header = clsx("flex items-center justify-between gap-4");
 
-const title = clsx("text-lg font-medium");
+const title = clsx("text-lg font-bold");
 
 const close = clsx(
   "min-h-11 cursor-pointer rounded-sm text-sm text-muted hover:text-ink",

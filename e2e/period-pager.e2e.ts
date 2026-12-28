@@ -63,7 +63,7 @@ async function swipe(page: Page, target: ReturnType<Page["locator"]>, direction:
   if (checkTracking) { expect(moved).toBeGreaterThan(25); expect(stillCurrent).toBe(title); }
 }
 
-async function openJournal(page: Page, route = "/weight") {
+async function openJournal(page: Page, route = "/weight?view=month") {
   await page.goto("/#/weight");
   await expect(page.getByRole("button", { name: "Start the journal" })).toBeVisible();
   await seedJournal(page);

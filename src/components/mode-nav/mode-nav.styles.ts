@@ -1,18 +1,15 @@
 import clsx from "clsx";
 
-const nav = clsx("flex gap-5 text-[0.9375rem]");
-
-const linkBase = clsx(
-  "motion-press flex min-h-11 items-center rounded-sm transition-colors",
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-);
-
-const link = clsx(linkBase, "text-muted hover:text-ink");
-
-const linkActive = clsx(linkBase, "font-semibold text-ink");
-
 export const modeNavClasses = {
-  nav,
-  link,
-  linkActive,
+  nav: clsx(
+    "fixed inset-x-0 bottom-0 z-30 mx-auto grid max-w-lg grid-flow-col auto-cols-fr items-end border-t border-rule bg-ground-raised px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5",
+  ),
+  link: clsx(
+    "flex min-h-14 flex-col items-center justify-end gap-1 rounded-lg pb-1 whitespace-nowrap text-[min(0.75rem,3.8vw)] font-medium text-muted aria-[current=page]:font-bold aria-[current=page]:text-accent",
+  ),
+  action: clsx(
+    "flex min-h-14 cursor-pointer flex-col items-center justify-end gap-0.5 pb-1 text-[min(0.75rem,3.8vw)] font-semibold",
+  ),
+  plus: clsx("grid size-11 place-items-center rounded-[0.875rem] bg-primary text-on-primary"),
+  icon: clsx("size-6 fill-none stroke-current"),
 };

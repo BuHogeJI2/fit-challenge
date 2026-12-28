@@ -1,3 +1,5 @@
+import type { TFood, TFoodEntry } from "../nutrition/food.types";
+import type { TDraft } from "../workout/workout.types";
 import Dexie, { type EntityTable, type Transaction } from "dexie";
 import type {
   TDatabaseNotice,
@@ -44,6 +46,9 @@ export class FitDatabase extends Dexie {
   sets!: EntityTable<TSet, "id">;
   trainings!: EntityTable<TTraining, "id">;
   settings!: EntityTable<TSettingRecord, "key">;
+  foods!: EntityTable<TFood, "id">;
+  foodLog!: EntityTable<TFoodEntry, "id">;
+  drafts!: EntityTable<TDraft, "key">;
   meta!: EntityTable<TMetaRecord, "key">;
 
   constructor(name = DATABASE_NAME) {
@@ -72,6 +77,11 @@ export class FitDatabase extends Dexie {
         trainings: "id, date",
       })
       .upgrade(linkSetsToTrainings);
+
+    this.version(4).stores({});
+    this.version(5).stores({ drafts: "key" });
+    this.version(6).stores({ foods: "id", foodLog: "id, date, createdAt, batch" });
+    this.version(7).stores({});
   }
 }
 

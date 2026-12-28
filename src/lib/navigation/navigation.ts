@@ -1,14 +1,34 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { TNavigationOptions, TViewPosition } from "./navigation.types";
 
+let closing = false;
+export const isClosingJournal = () => closing;
+
+export function closeJournal(fallback: () => void) {
+  if (!history.state?.journal) {
+    fallback();
+    return;
+  }
+  closing = true;
+  history.back();
+}
+
 const listeners = new Set<() => void>();
 const positions = new Map<string, TViewPosition>();
 const sections = new Map<string, string>();
+let progressSection = "/weight";
+export const getProgressPath = () => getSectionPath(progressSection);
 let observedPath: string | null = null;
 const notify = () => {
+  closing = false;
   if (observedPath) {
     const { path } = parseAppHash(observedPath);
-    if (path === "/weight" || path === "/exercises") sections.set(path, observedPath);
+    if (path === "/weight" || path.startsWith("/progress/")) progressSection = path;
+    if (
+      ["/weight", "/exercises", "/progress/exercises", "/food", "/progress/nutrition"].includes(path) &&
+      !new URLSearchParams(parseAppHash(observedPath ?? "").search).has("log")
+    )
+      sections.set(path, observedPath);
   }
   observedPath = getAppPath();
   listeners.forEach((listener) => listener());
@@ -45,7 +65,10 @@ export const getAppPath = () => window.location.hash.slice(1) || "/";
 export const rememberView = (path = getAppPath()) => {
   positions.set(path, {
     y: window.scrollY,
-    href: document.activeElement instanceof HTMLAnchorElement ? document.activeElement.getAttribute("href") : null,
+    href:
+      document.activeElement instanceof HTMLAnchorElement
+        ? document.activeElement.getAttribute("href")
+        : null,
   });
 };
 
@@ -53,7 +76,11 @@ export const rememberView = (path = getAppPath()) => {
 export const navigateApp = (to: string, { replace = false, state = null }: TNavigationOptions = {}) => {
   const current = getAppPath();
   const { path } = parseAppHash(current);
-  if (path === "/weight" || path === "/exercises") sections.set(path, current);
+  if (
+    ["/weight", "/exercises", "/progress/exercises", "/food", "/progress/nutrition"].includes(path) &&
+    !new URLSearchParams(parseAppHash(observedPath ?? "").search).has("log")
+  )
+    sections.set(path, current);
   if (!replace) rememberView();
   const url = new URL(window.location.href);
   url.search = "";
@@ -64,12 +91,23 @@ export const navigateApp = (to: string, { replace = false, state = null }: TNavi
 
 /** Provides the hash route to wouter, with query parameters kept in the hash. */
 export function useAppLocation(): [string, typeof navigateApp] {
-  return [useSyncExternalStore(subscribe, () => parseAppHash(window.location.hash).path, () => "/"), navigateApp];
+  return [
+    useSyncExternalStore(
+      subscribe,
+      () => parseAppHash(window.location.hash).path,
+      () => "/",
+    ),
+    navigateApp,
+  ];
 }
 
 /** Returns the query belonging to the current app hash route. */
 export function useAppSearch() {
-  return useSyncExternalStore(subscribe, () => parseAppHash(window.location.hash).search, () => "");
+  return useSyncExternalStore(
+    subscribe,
+    () => parseAppHash(window.location.hash).search,
+    () => "",
+  );
 }
 
 useAppLocation.searchHook = useAppSearch;
@@ -85,7 +123,11 @@ export const appHref = (path: string, values: Record<string, string | null | und
 /** Returns a validated in-app detail return path, or the supplied fallback. */
 export const getReturnPath = (search: string, fallback: string) => {
   const from = new URLSearchParams(search).get("from");
-  return from && from.length <= 4096 && /^\/(?:weight|exercises|trainings\/[^/?#]+)(?:\?[^#]*)?$/.test(from)
+  return from &&
+    from.length <= 4096 &&
+    /^\/(?:today|weight|progress\/(?:exercises|weekly|nutrition)|exercises(?:\/[^/?#]+)?|trainings\/[^/?#]+)(?:\?[^#]*)?$/.test(
+      from,
+    )
     ? from
     : fallback;
 };
@@ -93,7 +135,7 @@ export const getReturnPath = (search: string, fallback: string) => {
 /** Returns a main section's most recently visited overview route. */
 export const getSectionPath = (section: string) => {
   const current = getAppPath();
-  return parseAppHash(current).path === section ? current : sections.get(section) ?? section;
+  return parseAppHash(current).path === section ? current : (sections.get(section) ?? section);
 };
 
 /** Restores an overview after its live data is ready; new screens start at the top. */
@@ -105,8 +147,9 @@ export const useRestoreView = (path: string, ready: boolean, screenKey = parseAp
     const position = positions.get(path);
     const y = position?.y ?? 0;
     if (position?.href) {
-      const link = [...document.querySelectorAll<HTMLAnchorElement>("a[href]")]
-        .find((item) => item.getAttribute("href") === position.href);
+      const link = [...document.querySelectorAll<HTMLAnchorElement>("a[href]")].find(
+        (item) => item.getAttribute("href") === position.href,
+      );
       link?.focus({ preventScroll: true });
     }
     if (window.scrollY !== y) window.scrollTo({ top: y, behavior: "instant" });
@@ -117,5 +160,6 @@ export const useRestoreView = (path: string, ready: boolean, screenKey = parseAp
 export const clearNavigationMemory = () => {
   positions.clear();
   sections.clear();
+  progressSection = "/weight";
   observedPath = getAppPath();
 };

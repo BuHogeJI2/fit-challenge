@@ -1,29 +1,33 @@
 import clsx from "clsx";
 
-const screen = clsx("motion-screen flex flex-col pt-5");
+const screen = clsx("motion-screen flex flex-col gap-3 pt-1");
 
 const visuallyHidden = clsx("sr-only");
 
-const period = clsx("mt-6 flex items-center justify-between gap-3");
-const periodTitle = clsx("m-0 text-[1.75rem] leading-tight font-normal tracking-tight text-balance");
+const period = clsx("mt-2 flex items-center justify-between gap-3");
+const periodTitle = clsx("m-0 text-xl leading-tight font-bold tracking-tight text-balance");
 const arrows = clsx("flex shrink-0 gap-1");
-const arrow = clsx("size-11 rounded-full text-2xl hover:bg-ground-sunken disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-ink");
+const arrow = clsx(
+  "size-11 rounded-full text-2xl hover:bg-ground-sunken disabled:opacity-30 focus-visible:outline-2 focus-visible:outline-ink",
+);
 
-const weekSummary = clsx("mt-1 flex items-center justify-between gap-3");
-const summaryText = clsx("flex flex-col gap-0.5");
+const weekSummary = clsx("mt-1 flex flex-wrap items-center justify-between gap-3");
+const summaryText = clsx("flex min-w-0 flex-col gap-0.5");
 const summaryLine = clsx("m-0 text-sm text-ink-soft");
 const summaryCount = clsx("font-medium text-ink");
 const sessions = clsx("m-0 text-[0.8125rem] text-muted");
-const chart = clsx("mt-5");
+const chart = clsx("mt-3 rounded-xl border border-rule bg-ground-raised p-3");
 
 const trainingList = clsx("motion-reveal m-0 mt-4 list-none p-0");
-const trainingItemFirst = clsx("pt-7");
-const trainingItem = clsx("pt-4");
+const trainingItemFirst = clsx("mt-4 rounded-t-2xl border border-rule bg-ground-raised px-3 py-2");
+const trainingItem = clsx("border-x border-b border-rule bg-ground-raised px-3 py-2 last:rounded-b-2xl");
 const day = clsx("m-0 mb-2 text-[0.8125rem] font-medium text-muted");
-const trainingLinkBase = clsx("flex min-h-11 items-center justify-between gap-3 no-underline focus-visible:outline-2 focus-visible:outline-ink");
+const trainingLinkBase = clsx(
+  "flex min-h-11 items-center justify-between gap-3 no-underline focus-visible:outline-2 focus-visible:outline-ink",
+);
 const trainingLink = clsx(trainingLinkBase, "text-ink");
 const trainingLinkEmpty = clsx(trainingLinkBase, "text-muted");
-const trainingName = clsx("text-xl tracking-tight");
+const trainingName = clsx("min-w-0 text-base font-semibold [overflow-wrap:anywhere]");
 const chevron = clsx("text-lg text-muted");
 const trainingNote = clsx("m-0 mb-2 text-sm whitespace-pre-wrap text-ink-soft");
 const groupSummary = clsx("m-0 flex list-none flex-col gap-1.5 p-0");
@@ -32,15 +36,15 @@ const metric = clsx("text-muted");
 const noEntries = clsx("m-0 text-sm text-muted");
 const empty = clsx("my-8 text-sm text-muted");
 
-const libraryHead = clsx("mt-6 flex items-center justify-between gap-3");
+const libraryHead = clsx("mt-2 flex items-center justify-between gap-3");
 const libraryCount = clsx("m-0 text-sm text-muted");
-const list = clsx("m-0 mt-3 flex list-none flex-col gap-1 p-0");
+const list = clsx("m-0 mt-3 flex list-none flex-col rounded-2xl border border-rule bg-ground-raised px-3");
 const row = clsx(
-  "grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 no-underline",
+  "grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2 border-b border-rule no-underline",
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
 );
-const rowText = clsx("flex flex-col gap-1");
-const name = clsx("text-[1.1875rem] tracking-tight text-ink");
+const rowText = clsx("flex min-w-0 flex-col gap-1");
+const name = clsx("min-w-0 text-base font-semibold text-ink [overflow-wrap:anywhere]");
 const last = clsx("text-sm text-muted");
 
 const archived = clsx("motion-disclosure mt-5 text-sm");
@@ -51,14 +55,14 @@ const archivedSummary = clsx(
 const archivedList = clsx("m-0 flex list-none flex-col p-0");
 const archivedLink = clsx("flex min-h-11 items-center text-base text-ink-soft no-underline hover:text-ink");
 
-const fab = clsx(
-  "fixed right-[max(1.5rem,calc((100vw-28rem)/2+1.5rem))] bottom-[max(1.75rem,env(safe-area-inset-bottom))] z-10",
-  "flex size-15 cursor-pointer items-center justify-center rounded-full bg-ink",
-  "hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+const breakdown = clsx(
+  "flex min-h-11 cursor-pointer items-center text-sm text-muted after:ml-2 after:content-['▾'] group-open:after:rotate-180",
 );
-const fabIcon = clsx("size-[22px] fill-none stroke-ground [stroke-linecap:round] [stroke-width:1.8]");
 
 export const exercisesScreenClasses = {
+  actions: clsx(
+    "grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-1.5 [&>button]:px-1 [&>button]:text-sm",
+  ),
   screen,
   visuallyHidden,
   period,
@@ -96,6 +100,6 @@ export const exercisesScreenClasses = {
   archivedSummary,
   archivedList,
   archivedLink,
-  fab,
-  fabIcon,
+  breakdown,
+  disclosure: clsx("group"),
 };

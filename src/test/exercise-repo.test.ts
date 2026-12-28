@@ -23,6 +23,7 @@ import {
 import { resetDatabase } from "./db-test-utils";
 
 const repsSet = (exerciseId: string, reps: number, date = "2026-10-19") => ({
+  target:{newTraining:true as const},
   exerciseId,
   date,
   reps,
@@ -244,6 +245,7 @@ describe("exercise and set repositories", () => {
   it("keeps loads to 0.01 kg and validates them after rounding", async () => {
     const squat = await createExercise({ name: "Squat", metric: "reps_weight" });
     const loaded = (weightKg: number) => ({
+      target:{newTraining:true as const},
       exerciseId: squat.id,
       date: "2026-10-19",
       reps: 10,

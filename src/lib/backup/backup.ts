@@ -2,23 +2,35 @@ import { parseDateKey } from "../dates";
 import { bumpDataGeneration, db } from "../db";
 import type { TBackupData, TBackupFile } from "./backup.types";
 
-const dataTables = () => [db.weightEntries, db.exercises, db.trainings, db.sets, db.settings];
+const dataTables = () => [
+  db.weightEntries,
+  db.exercises,
+  db.trainings,
+  db.sets,
+  db.settings,
+  db.drafts,
+  db.foods,
+  db.foodLog,
+];
 
 export const exportData = (): Promise<TBackupFile> =>
   db.transaction("r", dataTables(), async () => {
-    const [weightEntries, exercises, trainings, sets, settings] = await Promise.all([
+    const [weightEntries, exercises, trainings, sets, settings, drafts, foods, foodLog] = await Promise.all([
       db.weightEntries.toArray(),
       db.exercises.toArray(),
       db.trainings.toArray(),
       db.sets.toArray(),
       db.settings.toArray(),
+      db.drafts.toArray(),
+      db.foods.toArray(),
+      db.foodLog.toArray(),
     ]);
 
     return {
       app: "fit",
-      schemaVersion: 4,
+      schemaVersion: 8,
       exportedAt: new Date().toISOString(),
-      data: { weightEntries, exercises, trainings, sets, settings },
+      data: { weightEntries, exercises, trainings, sets, settings, drafts, foods, foodLog },
     };
   });
 
@@ -43,6 +55,9 @@ export const restoreBackup = (data: TBackupData): Promise<void> =>
     await db.trainings.bulkAdd(data.trainings);
     await db.sets.bulkAdd(data.sets);
     await db.settings.bulkAdd(data.settings);
+    await db.drafts.bulkAdd(data.drafts ?? []);
+    await db.foods.bulkAdd(data.foods ?? []);
+    await db.foodLog.bulkAdd(data.foodLog ?? []);
     await bumpDataGeneration();
   });
 

@@ -6,7 +6,7 @@ export interface IWeightEntryFormProps {
   todayKey: string;
   lead?: string;
   submitLabel: string;
-  autoFocus?: boolean;
+  onDirty?: (dirty: boolean) => void;
   onSaved: (entry: TWeightEntry) => void;
-  onDelete?: () => Promise<void>;
+  onDelete?: (entry: TWeightEntry, generation: number) => Promise<void>;
 }

@@ -1,3 +1,4 @@
+export { Stepper } from "./stepper";
 export { Button } from "./button";
 export { Field } from "./field";
 export { SegmentedControl } from "./segmented-control";

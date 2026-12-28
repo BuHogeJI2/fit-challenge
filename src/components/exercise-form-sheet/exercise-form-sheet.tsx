@@ -14,6 +14,8 @@ import { exerciseFormSheetClasses } from "./exercise-form-sheet.styles";
 import type { IExerciseFormProps, IExerciseFormSheetProps } from "./exercise-form-sheet.types";
 
 function ExerciseForm({ exercise, onSaved, onArchiveToggle }: IExerciseFormProps) {
+  const [group, setGroup] = useState(exercise?.group ?? "");
+  const [pinned, setPinned] = useState(exercise?.pinned ?? false);
   const [name, setName] = useState(exercise?.name ?? "");
   const [metric, setMetric] = useState<TMetric>(exercise?.metric ?? "reps");
   const [error, setError] = useState<string | null>(null);
@@ -36,8 +38,8 @@ function ExerciseForm({ exercise, onSaved, onArchiveToggle }: IExerciseFormProps
     event.preventDefault();
     void run(async () => {
       const saved = exercise
-        ? await updateExercise(exercise.id, { name, metric })
-        : await createExercise({ name, metric });
+        ? await updateExercise(exercise.id, { name, metric, group, pinned })
+        : await createExercise({ name, metric, group, pinned });
       onSaved(saved);
     }, "Could not save. Nothing was changed.");
   };
@@ -54,6 +56,22 @@ function ExerciseForm({ exercise, onSaved, onArchiveToggle }: IExerciseFormProps
         onChange={(event) => setName(event.target.value)}
       />
 
+      <label>
+        Group
+        <select
+          className={exerciseFormSheetClasses.select}
+          value={group}
+          onChange={(e) => setGroup(e.target.value)}
+        >
+          <option value="">Unclassified</option>
+          {["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Activity/Cardio"].map((g) => (
+            <option key={g}>{g}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> Pin exercise
+      </label>
       <fieldset className={exerciseFormSheetClasses.fieldset} disabled={isMetricLocked}>
         <legend className={exerciseFormSheetClasses.legend}>What you log</legend>
         {METRICS.map((option) => (
@@ -73,9 +91,7 @@ function ExerciseForm({ exercise, onSaved, onArchiveToggle }: IExerciseFormProps
           </label>
         ))}
         {isMetricLocked ? (
-          <p className={exerciseFormSheetClasses.hint}>
-            This is fixed after the first logged set.
-          </p>
+          <p className={exerciseFormSheetClasses.hint}>This is fixed after the first logged set.</p>
         ) : null}
       </fieldset>
 

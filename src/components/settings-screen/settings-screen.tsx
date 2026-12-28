@@ -10,10 +10,11 @@ import {
   wipeAllData,
 } from "../../lib/backup";
 import { formatDateInContext, formatRelativeDate, getDateKey, useToday } from "../../lib/dates";
-import { getSettings, isRepositoryError, setGoalWeight, setLastExportAt } from "../../lib/db";
+import { getSettings, isRepositoryError, setAppearance, setGoalWeight, setLastExportAt } from "../../lib/db";
 import { formatWeightValue, parseDecimal } from "../../lib/numbers";
 import { getPersistenceStatus, requestPersistence, type TPersistenceStatus } from "../../lib/storage";
-import { Button, Field, useToast } from "../ui";
+import { Button, Stepper, useToast } from "../ui";
+import { ProteinGoal } from "../food-journal";
 import { settingsScreenClasses as classes } from "./settings-screen.styles";
 import type { TImportState } from "./settings-screen.types";
 import { downloadTextFile } from "./settings-screen.utils";
@@ -25,7 +26,7 @@ const PERSISTENCE_TEXT: Record<TPersistenceStatus, string> = {
   unsupported: "This browser does not report whether it keeps the data. Export backups.",
 };
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const plural = (count: number, word: string, many = word + "s") => `${count} ${count === 1 ? word : many}`;
 
 export function SettingsScreen() {
   const todayKey = useToday();
@@ -36,6 +37,7 @@ export function SettingsScreen() {
   const [goalError, setGoalError] = useState<string | null>(null);
   const [importState, setImportState] = useState<TImportState>({ step: "idle" });
   const [isConfirmingWipe, setIsConfirmingWipe] = useState(false);
+  const [recoveryErrors, setRecoveryErrors] = useState<string[]>([]);
   const [isBusy, setIsBusy] = useState(false);
   const [persistence, setPersistence] = useState<TPersistenceStatus | null>(null);
   const importRequest = useRef(0);
@@ -82,7 +84,14 @@ export function SettingsScreen() {
   const handleExport = () =>
     runBusy(async () => {
       const fileName = getBackupFileName(todayKey);
-      downloadTextFile(fileName, serializeBackup(await exportData()));
+      const snapshot = serializeBackup(await exportData());
+      const checked = parseBackup(snapshot);
+      setRecoveryErrors(checked.ok ? [] : checked.errors);
+      if (!checked.ok) {
+        downloadTextFile("raw-recovery-" + fileName, snapshot);
+        return;
+      }
+      downloadTextFile(fileName, snapshot);
       await setLastExportAt(new Date().toISOString());
       toast.show({ message: `Saved ${fileName}.` });
     }, "Could not export. Nothing was changed.");
@@ -173,20 +182,42 @@ export function SettingsScreen() {
     <section className={classes.screen}>
       <h1 className={classes.title}>Settings</h1>
 
+      <section className={classes.section}>
+        <label className={classes.heading}>
+          Appearance
+          <select
+            className={classes.selector}
+            value={settings.appearance}
+            disabled={isBusy}
+            onChange={(event) => {
+              const mode = event.target.value;
+              if (mode === "system" || mode === "light" || mode === "dark")
+                void runBusy(async () => {
+                  await setAppearance(mode);
+                }, "Could not save appearance.");
+            }}
+          >
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+      </section>
       <section className={classes.section} aria-labelledby="settings-goal">
         <h2 id="settings-goal" className={classes.heading}>
           Goal
         </h2>
         <form className={classes.goalForm} onSubmit={handleGoalSubmit} noValidate>
-          <Field
+          <Stepper
             label="Goal weight, kg"
-            inputMode="decimal"
-            autoComplete="off"
+            step={0.1}
+            precision={1}
+            unit="kg"
             placeholder="80.0"
             value={goalValue}
             error={goalError}
             hint="Shown as a line on the weight chart. Leave empty for no goal."
-            onChange={(event) => setGoalText(event.target.value)}
+            onValue={setGoalText}
           />
           <Button type="submit" size="sm" variant="outline" disabled={isBusy}>
             Save goal
@@ -194,17 +225,18 @@ export function SettingsScreen() {
         </form>
       </section>
 
+      <section className={classes.section}>
+        <h2 className={classes.heading}>Nutrition</h2>
+        <ProteinGoal goal={settings.proteinGoal} />
+      </section>
       <section className={classes.section} aria-labelledby="settings-backup">
         <h2 id="settings-backup" className={classes.heading}>
           Backup
         </h2>
         <p className={classes.text}>
-          Your data lives only in this browser. Export a backup file now and then, and keep
-          it somewhere safe.
+          Your data lives only in this browser. Export a backup file now and then, and keep it somewhere safe.
         </p>
-        <p className={classes.meta}>
-          {lastExport ? `Last export: ${lastExport}` : "No backup exported yet"}
-        </p>
+        <p className={classes.meta}>{lastExport ? `Last export: ${lastExport}` : "No backup exported yet"}</p>
         <div className={classes.buttons}>
           <Button onClick={() => void handleExport()} disabled={isBusy}>
             Export backup
@@ -221,6 +253,14 @@ export function SettingsScreen() {
           />
         </div>
 
+        {recoveryErrors.length > 0 && (
+          <div role="alert" className={classes.panelTitle}>
+            Raw recovery export only. Keep the original data. This file needs repair before restore.
+            {recoveryErrors.map((error, index) => (
+              <p key={index}>{error}</p>
+            ))}
+          </div>
+        )}
         {importState.step === "errors" ? (
           <div className={classes.panel} role="alert">
             <p className={classes.panelTitle}>{importState.fileName} cannot be restored</p>
@@ -251,12 +291,15 @@ export function SettingsScreen() {
             <p className={classes.text}>
               {plural(importState.counts.weightEntries, "weigh-in")},{" "}
               {plural(importState.counts.exercises, "exercise")},{" "}
-              {plural(importState.counts.trainings, "training")},{" "}
-              {plural(importState.counts.sets, "set")},{" "}
+              {plural(importState.counts.trainings, "training")}, {plural(importState.counts.sets, "set")},{" "}
+              {plural(importState.counts.foods ?? 0, "food")},{" "}
+              {plural(importState.counts.foodLog ?? 0, "food entry", "food entries")},{" "}
+              {plural(importState.counts.drafts ?? 0, "workout draft")},{" "}
               {plural(importState.counts.settings, "setting")}.
             </p>
             <p className={classes.warning}>
-              Restoring replaces everything on this device with this file.
+              Restoring replaces everything on this device with this file. Any active workout, food library,
+              logged meals and newer records missing from the file will be removed.
             </p>
             <div className={classes.buttons}>
               <Button variant="outline" onClick={() => void handleExport()} disabled={isBusy}>
@@ -277,11 +320,14 @@ export function SettingsScreen() {
         <h2 id="settings-storage" className={classes.heading}>
           Storage
         </h2>
-        <p className={classes.text}>
-          {persistence ? PERSISTENCE_TEXT[persistence] : "Checking…"}
-        </p>
+        <p className={classes.text}>{persistence ? PERSISTENCE_TEXT[persistence] : "Checking…"}</p>
         {persistence === "not_persisted" ? (
-          <Button size="sm" variant="outline" onClick={() => void handleRequestPersistence()} disabled={isBusy}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void handleRequestPersistence()}
+            disabled={isBusy}
+          >
             Ask to keep data
           </Button>
         ) : null}
@@ -294,8 +340,8 @@ export function SettingsScreen() {
         {isConfirmingWipe ? (
           <div className={classes.panel} role="region" aria-label="Confirm delete">
             <p className={classes.warning}>
-              This deletes every weigh-in, exercise, set and setting on this device. It
-              cannot be undone without a backup file.
+              This deletes all weigh-ins, exercises, trainings, sets, workout drafts, foods, meals, journal
+              entries and settings on this device. It cannot be undone without a backup file.
             </p>
             <div className={classes.buttons}>
               <Button onClick={() => void handleWipe()} disabled={isBusy}>

@@ -1,39 +1,81 @@
 @import "tailwindcss";
 
-/* English only: the Latin subset keeps the offline precache small. */
-@font-face {
-  font-family: "Geist Variable";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  src: url("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2-variations");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: "Geist Mono Variable";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  src: url("@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2") format("woff2-variations");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
 @theme {
-  --color-ground: #f3f2ee;
-  --color-ground-sunken: #ebe9e3;
-  --color-ground-raised: #fbfaf7;
-  --color-ink: #222222;
-  --color-ink-soft: #44433f;
-  --color-muted: #66655f;
-  --color-rule: #dad8d1;
-  --color-rule-strong: #c8c6be;
-
-  --font-sans: "Geist Variable", system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --color-ground: #f2f4f3;
+  --color-ground-sunken: #e8eeed;
+  --color-ground-raised: #fff;
+  --color-ink: #18242c;
+  --color-ink-soft: #35474e;
+  --color-muted: #56696e;
+  --color-rule: #dce3e1;
+  --color-rule-strong: #91a29f;
+  --color-primary: #153b43;
+  --color-on-primary: #fff;
+  --color-accent: #127367;
+  --color-tint: #e3f1ee;
+  --color-focus: #036eaa;
+  --color-danger: #ad2d30;
+  --color-carbs: #597fa4;
+  --color-fat: #b17c32;
+  --color-disabled: #697678;
+  --color-overlay: #0a1e29a6;
+  --font-sans: system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
 }
 
 :root {
+  color-scheme: light;
+  --nav-height: calc(4.5rem + env(safe-area-inset-bottom));
+}
+
+@custom-variant night (&:where([data-theme=dark], [data-theme=dark] *));
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+  color-scheme: dark;
+  --color-ground: #151b20;
+  --color-ground-raised: #21292e;
+  --color-ground-sunken: #2b353a;
+  --color-ink: #edf2f2;
+  --color-ink-soft: #d2dddd;
+  --color-muted: #afbec3;
+  --color-rule: #354349;
+  --color-rule-strong: #768689;
+  --color-primary: #b1e4dc;
+  --color-on-primary: #12363a;
+  --color-accent: #7ed6c4;
+  --color-tint: #203d3d;
+  --color-focus: #90d9ff;
+  --color-danger: #ffabaa;
+  --color-carbs: #91b9df;
+  --color-fat: #e5b870;
+  --color-disabled: #9daaaa;
+  --color-overlay: #000a;
+  }
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --color-ground: #151b20;
+  --color-ground-raised: #21292e;
+  --color-ground-sunken: #2b353a;
+  --color-ink: #edf2f2;
+  --color-ink-soft: #d2dddd;
+  --color-muted: #afbec3;
+  --color-rule: #354349;
+  --color-rule-strong: #768689;
+  --color-primary: #b1e4dc;
+  --color-on-primary: #12363a;
+  --color-accent: #7ed6c4;
+  --color-tint: #203d3d;
+  --color-focus: #90d9ff;
+  --color-danger: #ffabaa;
+  --color-carbs: #91b9df;
+  --color-fat: #e5b870;
+  --color-disabled: #9daaaa;
+  --color-overlay: #000a;
+}
+
+ :root {
   --motion-fast: 140ms;
   --motion-normal: 180ms;
   --motion-slow: 240ms;
@@ -139,4 +181,13 @@ dialog[open]::backdrop {
   #root {
     min-height: 100vh;
   }
+}
+
+@layer base {
+  html { scroll-padding-bottom: calc(var(--nav-height) + 1rem); }
+  :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  input, select, textarea { min-width: 0; max-width: 100%; }
+  button, a, h1, h2, h3 { overflow-wrap: anywhere; }
+  dialog { overscroll-behavior: contain; }
+  button:disabled { cursor: not-allowed; }
 }

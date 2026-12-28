@@ -1,11 +1,21 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { ExerciseFilters } from "../exercise-filters";
+import { filterExercises } from "../../lib/stats/library";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { formatDateInContext } from "../../lib/dates";
-import { addSet, isRepositoryError, listTrainings, updateSet, type TExercise, type TSet, type TTrainingTarget } from "../../lib/db";
-import { formatLoadValue, parseDecimal } from "../../lib/numbers";
+import {
+  addSet,
+  isRepositoryError,
+  listTrainings,
+  updateSet,
+  type TExercise,
+  type TSet,
+  type TTrainingTarget,
+} from "../../lib/db";
+import { formatDuration, formatLoadValue, parseDecimal } from "../../lib/numbers";
 import { formatSetValues, getEntryNoun, getLatestSet, getTrainingTitle } from "../../lib/stats";
-import { Button, Field, Sheet } from "../ui";
+import { Button, Field, Sheet, Stepper } from "../ui";
 import { setEntrySheetClasses } from "./set-entry-sheet.styles";
 import type {
   ISetEntryFormProps,
@@ -20,9 +30,10 @@ const DEFAULT_QUICK_PICKS = [5, 10, 15, 20, 25];
 const getQuickPicks = (lastReps: number | null) =>
   lastReps === null
     ? DEFAULT_QUICK_PICKS
-    : Array.from({ length: QUICK_PICK_SPREAD * 2 + 1 }, (_, index) => lastReps - QUICK_PICK_SPREAD + index).filter(
-        (value) => value > 0,
-      );
+    : Array.from(
+        { length: QUICK_PICK_SPREAD * 2 + 1 },
+        (_, index) => lastReps - QUICK_PICK_SPREAD + index,
+      ).filter((value) => value > 0);
 
 const parseCount = (text: string) => {
   const trimmed = text.trim();
@@ -34,11 +45,24 @@ const parseWholeNumber = (text: string) => {
   return value !== null && value > 0 ? value : null;
 };
 
-function SetEntryForm({ exercise, set, sets, todayKey, date, onDateChange, trainings, exercises, target, onTargetChange, fixedTraining, values, onSaved, onDelete }: ISetEntryFormProps) {
-  const repsId = useId();
-  const loadId = useId();
-  const timeId = useId();
-  const secondsId = useId();
+function SetEntryForm({
+  chooseActivity,
+  exercise,
+  set,
+  sets,
+  todayKey,
+  date,
+  onDateChange,
+  trainings,
+  exercises,
+  target,
+  onTargetChange,
+  fixedTraining,
+  values,
+  onSaved,
+  onDelete,
+}: ISetEntryFormProps) {
+  const [operationId] = useState(() => crypto.randomUUID());
   const lastSet = set ?? getLatestSet(sets.filter((item) => item.exerciseId === exercise.id));
   const initial = set ?? values ?? lastSet;
   const isSession = exercise.metric === "session";
@@ -58,13 +82,34 @@ function SetEntryForm({ exercise, set, sets, todayKey, date, onDateChange, train
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const dayTrainings = trainings.filter((training) => training.date === date);
-  const resolvedTarget = target ?? (dayTrainings.length === 1
-    ? { trainingId: dayTrainings[0].id }
-    : dayTrainings.length === 0 ? { newTraining: true as const } : undefined);
+  const resolvedTarget =
+    target ??
+    (!dayTrainings.length || isSession || dayTrainings.length === 1
+      ? { newTraining: true as const }
+      : undefined);
+  const [duration, setDuration] = useState(
+    initial?.durationSeconds ? String(Math.round((initial.durationSeconds * 100) / 60) / 100) : "",
+  );
 
+  const minutes = parseDecimal(duration);
+  const durationSeconds = minutes && Math.round(minutes * 60);
   const readValues = (): TReadResult => {
     if (isSession) {
-      return { ok: true, values: { reps: null, weightKg: null, seconds: null } };
+      if (
+        duration.trim() &&
+        (!durationSeconds || durationSeconds < 1 || !Number.isSafeInteger(durationSeconds))
+      ) {
+        return { ok: false, error: "Enter a positive duration." };
+      }
+      return {
+        ok: true,
+        values: {
+          reps: null,
+          weightKg: null,
+          seconds: null,
+          ...(durationSeconds ? { durationSeconds } : {}),
+        },
+      };
     }
 
     if (exercise.metric === "time") {
@@ -72,7 +117,10 @@ function SetEntryForm({ exercise, set, sets, todayKey, date, onDateChange, train
       const seconds = secondsText.trim() ? parseCount(secondsText) : 0;
       const total = minutes === null || seconds === null || seconds > 59 ? null : minutes * 60 + seconds;
       if (total === null || total <= 0 || !Number.isSafeInteger(total)) {
-        return { ok: false, error: "Enter the time in minutes and seconds (0 to 59), for example 1 min 45 s." };
+        return {
+          ok: false,
+          error: "Enter the time in minutes and seconds (0 to 59), for example 1 min 45 s.",
+        };
       }
       return { ok: true, values: { reps: null, weightKg: null, seconds: total } };
     }
@@ -96,6 +144,7 @@ function SetEntryForm({ exercise, set, sets, todayKey, date, onDateChange, train
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    if (isSaving) return;
     if (!date || date > todayKey) {
       setError("Pick today or an earlier date.");
       return;
@@ -117,12 +166,17 @@ function SetEntryForm({ exercise, set, sets, todayKey, date, onDateChange, train
     try {
       const saved = set
         ? await updateSet(set.id, { date, note, target: resolvedTarget, ...result.values })
-        : await addSet({ exerciseId: exercise.id, date, note, target: resolvedTarget, ...result.values });
+        : await addSet({
+            operationId,
+            exerciseId: exercise.id,
+            date,
+            note,
+            target: resolvedTarget,
+            ...result.values,
+          });
       onSaved(saved);
     } catch (saveError) {
-      setError(
-        isRepositoryError(saveError) ? saveError.message : "Could not save. Nothing was changed.",
-      );
+      setError(isRepositoryError(saveError) ? saveError.message : "Could not save. Nothing was changed.");
     } finally {
       setIsSaving(false);
     }
@@ -145,76 +199,47 @@ function SetEntryForm({ exercise, set, sets, todayKey, date, onDateChange, train
   return (
     <form className={setEntrySheetClasses.form} onSubmit={handleSubmit} noValidate>
       <div className={setEntrySheetClasses.sentence}>
-        {isSession ? (
-          <span>{exercise.name}</span>
-        ) : (
-          <span aria-hidden="true">{exercise.name}: </span>
-        )}
-        {isSession ? null : exercise.metric === "time" ? (
-          <>
-            <label htmlFor={timeId} className={setEntrySheetClasses.srOnly}>
-              Minutes
-            </label>
-            <input
-              id={timeId}
-              className={setEntrySheetClasses.input}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="0"
-              value={minutesText}
-              onChange={(event) => setMinutesText(event.target.value)}
-            />
-            <span aria-hidden="true"> min </span>
-            <label htmlFor={secondsId} className={setEntrySheetClasses.srOnly}>
-              Seconds
-            </label>
-            <input
-              id={secondsId}
-              className={setEntrySheetClasses.input}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="00"
-              value={secondsText}
-              onChange={(event) => setSecondsText(event.target.value)}
-            />
-            <span aria-hidden="true"> s</span>
-          </>
-        ) : (
-          <>
-            <label htmlFor={repsId} className={setEntrySheetClasses.srOnly}>
-              Reps
-            </label>
-            <input
-              id={repsId}
-              className={setEntrySheetClasses.input}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="0"
-              value={repsText}
-              onChange={(event) => setRepsText(event.target.value)}
-            />
-            <span aria-hidden="true"> reps</span>
-            {exercise.metric === "reps_weight" ? (
-              <>
-                <span aria-hidden="true"> at </span>
-                <label htmlFor={loadId} className={setEntrySheetClasses.srOnly}>
-                  Weight in kg
-                </label>
-                <input
-                  id={loadId}
-                  className={setEntrySheetClasses.input}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder="0"
-                  value={loadText}
-                  onChange={(event) => setLoadText(event.target.value)}
-                />
-                <span aria-hidden="true"> kg</span>
-              </>
-            ) : null}
-          </>
-        )}
+        {isSession ? <span>{exercise.name}</span> : <span aria-hidden="true">{exercise.name}: </span>}
       </div>
+      {isSession ? (
+        <Stepper
+          label="Duration, optional"
+          hint={
+            durationSeconds &&
+            Number.isSafeInteger(durationSeconds) &&
+            durationSeconds > 0 &&
+            durationSeconds % 60
+              ? formatDuration(durationSeconds) + " (min:sec)"
+              : undefined
+          }
+          min={0.01}
+          step={5}
+          unit="min"
+          precision={2}
+          value={duration}
+          onValue={setDuration}
+        />
+      ) : exercise.metric === "time" ? (
+        <>
+          <Stepper label="Minutes" min={0} value={minutesText} onValue={setMinutesText} />
+          <Stepper label="Seconds" min={0} max={59} value={secondsText} onValue={setSecondsText} />
+        </>
+      ) : (
+        <>
+          <Stepper label="Reps" value={repsText} onValue={setRepsText} />
+          {exercise.metric === "reps_weight" && (
+            <Stepper
+              label="Weight in kg"
+              precision={2}
+              step={0.25}
+              min={0.01}
+              unit="kg"
+              value={loadText}
+              onValue={setLoadText}
+            />
+          )}
+        </>
+      )}
 
       {exercise.metric === "reps" || exercise.metric === "reps_weight" ? (
         <div className={setEntrySheetClasses.picks} role="group" aria-label="Quick reps">
@@ -224,9 +249,7 @@ function SetEntryForm({ exercise, set, sets, todayKey, date, onDateChange, train
               type="button"
               aria-pressed={repsText === String(value)}
               className={
-                repsText === String(value)
-                  ? setEntrySheetClasses.pickActive
-                  : setEntrySheetClasses.pick
+                repsText === String(value) ? setEntrySheetClasses.pickActive : setEntrySheetClasses.pick
               }
               onClick={() => setRepsText(String(value))}
             >
@@ -260,14 +283,20 @@ function SetEntryForm({ exercise, set, sets, todayKey, date, onDateChange, train
       />
 
       <fieldset className={setEntrySheetClasses.trainingPicker}>
-        <legend className={setEntrySheetClasses.trainingLabel}>{set ? "Move to training" : "Training"}</legend>
+        <legend className={setEntrySheetClasses.trainingLabel}>
+          {set ? "Move to training" : "Training"}
+        </legend>
         {dayTrainings.length ? (
           <div className={setEntrySheetClasses.trainingOptions}>
             {dayTrainings.map((training) => {
               const title = getTrainingTitle(training, sets, exercises);
-              const matching = dayTrainings.filter((item) => getTrainingTitle(item, sets, exercises) === title);
+              const matching = dayTrainings.filter(
+                (item) => getTrainingTitle(item, sets, exercises) === title,
+              );
               const ordinal = matching.findIndex((item) => item.id === training.id) + 1;
-              const isSelected = Boolean(resolvedTarget && "trainingId" in resolvedTarget && resolvedTarget.trainingId === training.id);
+              const isSelected = Boolean(
+                resolvedTarget && "trainingId" in resolvedTarget && resolvedTarget.trainingId === training.id,
+              );
               return (
                 <button
                   key={training.id}
@@ -277,17 +306,29 @@ function SetEntryForm({ exercise, set, sets, todayKey, date, onDateChange, train
                   className={isSelected ? setEntrySheetClasses.chipActive : setEntrySheetClasses.chip}
                   onClick={() => onTargetChange({ trainingId: training.id })}
                 >
-                  {title}{matching.length > 1 ? ` · ${ordinal}` : ""}
+                  {title}
+                  {matching.length > 1 ? ` · ${ordinal}` : ""}
                 </button>
               );
             })}
             {!fixedTraining ? (
-              <button type="button" className={resolvedTarget && "newTraining" in resolvedTarget ? setEntrySheetClasses.chipActive : setEntrySheetClasses.chip} aria-pressed={Boolean(resolvedTarget && "newTraining" in resolvedTarget)} onClick={() => onTargetChange({ newTraining: true })}>
+              <button
+                type="button"
+                className={
+                  resolvedTarget && "newTraining" in resolvedTarget
+                    ? setEntrySheetClasses.chipActive
+                    : setEntrySheetClasses.chip
+                }
+                aria-pressed={Boolean(resolvedTarget && "newTraining" in resolvedTarget)}
+                onClick={() => onTargetChange({ newTraining: true })}
+              >
                 New training
               </button>
             ) : null}
           </div>
-        ) : <p className={setEntrySheetClasses.hint}>Starts a new training on this date.</p>}
+        ) : (
+          <p className={setEntrySheetClasses.hint}>Starts a new training on this date.</p>
+        )}
       </fieldset>
 
       <Field
@@ -306,7 +347,7 @@ function SetEntryForm({ exercise, set, sets, todayKey, date, onDateChange, train
 
       <div className={setEntrySheetClasses.actions}>
         <Button type="submit" disabled={isSaving}>
-          {set ? "Save" : `Log ${noun}`}
+          {set ? "Save" : chooseActivity ? "Save activity" : `Log ${noun}`}
         </Button>
         {set && onDelete ? (
           <Button variant="quiet" onClick={handleDelete} disabled={isSaving}>
@@ -319,6 +360,7 @@ function SetEntryForm({ exercise, set, sets, todayKey, date, onDateChange, train
 }
 
 function SetEntryBody({
+  chooseActivity,
   state,
   exercises,
   sets,
@@ -330,8 +372,11 @@ function SetEntryBody({
   onSaved,
   onDelete,
 }: ISetEntryBodyProps) {
+  const [query, search] = useState("");
+  const [group, filter] = useState("");
+  const matches = filterExercises(recentExercises, query, group);
   const pickerRef = useRef<HTMLDivElement>(null);
-  const pickerContents = JSON.stringify(recentExercises.map(({ id, name }) => [id, name]));
+  const pickerContents = JSON.stringify(matches.map(({ id, name }) => [id, name]));
   useEffect(() => {
     const picker = pickerRef.current;
     if (!picker) return;
@@ -353,7 +398,9 @@ function SetEntryBody({
   const editedSet: TSet | null = state?.mode === "edit" ? state.set : null;
   const fixedTrainingId = state?.mode === "new" ? state.trainingId : undefined;
   const fixedTraining = trainings.find((training) => training.id === fixedTrainingId);
-  const [date, setDate] = useState(editedSet?.date ?? fixedTraining?.date ?? (state?.mode === "new" ? state.date : undefined) ?? todayKey);
+  const [date, setDate] = useState(
+    editedSet?.date ?? fixedTraining?.date ?? (state?.mode === "new" ? state.date : undefined) ?? todayKey,
+  );
   const [target, setTarget] = useState<TTrainingTarget | undefined>(
     fixedTrainingId || editedSet ? { trainingId: fixedTrainingId ?? editedSet!.trainingId } : undefined,
   );
@@ -363,26 +410,53 @@ function SetEntryBody({
   return (
     <>
       {!fixedId && recentExercises.length > 1 ? (
-        <div ref={pickerRef} className={setEntrySheetClasses.exercisePicker} role="group" aria-label="Exercise">
-          {recentExercises.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={item.id === exercise?.id}
-              className={
-                item.id === exercise?.id
-                  ? setEntrySheetClasses.chipActive
-                  : setEntrySheetClasses.chip
-              }
-              onClick={() => onExerciseChange(item.id)}
+        <>
+          {recentExercises.length > 6 && (
+            <ExerciseFilters
+              query={query}
+              group={group}
+              onFilter={(q, g) => {
+                search(q);
+                filter(g);
+              }}
+            />
+          )}
+          {!matches.length && (
+            <Button
+              variant="quiet"
+              onClick={() => {
+                search("");
+                filter("");
+              }}
             >
-              {item.name}
-            </button>
-          ))}
-        </div>
+              Clear filters
+            </Button>
+          )}
+          <div
+            ref={pickerRef}
+            className={setEntrySheetClasses.exercisePicker}
+            role="group"
+            aria-label="Exercise"
+          >
+            {matches.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={item.id === exercise?.id}
+                className={
+                  item.id === exercise?.id ? setEntrySheetClasses.chipActive : setEntrySheetClasses.chip
+                }
+                onClick={() => onExerciseChange(item.id)}
+              >
+                {item.name}
+              </button>
+            ))}
+          </div>
+        </>
       ) : null}
-      {exercise ? (
+      {exercise && (fixedId || matches.some((item) => item.id === exercise.id)) ? (
         <SetEntryForm
+          chooseActivity={chooseActivity}
           key={`${exercise.id}-${editedSet?.id ?? "new"}`}
           exercise={exercise}
           set={editedSet}
@@ -403,7 +477,9 @@ function SetEntryBody({
           onDelete={onDelete}
         />
       ) : (
-        <p className={setEntrySheetClasses.hint}>Add an exercise first.</p>
+        <p className={setEntrySheetClasses.hint}>
+          {matches.length ? "Choose an exercise above." : "No matching exercises."}
+        </p>
       )}
     </>
   );
@@ -413,18 +489,45 @@ export function SetEntrySheet(props: ISetEntrySheetProps) {
   const trainings = useLiveQuery(listTrainings, []);
   const [pickedExerciseId, setPickedExerciseId] = useState<string | null>(null);
   const fixedExerciseId = props.state?.mode === "edit" ? props.state.set.exerciseId : props.state?.exerciseId;
-  const recentExercises = props.exercises.filter((item) => !item.archivedAt).sort((left, right) => {
-    const latest = (item: TExercise) => {
-      const last = getLatestSet(props.sets.filter((set) => set.exerciseId === item.id));
-      return last ? `${last.date}${last.createdAt}` : item.createdAt;
-    };
-    return latest(right).localeCompare(latest(left));
-  });
-  const exercise = props.exercises.find((item) => item.id === (fixedExerciseId ?? pickedExerciseId)) ?? recentExercises[0];
+  const recentExercises = props.exercises
+    .filter((item) => !item.archivedAt)
+    .sort((left, right) => {
+      const latest = (item: TExercise) => {
+        const last = getLatestSet(props.sets.filter((set) => set.exerciseId === item.id));
+        return last ? `${last.date}${last.createdAt}` : item.createdAt;
+      };
+      return latest(right).localeCompare(latest(left));
+    });
+  const exercise =
+    props.exercises.find((item) => item.id === (fixedExerciseId ?? pickedExerciseId)) ?? recentExercises[0];
   const noun = exercise ? getEntryNoun(exercise.metric) : "set";
   return (
-    <Sheet open={props.state !== null} title={`${props.state?.mode === "edit" ? "Edit" : "Log"} ${noun}`} onClose={() => { setPickedExerciseId(null); props.onClose(); }}>
-      {props.state && trainings ? <SetEntryBody {...props} trainings={trainings} exercise={exercise} recentExercises={recentExercises} onExerciseChange={setPickedExerciseId} onSaved={(saved) => { setPickedExerciseId(null); props.onSaved(saved); }} /> : null}
+    <Sheet
+      open={props.state !== null}
+      title={`${props.state?.mode === "edit" ? "Edit" : "Log"} ${noun}`}
+      onClose={() => {
+        setPickedExerciseId(null);
+        props.onClose();
+      }}
+    >
+      {props.chooseActivity && (
+        <Button variant="quiet" onClick={props.chooseActivity}>
+          Change activity
+        </Button>
+      )}
+      {props.state && trainings ? (
+        <SetEntryBody
+          {...props}
+          trainings={trainings}
+          exercise={exercise}
+          recentExercises={recentExercises}
+          onExerciseChange={setPickedExerciseId}
+          onSaved={(saved) => {
+            setPickedExerciseId(null);
+            props.onSaved(saved);
+          }}
+        />
+      ) : null}
     </Sheet>
   );
 }

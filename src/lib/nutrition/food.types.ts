@@ -1,0 +1,36 @@
+export type TNutrients = {
+  kcal: number | null;
+  protein: number | null;
+  carbs: number | null;
+  fat: number | null;
+};
+
+export type TIngredient = { ref: string; grams: number };
+
+export type TFood = {
+  id: string;
+  name: string;
+  brand: string;
+  kind: "product" | "recipe" | "manual" | "meal";
+  unit: string;
+  gramsPerUnit: number | null;
+  usual: number | null;
+  nutrients: TNutrients;
+  ingredients: TIngredient[];
+  yieldGrams: number | null;
+  archived: boolean;
+  revision: number;
+};
+
+export type TFoodEntry = {
+  id: string;
+  date: string;
+  section: string;
+  batch: string | null;
+  ref: string;
+  name: string;
+  grams: number;
+  snapshot: TNutrients;
+  createdAt: string;
+  revision: number;
+};

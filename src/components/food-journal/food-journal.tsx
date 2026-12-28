@@ -1,0 +1,275 @@
+import { useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { addDays, formatDateInContext, useToday, parseDateKey } from "../../lib/dates";
+import { closeJournal, appHref, navigateApp, useAppSearch } from "../../lib/navigation";
+import { getSettings, getDataGeneration } from "../../lib/db";
+import { journalOn, removePortion, restorePortion } from "../../lib/db/food.repo";
+import { dailyNutrition, displayAmount, sumPortions } from "../../lib/nutrition/nutrients";
+import { sections, startPortion } from "../../lib/nutrition/entry";
+import type { TFoodEntry } from "../../lib/nutrition/food.types";
+import { Button, useToast } from "../ui";
+import { FoodLog } from "./food-log";
+import { foodJournalClasses as c } from "./food-journal.styles";
+import type { IFoodSummaryProps } from "./food-journal.types";
+
+export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
+  const rows = useLiveQuery(() => journalOn(date), [date]);
+  const settings = useLiveQuery(getSettings, []);
+  if (!rows || !settings) return <p role="status">Loading nutrition…</p>;
+  const goal = settings.proteinGoal;
+  const { values, remaining, shares } = dailyNutrition(rows, goal);
+  return (
+    <section className={c.panel}>
+      <div className={c.row}>
+        <div>
+          <h2 className={c.title}>{compact ? "Nutrition" : "Recorded energy"}</h2>
+          {!!rows.length && <strong className={c.value}>{displayAmount(values.kcal, 0)} kcal</strong>}
+        </div>
+        {compact && (
+          <Button variant="quiet" size="sm" onClick={log}>
+            {rows.length ? "+ Log food" : "Add food"}
+          </Button>
+        )}
+      </div>
+      {!rows.length ? (
+        <p className={c.small}>No food logged{goal ? " · Protein goal " + goal + " g" : ""}</p>
+      ) : (
+        <>
+          <div className={c.row}>
+            <strong>Protein</strong>
+            <strong>
+              {displayAmount(values.protein)}
+              {goal ? " / " + goal : ""} g
+            </strong>
+          </div>
+          {goal && remaining !== null && (
+            <>
+              <progress
+                className={c.progress}
+                max={goal}
+                value={Math.min(goal, values.protein!)}
+                aria-label="Protein recorded"
+              />
+              <p className={c.small}>{displayAmount(remaining)} g remaining</p>
+            </>
+          )}
+          <p className={c.small}>
+            {displayAmount(values.carbs)} g carbs · {displayAmount(values.fat)} g fat
+          </p>
+          {Object.values(values).includes(null) && (
+            <p className={c.small}>Partial log · — missing label values</p>
+          )}
+          {!compact && <MacroShares shares={shares} kcal={values.kcal} />}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function MacroShares({
+  shares,
+  kcal,
+  ring = false,
+}: Pick<ReturnType<typeof dailyNutrition>, "shares"> & { kcal: number | null; ring?: boolean }) {
+  if (!shares) return <p className={c.small}>Shares need all three macros and positive macro energy.</p>;
+  return (
+    <div className={c.stack}>
+      {ring ? (
+        <div className={c.ring}>
+          <svg viewBox="0 0 100 100" className={c.ringPlot} role="img" aria-label="Macro energy shares">
+            {[shares.protein, shares.carbs, shares.fat].map((share, i) => (
+              <circle
+                key={i}
+                pathLength="100"
+                cx="50"
+                cy="50"
+                r="42"
+                strokeWidth="12"
+                strokeDasharray={share + " " + (100 - share)}
+                strokeDashoffset={i === 0 ? 0 : i === 1 ? -shares.protein : -shares.protein - shares.carbs}
+                className={[c.proteinArc, c.carbsArc, c.fatArc][i]}
+              />
+            ))}
+          </svg>
+          <strong className={c.center}>
+            {displayAmount(kcal, 0)}
+            <span className={c.small}>kcal</span>
+          </strong>
+        </div>
+      ) : (
+        <svg viewBox="0 0 100 3" role="img" aria-label="Macro energy shares" className={c.track}>
+          <rect width={shares.protein} height={3} className={c.protein} />
+          <rect x={shares.protein} width={shares.carbs} height={3} className={c.carbs} />
+          <rect x={shares.protein + shares.carbs} width={shares.fat} height={3} className={c.fat} />
+        </svg>
+      )}
+      <div className={c.row}>
+        <span className={c.proteinLabel}>Protein {displayAmount(shares.protein)}%</span>
+        <span className={c.carbsLabel}>Carbs {displayAmount(shares.carbs)}%</span>
+        <span className={c.fatLabel}>Fat {displayAmount(shares.fat)}%</span>
+      </div>
+      {kcal !== null && Math.abs(shares.energy - kcal) > 0.01 && (
+        <p className={c.small}>
+          Label {displayAmount(kcal)} kcal · Macros {displayAmount(shares.energy)} kcal using 4/4/9 kcal per
+          gram.
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function FoodJournal() {
+  const today = useToday();
+  const params = new URLSearchParams(useAppSearch());
+  const selected = params.get("date");
+  const date = selected && parseDateKey(selected) && selected <= today ? selected : today;
+  const rows = useLiveQuery(() => journalOn(date), [date]);
+  const generation = useLiveQuery(getDataGeneration, []);
+  const [picked, setPicked] = useState<TFoodEntry[] | null>(null);
+  const [section, choose] = useState("Breakfast");
+  const toast = useToast();
+  if (!rows || generation === undefined) return <p>Loading food…</p>;
+  const change = (date: string) => {
+    if (parseDateKey(date) && date <= today) navigateApp(appHref("/food", { date }), { replace: true });
+  };
+  const open = (section: string, entries: TFoodEntry[] | null = null) => {
+    choose(section);
+    setPicked(entries);
+    navigateApp(appHref("/food", { date, log: "food" }), { state: { journal: true } });
+  };
+  const remove = async (row: TFoodEntry) => {
+    try {
+      const undo = await removePortion(row, generation);
+      toast.show({
+        message: "Deleted " + row.name,
+        action: {
+          label: "Undo",
+          onAction: async () => {
+            if (!(await restorePortion(undo))) toast.show({ message: "Undo is no longer available." });
+          },
+        },
+      });
+    } catch {
+      toast.show({ message: "Could not delete. Reload and retry." });
+    }
+  };
+  const ordered = [...rows].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const groups = new Set([...sections, ...ordered.map((row) => row.section)]);
+  return (
+    <section className={c.stack}>
+      <div className={c.dateBar}>
+        <Button variant="quiet" aria-label="Previous day" onClick={() => change(addDays(date, -1))}>
+          ‹
+        </Button>
+        <label className={c.date}>
+          {date === today ? "Today" : formatDateInContext(date, today)}
+          {" ▾"}
+          <input
+            aria-label="Journal date"
+            className={c.dateInput}
+            type="date"
+            onClick={(event) => {
+              try {
+                event.currentTarget.showPicker?.();
+              } catch {
+                event.currentTarget.focus();
+              }
+            }}
+            max={today}
+            value={date}
+            onChange={(event) => change(event.target.value)}
+          />
+        </label>
+        <Button
+          variant="quiet"
+          disabled={date >= today}
+          aria-label="Next day"
+          onClick={() => change(addDays(date, 1))}
+        >
+          ›
+        </Button>
+      </div>
+      {date !== today && (
+        <Button variant="quiet" onClick={() => change(today)}>
+          Go to today
+        </Button>
+      )}
+      <FoodSummary date={date} log={() => open("Breakfast")} />
+      <div className={c.row}>
+        <h2 className={c.title}>{date === today ? "Meals today" : "Meals"}</h2>
+        <Button size="sm" variant="quiet" onClick={() => open("Breakfast")}>
+          + Add food
+        </Button>
+      </div>
+      <div className={c.panel}>
+        {[...groups].map((name) => {
+          const items = ordered.filter((row) => row.section === name);
+          return (
+            <section key={name}>
+              <div className={c.row}>
+                <button type="button" className={c.section} onClick={() => open(name)}>
+                  {name} ＋
+                </button>
+                {items.length > 0 && <span>{displayAmount(sumPortions(items).kcal)} kcal</span>}
+              </div>
+              {items.map((row) => {
+                const meal = row.batch ? items.filter((item) => item.batch === row.batch) : [];
+                return (
+                  <div className={c.log} key={row.id}>
+                    <button className={c.line} onClick={() => open(name, [row])}>
+                      <span>
+                        {row.name} · {displayAmount(row.grams, 2)} g
+                      </span>
+                      <span>{displayAmount(sumPortions([row]).kcal)} kcal ›</span>
+                    </button>
+                    <Button
+                      variant="quiet"
+                      size="sm"
+                      onClick={() => open(name, startPortion([row], today, name))}
+                    >
+                      Repeat
+                    </Button>
+                    {meal.length > 1 && meal[0].id === row.id && (
+                      <Button
+                        variant="quiet"
+                        size="sm"
+                        onClick={() => open(name, startPortion(meal, today, name))}
+                      >
+                        Repeat meal
+                      </Button>
+                    )}
+                    <Button variant="quiet" size="sm" onClick={() => void remove(row)}>
+                      Delete
+                    </Button>
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })}
+      </div>
+      <Button
+        variant="outline"
+        onClick={() =>
+          navigateApp(appHref("/food", { date, log: "food", library: "1" }), { state: { journal: true } })
+        }
+      >
+        Browse library
+      </Button>
+      {params.get("log") === "food" && (
+        <FoodLog
+          key={date}
+          today={today}
+          date={date}
+          section={section}
+          initial={picked}
+          library={params.has("library")}
+          close={() => {
+            setPicked(null);
+            closeJournal(() => change(date));
+          }}
+        />
+      )}
+    </section>
+  );
+}

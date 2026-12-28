@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../components/app";
-import { addSet, createExercise, db, listSetsForExercise, updateExercise } from "../lib/db";
+import { addSet, createExercise, createTraining, db, listSetsForExercise, updateExercise } from "../lib/db";
 import { resetDatabase } from "./db-test-utils";
 
 type TUser = ReturnType<typeof userEvent.setup>;
@@ -36,8 +36,8 @@ describe("Exercises mode", () => {
     const user = userEvent.setup();
     renderAt("#/exercises");
 
-    expect(await screen.findByText("Add your exercises in the Library, then log your sets.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Library" }));
+    expect(await screen.findByText("Create your first exercise to log a set.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Exercises" }));
     expect(screen.getByText("Add the exercises you train, then log your sets.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "New exercise" }));
     const sheet = screen.getByRole("dialog", { name: "New exercise" });
@@ -72,6 +72,7 @@ describe("Exercises mode", () => {
 
     renderAt(`#/exercises/${plank.id}`);
     sheet = await openLogSet(user);
+    await user.click(within(sheet).getByRole("button",{name:"New training"}));
     await user.type(within(sheet).getByLabelText("Minutes"), "1");
     await user.type(within(sheet).getByLabelText("Seconds"), "45");
     await user.click(within(sheet).getByRole("button", { name: "Log set" }));
@@ -95,7 +96,7 @@ describe("Exercises mode", () => {
 
   it("prefills from the last set and backdates a set", async () => {
     const pushUps = await createExercise({ name: "Push-ups", metric: "reps" });
-    await addSet({ exerciseId: pushUps.id, date: "2026-10-15", reps: 28, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-15", reps: 28, weightKg: null, seconds: null });
     const user = userEvent.setup();
     renderAt(`#/exercises/${pushUps.id}`);
 
@@ -111,7 +112,7 @@ describe("Exercises mode", () => {
 
   it("repeats the last set today and undoes it", async () => {
     const pushUps = await createExercise({ name: "Push-ups", metric: "reps" });
-    await addSet({ exerciseId: pushUps.id, date: "2026-10-15", reps: 28, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-15", reps: 28, weightKg: null, seconds: null });
     const user = userEvent.setup();
     renderAt(`#/exercises/${pushUps.id}`);
 
@@ -127,10 +128,10 @@ describe("Exercises mode", () => {
 
   it("repeats the last set of a past day into that day and undoes it", async () => {
     const pushUps = await createExercise({ name: "Push-ups", metric: "reps" });
-    await addSet({ exerciseId: pushUps.id, date: "2026-10-15", reps: 30, weightKg: null, seconds: null });
+    const earlier = await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-15", reps: 30, weightKg: null, seconds: null });
     vi.setSystemTime(new Date(2026, 9, 19, 9, 1, 0));
-    await addSet({ exerciseId: pushUps.id, date: "2026-10-15", reps: 25, weightKg: null, seconds: null });
-    await addSet({ exerciseId: pushUps.id, date: "2026-10-17", reps: 20, weightKg: null, seconds: null });
+    await addSet({ target:{trainingId:earlier.trainingId}, exerciseId: pushUps.id, date: "2026-10-15", reps: 25, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-17", reps: 20, weightKg: null, seconds: null });
     const user = userEvent.setup();
     renderAt(`#/exercises/${pushUps.id}`);
 
@@ -148,8 +149,8 @@ describe("Exercises mode", () => {
 
   it("repeats a weighted set with its own load, not the charted one", async () => {
     const squat = await createExercise({ name: "Goblet squat", metric: "reps_weight" });
-    await addSet({ exerciseId: squat.id, date: "2026-10-15", reps: 12, weightKg: 24, seconds: null });
-    await addSet({ exerciseId: squat.id, date: "2026-10-17", reps: 15, weightKg: 20, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: squat.id, date: "2026-10-15", reps: 12, weightKg: 24, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: squat.id, date: "2026-10-17", reps: 15, weightKg: 20, seconds: null });
     await updateExercise(squat.id, { progressWeightKg: 20 });
     const user = userEvent.setup();
     renderAt(`#/exercises/${squat.id}`);
@@ -166,7 +167,7 @@ describe("Exercises mode", () => {
 
   it("repeats a hold into its own day", async () => {
     const plank = await createExercise({ name: "Plank", metric: "time" });
-    await addSet({ exerciseId: plank.id, date: "2026-10-18", reps: null, weightKg: null, seconds: 75 });
+    await addSet({ target:{newTraining:true}, exerciseId: plank.id, date: "2026-10-18", reps: null, weightKg: null, seconds: 75 });
     const user = userEvent.setup();
     renderAt(`#/exercises/${plank.id}`);
 
@@ -182,7 +183,7 @@ describe("Exercises mode", () => {
 
   it("shows the error and no undo when a day repeat fails", async () => {
     const pushUps = await createExercise({ name: "Push-ups", metric: "reps" });
-    await addSet({ exerciseId: pushUps.id, date: "2026-10-15", reps: 25, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-15", reps: 25, weightKg: null, seconds: null });
     const user = userEvent.setup();
     renderAt(`#/exercises/${pushUps.id}`);
     const repeat = await screen.findByRole("button", { name: "Repeat 25 reps for Thursday, Oct 15" });
@@ -200,7 +201,7 @@ describe("Exercises mode", () => {
 
   it("edits a set, deletes it and brings it back", async () => {
     const pushUps = await createExercise({ name: "Push-ups", metric: "reps" });
-    const set = await addSet({ exerciseId: pushUps.id, date: "2026-10-19", reps: 20, weightKg: null, seconds: null });
+    const set = await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-19", reps: 20, weightKg: null, seconds: null });
     const user = userEvent.setup();
     renderAt(`#/exercises/${pushUps.id}`);
 
@@ -224,7 +225,7 @@ describe("Exercises mode", () => {
 
   it("keeps the metric locked after the last set is deleted", async () => {
     const pushUps = await createExercise({ name: "Push-ups", metric: "reps" });
-    const set = await addSet({ exerciseId: pushUps.id, date: "2026-10-19", reps: 20, weightKg: null, seconds: null });
+    const set = await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-19", reps: 20, weightKg: null, seconds: null });
     await db.sets.delete(set.id);
     const user = userEvent.setup();
     renderAt(`#/exercises/${pushUps.id}`);
@@ -238,7 +239,7 @@ describe("Exercises mode", () => {
 
   it("archives an exercise and keeps its history", async () => {
     const pushUps = await createExercise({ name: "Push-ups", metric: "reps" });
-    await addSet({ exerciseId: pushUps.id, date: "2026-10-19", reps: 20, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-19", reps: 20, weightKg: null, seconds: null });
     const user = userEvent.setup();
     renderAt(`#/exercises/${pushUps.id}`);
 
@@ -251,18 +252,19 @@ describe("Exercises mode", () => {
     expect(screen.queryByRole("button", { name: /^Repeat / })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Training" }));
-    await user.click(await screen.findByRole("button", { name: "Library" }));
+    await user.click(await screen.findByRole("button", { name: "Exercises" }));
     expect(await screen.findByText("Archived (1)")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Exercises" })).not.toBeInTheDocument();
   });
 
   it("charts reps at the selected weight and keeps the sentence in step", async () => {
     const squat = await createExercise({ name: "Goblet squat", metric: "reps_weight" });
-    await addSet({ exerciseId: squat.id, date: "2026-10-11", reps: 14, weightKg: 20, seconds: null });
-    await addSet({ exerciseId: squat.id, date: "2026-10-18", reps: 12, weightKg: 24, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: squat.id, date: "2026-10-11", reps: 14, weightKg: 20, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: squat.id, date: "2026-10-18", reps: 12, weightKg: 24, seconds: null });
     const user = userEvent.setup();
     renderAt(`#/exercises/${squat.id}`);
 
+    await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     expect(await screen.findByRole("button", { name: "24 kg", pressed: true })).toBeInTheDocument();
     expect(screen.getByText("Best day 12 reps at 24 kg on Oct 18.")).toBeInTheDocument();
     expect(screen.getByText("Oct 18 · 12 reps at 24 kg")).toBeInTheDocument();
@@ -276,13 +278,15 @@ describe("Exercises mode", () => {
 
   it("charts the day total by default and switches to the best set", async () => {
     const pushUps = await createExercise({ name: "Push-ups", metric: "reps" });
-    await addSet({ exerciseId: pushUps.id, date: "2026-10-15", reps: 10, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-15", reps: 10, weightKg: null, seconds: null });
+    const parent19 = await createTraining({date:"2026-10-19"});
     for (let index = 0; index < 3; index += 1) {
-      await addSet({ exerciseId: pushUps.id, date: "2026-10-19", reps: 10, weightKg: null, seconds: null });
+      await addSet({ target:{trainingId:parent19.id}, exerciseId: pushUps.id, date: "2026-10-19", reps: 10, weightKg: null, seconds: null });
     }
     const user = userEvent.setup();
     renderAt(`#/exercises/${pushUps.id}`);
 
+    await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     expect(await screen.findByRole("button", { name: "Day total", pressed: true })).toBeInTheDocument();
     expect(screen.getByText("Best day 30 reps, up 20 since Oct 15.")).toBeInTheDocument();
     expect(screen.getByText("Oct 19 · 30 reps")).toBeInTheDocument();
@@ -300,24 +304,26 @@ describe("Exercises mode", () => {
     expect((await db.exercises.get(pushUps.id))?.progressView).toBe("best");
 
     await user.click(screen.getByRole("link", { name: "Training" }));
-    await user.click(await screen.findByRole("button", { name: "Library" }));
+    await user.click(await screen.findByRole("button", { name: "Exercises" }));
     const list = await screen.findByRole("list", { name: "Exercises" });
     expect(within(list).getByRole("link")).toHaveTextContent("Today · 3 sets · 30 reps");
   });
 
   it("runs day total bars to today and groups a long history by week", async () => {
     const pushUps = await createExercise({ name: "Push-ups", metric: "reps" });
-    await addSet({ exerciseId: pushUps.id, date: "2026-10-12", reps: 10, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-12", reps: 10, weightKg: null, seconds: null });
     const { unmount } = renderAt(`#/exercises/${pushUps.id}`);
 
+    await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     expect(await screen.findByRole("figure")).toHaveAccessibleName(/total of each day, 1 day/);
     expect(screen.getByText("Oct 12 · 10 reps")).toBeInTheDocument();
     unmount();
 
-    await addSet({ exerciseId: pushUps.id, date: "2026-07-01", reps: 5, weightKg: null, seconds: null });
-    await addSet({ exerciseId: pushUps.id, date: "2026-10-14", reps: 20, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-07-01", reps: 5, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-14", reps: 20, weightKg: null, seconds: null });
     renderAt(`#/exercises/${pushUps.id}`);
 
+    await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     expect(await screen.findByRole("figure")).toHaveAccessibleName(/total of each week, 2 weeks/);
     expect(screen.getByText("Week of Oct 12 · 30 reps")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("chart-bar-2026-06-29"));
@@ -327,14 +333,14 @@ describe("Exercises mode", () => {
   it("lists exercises with progress and logs from the list", async () => {
     const pushUps = await createExercise({ name: "Push-ups", metric: "reps" });
     const plank = await createExercise({ name: "Plank", metric: "time" });
-    await addSet({ exerciseId: pushUps.id, date: "2026-10-15", reps: 18, weightKg: null, seconds: null });
-    await addSet({ exerciseId: pushUps.id, date: "2026-10-19", reps: 29, weightKg: null, seconds: null });
-    await addSet({ exerciseId: plank.id, date: "2026-10-13", reps: null, weightKg: null, seconds: 90 });
+    await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-15", reps: 18, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-19", reps: 29, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: plank.id, date: "2026-10-13", reps: null, weightKg: null, seconds: 90 });
     const user = userEvent.setup();
     renderAt("#/exercises");
 
     expect(await screen.findByText(/1 active day/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Library" }));
+    await user.click(screen.getByRole("button", { name: "Exercises" }));
     const list = await screen.findByRole("list", { name: "Exercises" });
     const rows = within(list).getAllByRole("link");
     expect(rows.map((row) => row.textContent)).toEqual([
@@ -359,11 +365,13 @@ describe("Exercises mode", () => {
   it("keeps weighted library rows short", async () => {
     const squat = await createExercise({ name: "Squat", metric: "reps_weight" });
     const press = await createExercise({ name: "Press", metric: "reps_weight" });
+    const parent16 = await createTraining({date:"2026-10-16"});
     for (const weightKg of [60, 60, 60]) {
-      await addSet({ exerciseId: squat.id, date: "2026-10-16", reps: 8, weightKg, seconds: null });
+      await addSet({ target:{trainingId:parent16.id}, exerciseId: squat.id, date: "2026-10-16", reps: 8, weightKg, seconds: null });
     }
+    const parent19 = await createTraining({date:"2026-10-19"});
     for (const weightKg of [20, 22.5, 25]) {
-      await addSet({ exerciseId: press.id, date: "2026-10-19", reps: 6, weightKg, seconds: null });
+      await addSet({ target:{trainingId:parent19.id}, exerciseId: press.id, date: "2026-10-19", reps: 6, weightKg, seconds: null });
     }
     renderAt("#/exercises?view=library");
 
@@ -392,6 +400,7 @@ describe("Exercises mode", () => {
 
     await user.click(await screen.findByRole("button", { name: "Log today" }));
     expect(await screen.findByText("Logged session")).toBeInTheDocument();
+    await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     expect(await screen.findByText("2 sessions in the last 4 weeks.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Day total" })).toBeNull();
     expect(screen.getByRole("figure")).toHaveAccessibleName(/sessions of each week, 2 weeks/);
@@ -417,18 +426,20 @@ describe("Exercises mode", () => {
 
   it("draws a short hold and low reps without negative ticks", async () => {
     const plank = await createExercise({ name: "Plank", metric: "time" });
-    await addSet({ exerciseId: plank.id, date: "2026-10-19", reps: null, weightKg: null, seconds: 5 });
+    await addSet({ target:{newTraining:true}, exerciseId: plank.id, date: "2026-10-19", reps: null, weightKg: null, seconds: 5 });
     const { unmount } = renderAt(`#/exercises/${plank.id}`);
 
+    await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     expect(await screen.findByText("Oct 19 · 0:05")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Storage is not available" })).not.toBeInTheDocument();
     unmount();
 
     const pullUps = await createExercise({ name: "Pull-ups", metric: "reps" });
-    await addSet({ exerciseId: pullUps.id, date: "2026-10-18", reps: 1, weightKg: null, seconds: null });
-    await addSet({ exerciseId: pullUps.id, date: "2026-10-19", reps: 2, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: pullUps.id, date: "2026-10-18", reps: 1, weightKg: null, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: pullUps.id, date: "2026-10-19", reps: 2, weightKg: null, seconds: null });
     renderAt(`#/exercises/${pullUps.id}`);
 
+    await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     const chart = await screen.findByRole("figure");
     const ticks = Array.from(chart.querySelectorAll("text")).map((node) => node.textContent ?? "");
     expect(ticks.filter((text) => /^-|\u2212/.test(text))).toEqual([]);
@@ -436,12 +447,13 @@ describe("Exercises mode", () => {
 
   it("falls back to an existing weight when the selected one has no sets left", async () => {
     const squat = await createExercise({ name: "Goblet squat", metric: "reps_weight" });
-    await addSet({ exerciseId: squat.id, date: "2026-10-11", reps: 14, weightKg: 20, seconds: null });
-    const heavy = await addSet({ exerciseId: squat.id, date: "2026-10-18", reps: 12, weightKg: 24, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: squat.id, date: "2026-10-11", reps: 14, weightKg: 20, seconds: null });
+    const heavy = await addSet({ target:{newTraining:true}, exerciseId: squat.id, date: "2026-10-18", reps: 12, weightKg: 24, seconds: null });
     await updateExercise(squat.id, { progressWeightKg: 24 });
     const user = userEvent.setup();
     renderAt(`#/exercises/${squat.id}`);
 
+    await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     await user.click(await screen.findByRole("button", { name: "Edit set: 12 × 24 kg" }));
     await user.click(within(screen.getByRole("dialog", { name: "Edit set" })).getByRole("button", { name: "Delete set" }));
 
@@ -452,12 +464,13 @@ describe("Exercises mode", () => {
 
   it("follows an edited set to its new weight when the old one is gone", async () => {
     const squat = await createExercise({ name: "Goblet squat", metric: "reps_weight" });
-    await addSet({ exerciseId: squat.id, date: "2026-10-11", reps: 14, weightKg: 20, seconds: null });
-    await addSet({ exerciseId: squat.id, date: "2026-10-18", reps: 12, weightKg: 24, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: squat.id, date: "2026-10-11", reps: 14, weightKg: 20, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: squat.id, date: "2026-10-18", reps: 12, weightKg: 24, seconds: null });
     await updateExercise(squat.id, { progressWeightKg: 24 });
     const user = userEvent.setup();
     renderAt(`#/exercises/${squat.id}`);
 
+    await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     await user.click(await screen.findByRole("button", { name: "Edit set: 12 × 24 kg" }));
     const sheet = screen.getByRole("dialog", { name: "Edit set" });
     await user.clear(within(sheet).getByLabelText("Weight in kg"));
@@ -470,8 +483,8 @@ describe("Exercises mode", () => {
 
   it("highlights the best set at the selected weight only", async () => {
     const squat = await createExercise({ name: "Goblet squat", metric: "reps_weight" });
-    await addSet({ exerciseId: squat.id, date: "2026-10-19", reps: 15, weightKg: 20, seconds: null });
-    await addSet({ exerciseId: squat.id, date: "2026-10-19", reps: 12, weightKg: 24, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: squat.id, date: "2026-10-19", reps: 15, weightKg: 20, seconds: null });
+    await addSet({ target:{newTraining:true}, exerciseId: squat.id, date: "2026-10-19", reps: 12, weightKg: 24, seconds: null });
     await updateExercise(squat.id, { progressWeightKg: 24 });
     renderAt(`#/exercises/${squat.id}`);
 

@@ -11,11 +11,11 @@ const goalLine = clsx("stroke-ink [stroke-dasharray:4_4] [stroke-width:1]");
 
 const goalText = clsx("fill-ink text-[11px]");
 
-const line = clsx("fill-none stroke-ink [stroke-linejoin:round] [stroke-width:1.25]");
+const line = clsx("fill-none stroke-accent [stroke-linejoin:round] [stroke-width:1.25]");
 
 const point = clsx("fill-ground stroke-ink [stroke-width:1.5]");
 
-const pointSelected = clsx("fill-ink stroke-ink [stroke-width:1.5]");
+const pointSelected = clsx("fill-accent stroke-accent [stroke-width:1.5]");
 
 const backgroundPoint = clsx("fill-muted/50");
 

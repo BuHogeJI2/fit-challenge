@@ -1,3 +1,5 @@
+import type { TPreset } from "../timer/rounds";
+
 export type TMetric = "reps" | "reps_weight" | "time" | "session";
 
 export type TProgressView = "total" | "best";
@@ -14,6 +16,8 @@ export type TWeightEntry = {
 export type TExercise = {
   id: string;
   name: string;
+  group?: string;
+  pinned?: boolean;
   metric: TMetric;
   metricLockedAt: string | null;
   progressWeightKg: number | null;
@@ -26,6 +30,7 @@ export type TExercise = {
 export type TTraining = {
   id: string;
   date: string;
+  durationSeconds?: number;
   name: string | null;
   note: string | null;
   createdAt: string;
@@ -35,9 +40,12 @@ export type TTraining = {
 export type TTrainingTarget = { trainingId: string } | { newTraining: true };
 
 export type TSet = {
+  blockIndex?: number;
+  rowIndex?: number;
   id: string;
   exerciseId: string;
   trainingId: string;
+  durationSeconds?: number;
   date: string;
   reps: number | null;
   weightKg: number | null;
@@ -50,6 +58,9 @@ export type TSet = {
 export type TSettingValues = {
   goalWeightKg: number | null;
   lastExportAt: string | null;
+  proteinGoal: number | null;
+  presets: TPreset[];
+  appearance: "system" | "dark" | "light";
 };
 
 export type TSettingKey = keyof TSettingValues;
@@ -66,11 +77,7 @@ export type TMetaRecord = {
 };
 
 export type TRepositoryErrorCode =
-  | "invalid_input"
-  | "not_found"
-  | "metric_locked"
-  | "archived"
-  | "training_choice_required";
+  "invalid_input" | "not_found" | "metric_locked" | "archived" | "training_choice_required";
 
 export type TPendingUndo<T> = {
   record: T;

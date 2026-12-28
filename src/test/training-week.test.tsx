@@ -34,7 +34,7 @@ describe("weekly training journal", () => {
     await addSet({ exerciseId: swimming.id, date: training.date, reps: null, seconds: null, weightKg: null, target: { newTraining: true } });
     renderAt();
     const list = await screen.findByRole("list", { name: "Weekly trainings" });
-    expect(screen.getByRole("button", { name: "Week", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "History", pressed: true })).toBeInTheDocument();
     expect(screen.getByText("3 trainings")).toBeInTheDocument();
     expect(screen.getByText("Boxing ×2 · Swimming ×1")).toBeInTheDocument();
     const morning = within(list).getByRole("link", { name: "Morning boxing" }).closest("li")!;
@@ -43,7 +43,7 @@ describe("weekly training journal", () => {
     await userEvent.setup().click(within(morning).getByRole("link", { name: "Morning boxing" }));
     expect(await screen.findByRole("heading", { name: "Morning boxing" })).toBeInTheDocument();
     expect(screen.getByText("After sparring")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Exercises" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Train" })).toHaveAttribute("aria-current", "page");
   });
 
   it("adds from a training with the target and date fixed", async () => {
@@ -109,16 +109,16 @@ describe("weekly training journal", () => {
     expect(await screen.findByRole("link", { name: "Last week" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Morning boxing" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "This week" }));
-    await user.click(screen.getByRole("button", { name: "Library" }));
+    await user.click(screen.getByRole("button", { name: "Exercises" }));
     const list = screen.getByRole("list", { name: "Exercises" });
     expect(within(list).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "BoxingToday · 1 session in 4 weeks›",
-      "PlankNo sets yet›",
-      "Push-upsToday · 1 set · 20 reps›",
+      "BoxingUnclassified · sessionToday · 1 session in 4 weeks›",
+      "PlankUnclassified · timeNo sets yet›",
+      "Push-upsUnclassified · repsToday · 1 set · 20 reps›",
     ]);
-    expect(screen.queryByLabelText("Search exercises")).toBeNull();
+    expect(screen.getByLabelText("Search exercises")).toHaveValue("");
     expect(screen.getByRole("button", { name: "New exercise" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Week" }));
+    await user.click(screen.getByRole("button", { name: "History" }));
     expect(screen.queryByRole("button", { name: "New exercise" })).toBeNull();
   });
 

@@ -1,0 +1,84 @@
+import { db } from "./db";
+import { getDataGeneration } from "./data-generation";
+import { recipeValues, emptyNutrients } from "../nutrition/nutrients";
+import { validFoodData } from "../nutrition/validate";
+import type { TFood, TFoodEntry } from "../nutrition/food.types";
+
+async function assertGeneration(generation: number) {
+  if (generation !== (await getDataGeneration())) throw Error("Data replaced. Reopen the journal.");
+}
+
+export const listFoods = () => db.foods.toArray();
+export const journalOn = (date: string) => db.foodLog.where("date").equals(date).toArray();
+export const recentFoods = () => db.foodLog.orderBy("createdAt").reverse().limit(100).toArray();
+
+export const saveFood = (food: TFood, generation: number) =>
+  db.transaction("rw", db.foods, db.meta, async () => {
+    await assertGeneration(generation);
+    const previous = await db.foods.get(food.id);
+    if ((previous?.revision ?? 0) !== food.revision || (previous && food.kind !== previous.kind)) {
+      throw Error("This food changed. Reopen it before saving.");
+    }
+    const items = await db.foods.toArray();
+    const next = { ...food, name: food.name.trim(), revision: food.revision + 1 };
+    if (next.kind === "recipe" && (!previous || !next.archived)) {
+      next.nutrients = recipeValues(food.ingredients, items, food.yieldGrams ?? 0);
+    }
+    if (next.kind === "meal") next.nutrients = emptyNutrients();
+    if (!validFoodData([...items.filter((row) => row.id !== next.id), next], []))
+      throw Error("Check the name, nutrients, ingredients and portions.");
+    await db.foods.put(next);
+    return next;
+  });
+
+export const savePortions = (rows: TFoodEntry[], generation: number) =>
+  db.transaction("rw", db.foods, db.foodLog, db.meta, async () => {
+    await assertGeneration(generation);
+    const definitions = await db.foods.toArray();
+    if (
+      !rows.length ||
+      !validFoodData(
+        definitions,
+        rows.map((row) => ({ ...row, revision: row.revision + 1 })),
+      )
+    )
+      throw Error("Check the portion, date and meal.");
+    const existing = await db.foodLog.bulkGet(rows.map((r) => r.id));
+    if (
+      existing.every(
+        (old, i) =>
+          old &&
+          old.revision === rows[i].revision + 1 &&
+          JSON.stringify({ ...old, revision: 0 }) === JSON.stringify({ ...rows[i], revision: 0 }),
+      )
+    )
+      return;
+    if (existing.some((old, i) => (old?.revision ?? 0) !== rows[i].revision))
+      throw Error("This entry changed. Reopen it.");
+    const next = rows.map((row, i) => {
+      const old = existing[i];
+      if (old && (old.batch !== row.batch || old.createdAt !== row.createdAt))
+        throw Error("Entry identity changed.");
+      if (old && old.ref === row.ref && JSON.stringify(old.snapshot) !== JSON.stringify(row.snapshot)) {
+        throw Error("Keep the saved nutrients when editing a portion.");
+      }
+      return { ...row, revision: row.revision + 1 };
+    });
+    await db.foodLog.bulkPut(next);
+  });
+
+export const removePortion = (record: TFoodEntry, generation: number) =>
+  db.transaction("rw", db.foodLog, db.meta, async () => {
+    await assertGeneration(generation);
+    if ((await db.foodLog.get(record.id))?.revision !== record.revision)
+      throw Error("This entry changed. Reopen it.");
+    await db.foodLog.delete(record.id);
+    return { generation, record };
+  });
+
+export const restorePortion = ({ record, generation }: { record: TFoodEntry; generation: number }) =>
+  db.transaction("rw", db.foodLog, db.meta, async () => {
+    if (generation !== (await getDataGeneration()) || (await db.foodLog.get(record.id))) return false;
+    await db.foodLog.add(record);
+    return true;
+  });

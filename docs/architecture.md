@@ -3,9 +3,16 @@
 ## Runtime
 
 Fit is a Vite SPA with React and TypeScript. [main.tsx](../src/main.tsx)
-mounts `App` in StrictMode. wouter uses hash routes: `#/weight`,
-`#/exercises`, `#/exercises/:id`, `#/trainings/:id` and `#/settings`; other routes redirect to
-Weight. There is no backend, authentication or sync.
+mounts `App` in StrictMode. wouter uses hash routes. The home route is `#/today`.
+The bottom tabs open Today, Train (`#/exercises`), a Log dialog, Food
+(`#/food`) and Progress (`#/weight` with additional `#/progress/*` views).
+Details use `#/exercises/:id` and `#/trainings/:id`. One draft opens at
+`#/workout` and the round timer at `#/train/timer`. Settings opens through
+the header gear. Unknown routes return to Today. The app runs locally.
+
+Exercise detail, settings and the timer load on demand. The production worker
+precaches their chunks alongside the main entry. A shared database gate handles
+loading, blocked upgrades and storage errors once across the journal.
 
 The app's hash-location hook in `src/lib/navigation/` keeps view and period
 parameters inside the fragment, for example `#/weight?view=weeks&end=2026-10-19`
@@ -17,7 +24,7 @@ overview URL; temporary scroll and focused-link positions restore after live
 data is ready. Period changes replace history, while opening details pushes it.
 
 `AppShell` renders inside the router. Its header stays fixed at the top; the
-Weight and Exercises tabs switch sections. The shared
+bottom tabs switch sections and Log opens an entry sheet. The shared
 [PeriodPager](../src/components/period-pager/period-pager.tsx) uses Embla Carousel
 8.6.0 for touch navigation across full periods, including their history lists.
 Embla owns axis detection, non-passive horizontal touch handling, momentum,
@@ -53,7 +60,10 @@ success. Derived summaries and chart data stay outside the database.
 ## Database and writes
 
 [db.ts](../src/lib/db/db.ts) defines the `fit` Dexie database, schema version
-3. Version 2 gives existing exercises the `total` progress view. Version 3 adds
+7. Version 7 adds round presets to settings. Version 6 adds foods and
+foodLog. Version 5 adds drafts keyed by active. Version 4 closes older writers
+before setting appearance, grouping or activity durations. These optional values
+default to system, unclassified and unknown. Version 2 gives existing exercises the `total` progress view. Version 3 adds
 trainings and links existing sets to one training per recorded date. It preserves
 original set fields, ids and timestamps, including records for missing or
 archived exercises. IndexedDB stores these tables:
@@ -64,7 +74,10 @@ archived exercises. IndexedDB stores these tables:
 | `exercises` | `id` | Exercise name, metric, permanent lock, selected load, progress view, archive date |
 | `sets` | `id` | `exerciseId`, `trainingId`, `date`, `[exerciseId+date]` |
 | `trainings` | `id` | `date`; optional name and note |
-| `settings` | `key` | `goalWeightKg` and `lastExportAt`; missing records use null defaults |
+| `drafts` | `key` | One active workout with revision, blocks and editable rows |
+| `foods` | `id` | Revisioned products, recipes and saved meals |
+| `foodLog` | `id` | Local date, creation time, batch, grams and nutrient snapshot |
+| `settings` | `key` | Weight and protein goals, appearance, presets and last export time |
 | `meta` | `key` | Internal `dataGeneration`, defaulting to zero |
 
 New weight entries, exercises, trainings and sets get UUIDs and UTC ISO created/updated
@@ -74,21 +87,20 @@ a minute and when the page becomes visible.
 
 [Repositories](../src/lib/db) enforce these rules:
 
-- One weight per date. Saving an occupied date replaces its values. Moving
+- One weight per date. Interactive saves compare the source and destination snapshots and generation inside the transaction. Saving an occupied date replaces its values. Moving
   an existing entry onto another entry's date removes the occupant in the
   same transaction and keeps the moved entry's id.
 - Body and goal weights use tenths of a kg; set loads and selected loads use
   hundredths. Rounded values must still be finite and positive. Reps and
   seconds are positive safe integers; unused metric fields are null, so a
-  `session` set stores no values.
+  `session` can carry an optional duration in seconds.
 - The first set and `metricLockedAt` are written together. The lock remains
   after every set is deleted. Archived exercises keep their history, but
   adding or editing their sets is refused.
 - Every set belongs to a training on the same local date. A first entry can
-  create its training in the same transaction. Several trainings on a date
-  require an explicit target. Moving a training moves its entries atomically,
+  create its training in the same transaction. Existing trainings always require an explicit target. Moving a training moves its entries atomically,
   and is refused if a child exercise is archived. An empty training without
-  a name or note is removed when its last entry leaves.
+  a name, note or duration is removed when its last entry leaves.
 - Training-delete undo restores the whole group only if its ids are vacant,
   existing exercises still fit, and the generation is unchanged. Entry undo
   restores a parent removed by that same delete, but never one deleted later.
@@ -104,19 +116,16 @@ a minute and when the page becomes visible.
 
 ## Derived data and charts
 
-[Stats](../src/lib/stats) calculate weight summaries, changes between entries,
-weekly weight averages in Monday-based weeks with the 12-week windows of the
-Weeks view, daily exercise bests, daily totals and distinct active days in a Monday-based
-week. Missing days are omitted. Each exercise stores a progress view, `total`
-(default) or `best`; the detail sentence and chart both use that daily
-series. A `session` exercise is always `total`, and its day total
-is the number of sessions that day. Weighted progress uses one exact selected load for both
-views; if that load has no sets, it falls back to the latest set's load.
-The detail sentence, chart and best-set highlights share it.
-Best-set highlights always mark the daily best. Progress text compares the
-latest day with the first and names a higher historical record separately.
+[Stats](../src/lib/stats) use local calendar boundaries. Weight summaries
+keep the global latest separate from range values. The trailing mean reads
+the six preceding calendar days before clipping the plot. Exercise charts
+use daily maxima across loads or attendance over clipped calendar buckets.
+Advanced filters retain the saved total/best preference and exact load.
+The journal uses each logged portion's snapshot. Periods average known daily
+totals independently per nutrient. A meal's ingredients share a batch ID.
+Weekly and monthly comparisons keep counts and durations separate from loads.
 
-The Exercises Week view groups records by their explicit training, newest days
+Training History groups records by their explicit training, newest days
 first, including archived exercise history. Session frequency stays separate
 from the number of training groups. Training summaries keep weighted reps at
 different loads separate and never combine different metrics. A name-less
@@ -140,10 +149,10 @@ for sparse data and the Month/Weeks/All goal-line behavior.
 
 ## Backup and storage
 
-[Backup](../src/lib/backup) exports the five data tables in one readonly
-transaction, excluding `meta`. Files use `app: "fit"`, `schemaVersion: 4`
+[Backup](../src/lib/backup) exports all eight user stores in one readonly
+transaction, excluding `meta`. Files use `app: "fit"`, `schemaVersion: 8`
 and the name `fit-YYYY-MM-DD.json`. Schema 3 added the `session` metric;
-schema 4 adds trainings. Schema 1, 2 and 3 files still import; schema 1
+schema 4 adds trainings. Readers accept versions 1 through 8; schema 1
 exercises get the `total` progress view. Older files receive one training per
 recorded date after validation, using the same conversion as the database
 upgrade, so preview counts match the restore. Schema 4 validates training
@@ -152,9 +161,22 @@ fields, values, ids, dates, references, metric locks and settings, and returns
 at most 20 errors. Timestamps must match `toISOString()` form so string-based
 ordering remains valid. Invalid values are rejected, never rounded on import.
 
+JSON v5 adds appearance, exercise grouping, pins and durations. Version 6
+includes the singleton draft and positions. Version 7 adds the personal library,
+portion snapshots and protein setting. Version 8 adds named interval presets.
+
+The workout editor queues writes against draft ID, revision and data generation.
+Finish writes confirmed rows, ordered by block and row, with the training and
+metric locks and deletes the draft atomically. Legacy rows remain ordered by
+timestamp then ID. Older backups can be restored without an active workout.
+
+Export validates the serialized snapshot. If legacy records fail validation,
+Settings offers the complete raw file for recovery and displays the errors.
+Strict restore requires a valid file. Internal generation counters stay local.
+
 Settings validates a selected file before showing its name, date and counts.
 Only the latest file read may publish a preview or error. Confirmation fully
-replaces the data in one transaction over the five tables plus `meta`;
+replaces the data in one transaction over all eight stores plus `meta`;
 failure rolls everything back. Wipe clears those tables and increments the
 generation. The storage helper reports persistent-storage support and asks
 for it when requested; JSON backups remain separate from that browser choice.
@@ -168,11 +190,9 @@ Neither path resets or deletes the database.
 
 `vite-plugin-pwa` (configured in [vite.config.ts](../vite.config.ts)) uses
 `generateSW` with `registerType: "prompt"` and `injectRegister: false`. The
-service worker precaches the app shell and bundled assets (`js`, `css`,
+service worker precaches the app shell and local assets (`js`, `css`,
 `html`, `svg`, `png`, `woff2`), so a reload works offline after the first
-visit; user records remain in IndexedDB. Only the Latin `woff2` files of Geist
-and Geist Mono are loaded, through the `@font-face` rules in
-[src/index.css](../src/index.css), to keep the precache small.
+visit; user records remain in IndexedDB. The UI uses system fonts offline.
 
 [UpdateBanner](../src/components/update-banner) registers the worker with
 `useRegisterSW`. When a new version is waiting, it shows a banner under the
@@ -181,5 +201,5 @@ entry that is being typed is never lost; an open sheet is modal and covers
 the banner until it closes. Reload activates the waiting worker and reloads
 the page.
 
-The manifest uses the name "Fit", `start_url: "/#/weight"`, the warm ground
+The manifest uses the name "Fit", `start_url: "/#/today"`, the neutral ground
 color for theme and background, and the icons in [public](../public).

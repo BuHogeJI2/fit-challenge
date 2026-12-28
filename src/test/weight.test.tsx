@@ -6,7 +6,7 @@ import { db, listWeightEntries, saveWeightEntry } from "../lib/db";
 import { resetDatabase } from "./db-test-utils";
 
 const renderWeight = () => {
-  window.location.hash = "#/weight";
+  window.location.hash = "#/weight?view=month";
   return render(<App />);
 };
 
@@ -30,7 +30,11 @@ describe("Weight mode", () => {
 
   it("keeps the month compact, separates overall stats, and edits a hidden chart entry", async () => {
     for (let day = 1; day <= 30; day += 1) {
-      await saveWeightEntry({ date: `2026-09-${String(day).padStart(2, "0")}`, weightKg: 90 - day / 10, note: day === 1 ? "First September entry" : null });
+      await saveWeightEntry({
+        date: `2026-09-${String(day).padStart(2, "0")}`,
+        weightKg: 90 - day / 10,
+        note: day === 1 ? "First September entry" : null,
+      });
     }
     await saveWeightEntry({ date: "2026-10-19", weightKg: 84, note: null });
     const user = userEvent.setup();
@@ -38,14 +42,22 @@ describe("Weight mode", () => {
     await user.click(await screen.findByRole("button", { name: "Previous month" }));
     const overall = screen.getByRole("region", { name: "Overall weight" });
     expect(overall).toHaveTextContent("84.0 kg");
-    expect(overall.compareDocumentPosition(screen.getByRole("group", { name: "Chart range" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const comparison = within(document.querySelector<HTMLElement>("[data-period-current]")!).getByLabelText("Month comparison");
+    expect(
+      overall.compareDocumentPosition(screen.getByRole("group", { name: "Chart range" })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const comparison = within(document.querySelector<HTMLElement>("[data-period-current]")!).getByLabelText(
+      "Month comparison",
+    );
     expect(comparison).toHaveTextContent("First recorded89.9 kgSep 1");
     expect(comparison).toHaveTextContent("Last recorded87.0 kgSep 30");
     expect(comparison).toHaveTextContent("−2.9 kg");
     const journal = screen.getByRole("list", { name: "Weigh-ins" });
     expect(within(journal).getAllByRole("button")).toHaveLength(3);
-    expect(screen.getByRole("button", { name: "Show all 30 weigh-ins" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Show all 30 weigh-ins" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
     fireEvent.click(screen.getByTestId("chart-point-2026-09-01"));
     await user.click(screen.getByRole("button", { name: "Edit weigh-in, Sep 1" }));
     const sheet = screen.getByRole("dialog", { name: "Edit weigh-in" });
@@ -56,6 +68,20 @@ describe("Weight mode", () => {
     expect(within(journal).getAllByRole("button")).toHaveLength(30);
     await user.click(screen.getByRole("button", { name: "Show fewer" }));
     expect(within(journal).getAllByRole("button")).toHaveLength(3);
+  });
+
+  it("moves an entry to an unoccupied date without changing its id or note", async () => {
+    const initial = await saveWeightEntry({ date: "2026-10-19", weightKg: 83.4, note: "AM" });
+    const user = userEvent.setup();
+    renderWeight();
+    await user.click(await screen.findByRole("button", { name: "Edit Oct 19, 83.4 kg" }));
+    const form = screen.getByRole("dialog", { name: "Edit weigh-in" });
+    fireEvent.change(within(form).getByLabelText("Date"), { target: { value: "2026-10-16" } });
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await listWeightEntries()).toEqual([
+      expect.objectContaining({ id: initial.id, date: "2026-10-16", note: "AM" }),
+    ]);
   });
 
   it("starts the journal from the first-use form", async () => {
@@ -123,6 +149,7 @@ describe("Weight mode", () => {
     const sheet = screen.getByRole("dialog", { name: "Edit weigh-in" });
     fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-10-17" } });
     expect(within(sheet).getByText("Replaces the entry for Oct 17 (83.9 kg).")).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("checkbox"));
     await user.click(within(sheet).getByRole("button", { name: "Save" }));
 
     expect(await screen.findByRole("button", { name: "Edit Oct 17, 83.4 kg" })).toBeInTheDocument();
@@ -229,9 +256,13 @@ describe("Weight mode", () => {
 
   it("shows a week's endpoints rather than its min/max, including a real zero change", async () => {
     for (const [date, weightKg] of [
-      ["2026-10-05", 85], ["2026-10-07", 80], ["2026-10-11", 84],
-      ["2026-10-12", 83], ["2026-10-18", 83],
-    ] as const) await saveWeightEntry({ date, weightKg });
+      ["2026-10-05", 85],
+      ["2026-10-07", 80],
+      ["2026-10-11", 84],
+      ["2026-10-12", 83],
+      ["2026-10-18", 83],
+    ] as const)
+      await saveWeightEntry({ date, weightKg });
     const user = userEvent.setup();
     renderWeight();
     await user.click(await screen.findByRole("button", { name: "Weeks" }));
@@ -309,7 +340,7 @@ describe("Weight mode", () => {
 
     expect(await screen.findByRole("heading", { name: "Storage is not available" })).toBeInTheDocument();
     expect(screen.getByText("read failed")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Exercises" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Train" })).toBeInTheDocument();
   });
 
   it("shows the month of a backdated first entry", async () => {

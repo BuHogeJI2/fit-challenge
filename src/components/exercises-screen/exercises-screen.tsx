@@ -1,10 +1,22 @@
+import { WorkoutAction } from "../workout";
 import { useState } from "react";
+import { filterExercises, recentExercises } from "../../lib/stats/library";
+import { ExerciseFilters } from "../exercise-filters";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link, useLocation } from "wouter";
-import { addDays, formatDateRange, formatDayHeading, formatRelativeDate, getWeekStart, parseDateKey, useToday } from "../../lib/dates";
+import {
+  addDays,
+  formatDateRange,
+  formatDayHeading,
+  formatRelativeDate,
+  getWeekStart,
+  parseDateKey,
+  useToday,
+} from "../../lib/dates";
 import { appHref, useAppSearch, getAppPath, rememberView, useRestoreView } from "../../lib/navigation";
 import { listExercises, listSets, listTrainings } from "../../lib/db";
-import { formatLoadValue } from "../../lib/numbers";
+import { exerciseRecords } from "../../lib/stats/records";
+import { formatDuration, formatLoadValue } from "../../lib/numbers";
 import { getLatestSet, getTrainingDayCounts, getTrainingExercises, getTrainingTitle } from "../../lib/stats";
 import { TrainingDaysChart } from "../charts";
 import { PeriodPager } from "../period-pager";
@@ -17,21 +29,26 @@ import type { IExerciseRowProps, TTrainingView } from "./exercises-screen.types"
 import { useSavedEntry } from "../../lib/motion";
 
 const VIEWS = [
-  { value: "week", label: "Week" },
-  { value: "library", label: "Library" },
+  { value: "week", label: "History" },
+  { value: "library", label: "Exercises" },
 ] as const;
 
 const RECENT_SESSION_DAYS = 28;
 
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+const plural = (count: number, noun: string, many = noun + "s") => `${count} ${count === 1 ? noun : many}`;
 
-const describeLastActivity = ({ exercise, sets, todayKey }: Omit<IExerciseRowProps, "returnTo" | "savedEntry">) => {
+const describeLastActivity = ({
+  exercise,
+  sets,
+  todayKey,
+}: Omit<IExerciseRowProps, "returnTo" | "savedEntry">) => {
   const exerciseSets = sets.filter((set) => set.exerciseId === exercise.id);
   const latest = getLatestSet(exerciseSets);
   if (!latest) return exercise.metric === "session" ? "No sessions yet" : "No sets yet";
 
   const when = formatRelativeDate(latest.date, todayKey);
-  const last = when === "today" || when === "yesterday" ? `${when[0].toUpperCase()}${when.slice(1)}` : `Last ${when}`;
+  const last =
+    when === "today" || when === "yesterday" ? `${when[0].toUpperCase()}${when.slice(1)}` : `Last ${when}`;
   if (exercise.metric === "session") {
     const windowStart = addDays(todayKey, 1 - RECENT_SESSION_DAYS);
     const recent = exerciseSets.filter((set) => set.date >= windowStart && set.date <= todayKey).length;
@@ -48,20 +65,52 @@ const describeLastActivity = ({ exercise, sets, todayKey }: Omit<IExerciseRowPro
 };
 
 function ExerciseRow({ exercise, sets, todayKey, returnTo, savedEntry }: IExerciseRowProps) {
+  const progress = returnTo.startsWith("/progress/");
+  const records = progress
+    ? exerciseRecords(
+        exercise.metric,
+        sets.filter((set) => set.exerciseId === exercise.id),
+        "",
+        todayKey,
+      )
+    : undefined;
+  const best = records?.best;
+  const record =
+    best &&
+    (exercise.metric === "time"
+      ? formatDuration(best.seconds!)
+      : exercise.metric === "reps_weight"
+        ? formatLoadValue(best.weightKg!) + " kg × " + best.reps
+        : best.reps + " reps");
   return (
     <li data-saved-row={savedEntry?.id === exercise.id ? savedEntry.phase : undefined}>
-      <Link href={appHref(`/exercises/${exercise.id}`, { from: returnTo })} onClick={() => rememberView(returnTo)} className={classes.row}>
+      <Link
+        href={appHref(`/exercises/${exercise.id}`, { from: returnTo })}
+        onClick={() => rememberView(returnTo)}
+        className={classes.row}
+      >
         <span className={classes.rowText}>
           <span className={classes.name}>{exercise.name}</span>
-          <span className={classes.last}>{describeLastActivity({ exercise, sets, todayKey })}</span>
+          <span className={classes.last}>
+            {exercise.group || "Unclassified"} · {exercise.metric.replace("_", " + ")}
+          </span>
+          <span className={classes.last}>
+            {records
+              ? plural(records.days, "day") +
+                " · " +
+                (exercise.metric === "session" ? plural(records.count, "visit") : "Best " + record)
+              : describeLastActivity({ exercise, sets, todayKey })}
+          </span>
         </span>
-        <span className={classes.chevron} aria-hidden="true">›</span>
+        <span className={classes.chevron} aria-hidden="true">
+          ›
+        </span>
       </Link>
     </li>
   );
 }
 
-export function ExercisesScreen() {
+export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
   const todayKey = useToday();
   const exercises = useLiveQuery(listExercises, []);
   const sets = useLiveQuery(listSets, []);
@@ -73,13 +122,22 @@ export function ExercisesScreen() {
   const toggleArchive = useArchiveToggle();
   const routeSearch = useAppSearch();
   const params = new URLSearchParams(routeSearch);
-  const view: TTrainingView = params.get("view") === "library" ? "library" : "week";
+  const path = progress ? "/progress/exercises" : "/exercises";
+  const view: TTrainingView = progress || params.get("view") === "library" ? "library" : "week";
   const rawWeek = params.get("week");
-  const weekStart = rawWeek && parseDateKey(rawWeek) && rawWeek <= todayKey ? getWeekStart(rawWeek) : getWeekStart(todayKey);
-  const updateParams = (changes: Record<string, string | null>) => navigate(appHref("/exercises", { ...Object.fromEntries(params), ...changes }), { replace: true });
+  const weekStart =
+    rawWeek && parseDateKey(rawWeek) && rawWeek <= todayKey ? getWeekStart(rawWeek) : getWeekStart(todayKey);
+  const updateParams = (changes: Record<string, string | null>) =>
+    navigate(appHref(path, { ...Object.fromEntries(params), ...changes }), { replace: true });
   const setView = (next: TTrainingView) => updateParams({ view: next });
   const setWeekStart = (next: string) => updateParams({ week: next });
-  const returnTo = appHref("/exercises", { view, week: weekStart, archived: params.get("archived") });
+  const returnTo = appHref(path, {
+    view,
+    week: weekStart,
+    q: params.get("q"),
+    group: params.get("group"),
+    archived: params.get("archived"),
+  });
   const [savedEntry, markSaved] = useSavedEntry();
   useRestoreView(getAppPath(), Boolean(exercises && sets && trainings));
 
@@ -87,114 +145,276 @@ export function ExercisesScreen() {
     return null;
   }
 
-  const active = exercises.filter((exercise) => !exercise.archivedAt).sort((left, right) => left.name.localeCompare(right.name));
+  const query = params.get("q") ?? "";
+  const group = params.get("group") ?? "";
+  const active = exercises
+    .filter((exercise) => !exercise.archivedAt)
+    .sort((left, right) => left.name.localeCompare(right.name));
+  const matching = filterExercises(active, query, group).filter(
+    (exercise) => !progress || sets.some((s) => s.exerciseId === exercise.id),
+  );
+  const recent = recentExercises(matching, sets);
   const archived = exercises
     .filter((exercise) => exercise.archivedAt)
     .sort((left, right) => left.name.localeCompare(right.name));
   const currentWeek = getWeekStart(todayKey);
-  const firstWeek = trainings.length ? getWeekStart([...trainings].sort((left, right) => left.date.localeCompare(right.date))[0].date) : currentWeek;
+  const firstWeek = trainings.length
+    ? getWeekStart([...trainings].sort((left, right) => left.date.localeCompare(right.date))[0].date)
+    : currentWeek;
   const isEmpty = !exercises.length && !trainings.length;
 
   return (
     <section className={classes.screen}>
-      <SegmentedControl label="Training view" options={VIEWS} value={view} onChange={setView} />
-
-      {view === "week" ? <>
-        <PeriodPager periodKey={weekStart} canPrevious={weekStart > firstWeek} canNext={weekStart < currentWeek} onPrevious={() => setWeekStart(addDays(weekStart, -7))} onNext={() => setWeekStart(addDays(weekStart, 7))} renderPage={(offset, controls) => {
-          const start = addDays(weekStart, offset * 7);
-          const end = addDays(start, 6);
-          const weekTrainings = trainings.filter((training) => training.date >= start && training.date <= end)
-            .sort((left, right) => right.date.localeCompare(left.date) || right.createdAt.localeCompare(left.createdAt) || left.id.localeCompare(right.id));
-          const days = getTrainingDayCounts(trainings, sets, start);
-          const count = days.reduce((total, day) => total + day.count, 0);
-          const activeDays = days.filter((day) => day.count > 0).length;
-          const pageSets = sets.filter((set) => set.date >= start && set.date <= end);
-          const sessions = getTrainingExercises(pageSets, exercises).filter((group) => group.exercise?.metric === "session");
-          return <>
-            <div className={classes.period}>
-              <h1 className={classes.periodTitle}>{formatDateRange(start, end, todayKey)}</h1>
-              <div className={classes.arrows}>
-                <button type="button" className={classes.arrow} aria-label="Previous training week" disabled={start <= firstWeek} onClick={controls.onPrevious}>‹</button>
-                <button type="button" className={classes.arrow} aria-label="Next training week" disabled={start >= currentWeek} onClick={controls.onNext}>›</button>
-              </div>
-            </div>
-            <div className={classes.weekSummary}>
-              <div className={classes.summaryText}>
-                <p className={classes.summaryLine}><span className={classes.summaryCount}>{plural(count, "training")}</span> · {plural(activeDays, "active day")}</p>
-                {sessions.length ? <p className={classes.sessions}>{sessions.map((group) => `${group.exercise!.name} ×${group.sets.length}`).join(" · ")}</p> : null}
-              </div>
-              {start !== currentWeek ? <Button variant="soft" size="sm" onClick={() => setWeekStart(currentWeek)}>This week</Button> : null}
-            </div>
-            <div className={classes.chart}>
-              <TrainingDaysChart days={days} todayKey={todayKey} />
-            </div>
-            {weekTrainings.length ? <ol key={start} className={classes.trainingList} aria-label="Weekly trainings">
-              {weekTrainings.map((training, index) => {
-                const groups = getTrainingExercises(sets.filter((set) => set.trainingId === training.id), exercises);
-                const title = getTrainingTitle(training, sets, exercises);
-                const startsDay = weekTrainings[index - 1]?.date !== training.date;
-                return <li key={training.id} className={startsDay ? classes.trainingItemFirst : classes.trainingItem} data-saved-row={savedEntry?.id === training.id ? savedEntry.phase : undefined}>
-                  {startsDay ? <h2 className={classes.day}>{formatDayHeading(training.date, todayKey)}</h2> : null}
-                  <Link href={appHref(`/trainings/${training.id}`, { from: returnTo })} onClick={() => rememberView(returnTo)} className={groups.length ? classes.trainingLink : classes.trainingLinkEmpty}>
-                    <span className={classes.trainingName}>{title}</span><span className={classes.chevron} aria-hidden="true">›</span>
-                  </Link>
-                  {training.note ? <p className={classes.trainingNote}>{training.note}</p> : null}
-                  {groups.length ? <ul className={classes.groupSummary}>
-                    {groups.map((group) => <li key={group.exerciseId} className={classes.summaryRow}>
-                      <span>{group.exercise?.name ?? "Unknown exercise"}</span><span className={classes.metric}>{group.summary}</span>
-                    </li>)}
-                  </ul> : <p className={classes.noEntries}>No entries yet</p>}
-                </li>;
-              })}
-            </ol> : <p className={classes.empty}>{isEmpty ? "Add your exercises in the Library, then log your sets." : "No training logged in this week."}</p>}
-          </>;
-        }} />
-      </> : <>
-        <h1 className={classes.visuallyHidden}>Exercise library</h1>
-        <div className={classes.libraryHead}>
-          <p className={classes.libraryCount}>{plural(active.length, "exercise")}</p>
-          <Button variant="soft" size="sm" onClick={() => setIsCreating(true)}>New exercise</Button>
+      {!progress && (
+        <SegmentedControl label="Training view" options={VIEWS} value={view} onChange={setView} />
+      )}
+      {!progress && view === "week" && <WorkoutAction />}
+      {!progress && (view === "week" || active.length > 0) && (
+        <div className={classes.actions}>
+          {active.length > 0 && (
+            <Button variant="outline" aria-label="Log set" onClick={() => setSetSheet({ mode: "new" })}>
+              + Log set
+            </Button>
+          )}
+          {view === "week" && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => navigate("/exercises?log=activity", { state: { journal: true } })}
+              >
+                Log activity
+              </Button>
+              <Button variant="outline" onClick={() => navigate("/train/timer")}>
+                Round timer
+              </Button>
+            </>
+          )}
         </div>
-        {active.length ? (
-          <ul className={classes.list} aria-label="Exercises">
-            {active.map((exercise) => (
-              <ExerciseRow key={exercise.id} exercise={exercise} sets={sets} todayKey={todayKey} returnTo={returnTo} savedEntry={savedEntry} />
-            ))}
-          </ul>
-        ) : <p className={classes.empty}>{isEmpty ? "Add the exercises you train, then log your sets." : "No active exercises yet."}</p>}
+      )}
 
-        {archived.length ? (
-          <details className={classes.archived} open={params.get("archived") === "1"} onToggle={(event) => {
-            if (event.currentTarget.open !== (params.get("archived") === "1")) updateParams({ archived: event.currentTarget.open ? "1" : null });
-          }}>
-            <summary className={classes.archivedSummary}>
-              Archived ({archived.length})
-            </summary>
-            <ul className={classes.archivedList}>
-              {archived.map((exercise) => (
-                <li key={exercise.id}>
-                  <Link href={appHref(`/exercises/${exercise.id}`, { from: returnTo })} onClick={() => rememberView(returnTo)} className={classes.archivedLink}>
-                    {exercise.name}
-                  </Link>
-                </li>
+      {view === "week" ? (
+        <>
+          <PeriodPager
+            periodKey={weekStart}
+            canPrevious={weekStart > firstWeek}
+            canNext={weekStart < currentWeek}
+            onPrevious={() => setWeekStart(addDays(weekStart, -7))}
+            onNext={() => setWeekStart(addDays(weekStart, 7))}
+            renderPage={(offset, controls) => {
+              const start = addDays(weekStart, offset * 7);
+              const end = addDays(start, 6);
+              const weekTrainings = trainings
+                .filter((training) => training.date >= start && training.date <= end)
+                .sort(
+                  (left, right) =>
+                    right.date.localeCompare(left.date) ||
+                    right.createdAt.localeCompare(left.createdAt) ||
+                    left.id.localeCompare(right.id),
+                );
+              const days = getTrainingDayCounts(trainings, sets, start);
+              const count = days.reduce((total, day) => total + day.count, 0);
+              const activeDays = days.filter((day) => day.count > 0).length;
+              const pageSets = sets.filter((set) => set.date >= start && set.date <= end);
+              const sessions = getTrainingExercises(pageSets, exercises, false).filter(
+                (group) => group.exercise?.metric === "session",
+              );
+              return (
+                <>
+                  <div className={classes.period}>
+                    <h1 className={classes.periodTitle}>{formatDateRange(start, end, todayKey)}</h1>
+                    <div className={classes.arrows}>
+                      <button
+                        type="button"
+                        className={classes.arrow}
+                        aria-label="Previous training week"
+                        disabled={start <= firstWeek}
+                        onClick={controls.onPrevious}
+                      >
+                        ‹
+                      </button>
+                      <button
+                        type="button"
+                        className={classes.arrow}
+                        aria-label="Next training week"
+                        disabled={start >= currentWeek}
+                        onClick={controls.onNext}
+                      >
+                        ›
+                      </button>
+                    </div>
+                  </div>
+                  <div className={classes.weekSummary}>
+                    <div className={classes.summaryText}>
+                      <p className={classes.summaryLine}>
+                        <span className={classes.summaryCount}>{plural(count, "training")}</span> ·{" "}
+                        {plural(activeDays, "active day")}
+                      </p>
+                      {sessions.length ? (
+                        <p className={classes.sessions}>
+                          {sessions
+                            .map((group) => `${group.exercise!.name} ×${group.sets.length}`)
+                            .join(" · ")}
+                        </p>
+                      ) : null}
+                    </div>
+                    {start !== currentWeek ? (
+                      <Button variant="soft" size="sm" onClick={() => setWeekStart(currentWeek)}>
+                        This week
+                      </Button>
+                    ) : null}
+                  </div>
+                  <div className={classes.chart}>
+                    <TrainingDaysChart days={days} todayKey={todayKey} />
+                  </div>
+                  {weekTrainings.length ? (
+                    <ol key={start} className={classes.trainingList} aria-label="Weekly trainings">
+                      {weekTrainings.map((training, index) => {
+                        const groups = getTrainingExercises(
+                          sets.filter((set) => set.trainingId === training.id),
+                          exercises,
+                        );
+                        const title = getTrainingTitle(training, sets, exercises);
+                        const startsDay = weekTrainings[index - 1]?.date !== training.date;
+                        return (
+                          <li
+                            key={training.id}
+                            className={startsDay ? classes.trainingItemFirst : classes.trainingItem}
+                            data-saved-row={savedEntry?.id === training.id ? savedEntry.phase : undefined}
+                          >
+                            {startsDay ? (
+                              <h2 className={classes.day}>{formatDayHeading(training.date, todayKey)}</h2>
+                            ) : null}
+                            <Link
+                              href={appHref(`/trainings/${training.id}`, { from: returnTo })}
+                              onClick={() => rememberView(returnTo)}
+                              className={groups.length ? classes.trainingLink : classes.trainingLinkEmpty}
+                            >
+                              <span className={classes.trainingName}>{title}</span>
+                              <span className={classes.chevron} aria-hidden="true">
+                                ›
+                              </span>
+                            </Link>
+                            {training.note ? <p className={classes.trainingNote}>{training.note}</p> : null}
+                            {groups.length ? (
+                              <details className={classes.disclosure}>
+                                <summary className={classes.breakdown}>
+                                  {plural(
+                                    new Set(groups.map((group) => group.sets[0].exerciseId)).size,
+                                    "exercise",
+                                  )}{" "}
+                                  ·{" "}
+                                  {plural(
+                                    groups.reduce((sum, group) => sum + group.sets.length, 0),
+                                    "entry",
+                                    "entries",
+                                  )}
+                                </summary>
+                                <ul className={classes.groupSummary}>
+                                  {groups.map((group) => (
+                                    <li key={group.sets[0].id} className={classes.summaryRow}>
+                                      <span>{group.exercise?.name ?? "Unknown exercise"}</span>
+                                      <span className={classes.metric}>{group.summary}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </details>
+                            ) : (
+                              <p className={classes.noEntries}>No entries yet</p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  ) : (
+                    <p className={classes.empty}>
+                      {isEmpty
+                        ? "Create your first exercise to log a set."
+                        : "No training logged in this week."}
+                    </p>
+                  )}
+                </>
+              );
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <h1 className={classes.visuallyHidden}>Exercise library</h1>
+          <ExerciseFilters query={query} group={group} onFilter={(q, group) => updateParams({ q, group })} />
+          {!progress && !query && !group && recent.length > 0 && (
+            <>
+              <h2 className={classes.trainingName}>Recent / pinned</h2>
+              <ul className={classes.list}>
+                {recent.map((exercise) => (
+                  <ExerciseRow
+                    key={exercise.id}
+                    exercise={exercise}
+                    sets={sets}
+                    todayKey={todayKey}
+                    returnTo={returnTo}
+                    savedEntry={savedEntry}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+          <div className={classes.libraryHead}>
+            <p className={classes.libraryCount}>{plural(matching.length, "exercise")}</p>
+            {!progress && (
+              <Button variant="soft" size="sm" onClick={() => setIsCreating(true)}>
+                New exercise
+              </Button>
+            )}
+          </div>
+          {!matching.length && active.length > 0 && (
+            <Button onClick={() => updateParams({ q: null, group: null })}>Clear filters</Button>
+          )}
+          {active.length ? (
+            <ul className={classes.list} aria-label="Exercises">
+              {matching.map((exercise) => (
+                <ExerciseRow
+                  key={exercise.id}
+                  exercise={exercise}
+                  sets={sets}
+                  todayKey={todayKey}
+                  returnTo={returnTo}
+                  savedEntry={savedEntry}
+                />
               ))}
             </ul>
-          </details>
-        ) : null}
-      </>}
+          ) : (
+            <p className={classes.empty}>
+              {isEmpty ? "Add the exercises you train, then log your sets." : "No active exercises yet."}
+            </p>
+          )}
 
-      {active.length ? (
-        <button
-          type="button"
-          className={classes.fab}
-          aria-label="Log set"
-          onClick={() => setSetSheet({ mode: "new" })}
-        >
-          <svg viewBox="0 0 22 22" aria-hidden="true" className={classes.fabIcon}>
-            <path d="M11 4v14M4 11h14" />
-          </svg>
-        </button>
-      ) : null}
+          {archived.length ? (
+            <details
+              className={classes.archived}
+              open={params.get("archived") === "1"}
+              onToggle={(event) => {
+                if (event.currentTarget.open !== (params.get("archived") === "1"))
+                  updateParams({ archived: event.currentTarget.open ? "1" : null });
+              }}
+            >
+              <summary className={classes.archivedSummary}>Archived ({archived.length})</summary>
+              <ul className={classes.archivedList}>
+                {archived.map((exercise) => (
+                  <li key={exercise.id}>
+                    <Link
+                      href={appHref(`/exercises/${exercise.id}`, { from: returnTo })}
+                      onClick={() => rememberView(returnTo)}
+                      className={classes.archivedLink}
+                    >
+                      {exercise.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </>
+      )}
 
       <ExerciseFormSheet
         open={isCreating}

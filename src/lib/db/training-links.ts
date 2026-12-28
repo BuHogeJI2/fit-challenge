@@ -9,7 +9,8 @@ type TTrainingForEntry = {
   created: boolean;
 };
 
-const isDisposable = (training: TTraining) => training.name === null && training.note === null;
+const isDisposable = (training: TTraining) =>
+  training.name === null && training.note === null && training.durationSeconds == null;
 
 /**
  * Returns the training an entry on `date` belongs to, creating it when the
@@ -46,7 +47,7 @@ export const takeTrainingForEntry = async (
 };
 
 /**
- * Removes a training without a name or note once it has no entries left.
+ * Removes a training without a name, note or duration once it has no entries left.
  * Returns the removed training, or null. Run inside a transaction over
  * `db.sets` and `db.trainings`.
  */

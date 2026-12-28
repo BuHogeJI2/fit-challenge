@@ -1,12 +1,20 @@
 # Fit
 
-Fit is a mobile-first personal tracker for body weight and exercises. All
+Fit is a mobile-first personal journal for body weight, training and nutrition. All
 data stays in the browser on the current device. There is no backend and no
 account. It installs to the home screen and works offline.
 
 Because the data lives only in this browser, export a backup file from
 Settings now and then. A backup can be restored on another device or
 browser.
+
+## Daily use
+
+Today opens the journal with your latest measurement and the last 30 days.
+Train contains history, the exercise library, the round timer and one resumable
+workout. Food shows one local day. Progress opens weight, exercise and
+nutrition trends plus weekly and monthly comparisons. Use Log from any tab
+for a quick entry. The gear opens appearance, goals and data management.
 
 ## Stack
 
@@ -19,7 +27,7 @@ browser.
 - Embla Carousel
 - vite-plugin-pwa
 - Vitest + React Testing Library
-- Playwright (real-touch carousel browser tests)
+- Playwright (mobile journal flows and touch navigation)
 
 ## Prerequisites
 

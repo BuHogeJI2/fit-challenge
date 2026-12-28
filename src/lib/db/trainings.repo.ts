@@ -14,6 +14,7 @@ export type TTrainingInput = {
 };
 
 export type TTrainingUpdate = {
+  durationSeconds?: number | null;
   date: string;
   name: string | null;
   note: string | null;
@@ -35,8 +36,7 @@ const byCreation = (left: TTraining, right: TTraining) =>
 
 /**
  * Picks the training for an entry on a date when the caller did not choose
- * one: a new training when the date has none, the only one when there is
- * one. Throws `training_choice_required` when there are several. An
+ * one. Existing trainings always require an explicit choice. An
  * explicit target is returned unchanged.
  */
 export const resolveTrainingTarget = (
@@ -45,7 +45,7 @@ export const resolveTrainingTarget = (
 ): TTrainingTarget => {
   if (target) return target;
   if (trainingsOnDate.length === 0) return { newTraining: true };
-  if (trainingsOnDate.length === 1) return { trainingId: trainingsOnDate[0].id };
+
   throw new RepositoryError("training_choice_required", "Choose the training for this entry.");
 };
 
@@ -93,15 +93,19 @@ export const updateTraining = async (id: string, update: TTrainingUpdate) => {
       const sets = await db.sets.where("trainingId").equals(id).toArray();
       const exercises = await db.exercises.bulkGet([...new Set(sets.map((set) => set.exerciseId))]);
       if (exercises.some((exercise) => exercise?.archivedAt)) {
-        throw new RepositoryError(
-          "archived",
-          "Restore the archived exercise before moving this training.",
-        );
+        throw new RepositoryError("archived", "Restore the archived exercise before moving this training.");
       }
       await db.sets.bulkPut(sets.map((set) => ({ ...set, date: update.date, updatedAt: timestamp })));
     }
 
     const next: TTraining = { ...training, date: update.date, name, note, updatedAt: timestamp };
+    if (update.durationSeconds === null) delete next.durationSeconds;
+    else if (update.durationSeconds !== undefined) {
+      if (!Number.isSafeInteger(update.durationSeconds) || update.durationSeconds <= 0) {
+        throw new RepositoryError("invalid_input", "Enter a positive duration.");
+      }
+      next.durationSeconds = update.durationSeconds;
+    }
     await db.trainings.put(next);
     return next;
   });

@@ -24,6 +24,7 @@ const error = clsx("m-0 text-sm font-medium");
 const actions = clsx("flex flex-col gap-2");
 
 export const exerciseFormSheetClasses = {
+  select: clsx("ml-2 min-h-11 rounded-lg border border-rule bg-ground-raised px-3"),
   form,
   fieldset,
   legend,

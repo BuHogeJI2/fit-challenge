@@ -1,0 +1,47 @@
+import clsx from "clsx";
+
+export const foodJournalClasses = {
+  stack: clsx("flex min-w-0 flex-col gap-3"),
+  panel: clsx("flex min-w-0 flex-col gap-2 rounded-2xl border border-rule bg-ground-raised p-3.5 text-sm"),
+  row: clsx("flex flex-wrap items-center justify-between gap-2"),
+  value: clsx("block text-[1.875rem] font-bold leading-tight tracking-tight"),
+  title: clsx("text-base font-bold"),
+  small: clsx("text-xs text-muted"),
+  progress: clsx(
+    "h-2 w-full appearance-none overflow-hidden rounded-full bg-ground-sunken accent-accent [&::-webkit-progress-bar]:bg-ground-sunken [&::-webkit-progress-value]:bg-accent",
+  ),
+  ring: clsx("relative mx-auto grid size-36 place-items-center"),
+  ringPlot: clsx("absolute inset-0 size-full -rotate-90 fill-none"),
+  center: clsx("flex max-w-24 flex-col text-center text-xl font-bold tracking-tight tabular-nums"),
+  proteinArc: clsx("stroke-accent"),
+  carbsArc: clsx("stroke-carbs"),
+  fatArc: clsx("stroke-fat"),
+  track: clsx("w-full overflow-hidden rounded-full"),
+  protein: clsx("fill-accent"),
+  carbs: clsx("fill-carbs"),
+  fat: clsx("fill-fat"),
+  proteinLabel: clsx("border-l-4 border-accent pl-1 text-xs"),
+  carbsLabel: clsx("border-l-4 border-carbs pl-1 text-xs"),
+  fatLabel: clsx("border-l-4 border-fat pl-1 text-xs"),
+  dateBar: clsx("grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 text-xl"),
+  date: clsx(
+    "relative flex min-w-0 min-h-11 flex-1 items-center justify-center rounded-lg border border-rule bg-ground-raised text-base font-semibold focus-within:ring-2 focus-within:ring-accent",
+  ),
+  dateInput: clsx(
+    "absolute inset-0 h-full min-w-0 w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full",
+  ),
+  section: clsx("min-h-11 text-base font-bold text-accent"),
+  log: clsx("flex flex-wrap justify-between border-t border-rule"),
+  line: clsx("flex min-h-11 w-full items-center justify-between gap-3 text-left"),
+  selector: clsx("min-h-11 w-full rounded-lg border border-rule-strong bg-ground-raised p-2 text-base"),
+  choices: clsx("flex flex-wrap gap-2"),
+  detail: clsx("block text-xs text-muted"),
+  pick: clsx(
+    "flex min-h-14 min-w-32 flex-1 items-center justify-between gap-2 border-b border-rule py-2 text-left text-sm",
+  ),
+  hint: clsx("text-xs text-muted"),
+  error: clsx("text-sm text-danger"),
+  footer: clsx("sticky bottom-0 flex flex-col gap-2 border-t border-rule bg-ground-raised py-2"),
+  ingredient: clsx("grid min-w-0 grid-cols-1 gap-2 rounded-xl bg-ground p-3"),
+  goal: clsx("flex w-full flex-col gap-2"),
+};

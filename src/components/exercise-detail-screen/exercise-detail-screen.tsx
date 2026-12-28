@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { ExerciseProgress } from "../exercise-progress";
+import { useRef, useState } from "react";
 import { useSavedEntry } from "../../lib/motion";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "wouter";
@@ -96,6 +97,8 @@ function SetChip({ exercise, set, isBest, onEdit }: ISetChipProps) {
 }
 
 export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps) {
+  const repeating = useRef(false);
+  const [advanced, setAdvanced] = useState(false);
   const todayKey = useToday();
   const exercise = useLiveQuery(async () => (await getExercise(exerciseId)) ?? null, [exerciseId]);
   const exercises = useLiveQuery(listExercises, []);
@@ -108,7 +111,12 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [savedEntry, markSaved] = useSavedEntry();
   const returnTo = getReturnPath(useAppSearch(), "/exercises");
-  const backLabel = returnTo.startsWith("/exercises?") && new URLSearchParams(returnTo.split("?")[1]).get("view") === "library" ? "Library" : "Training";
+  const backLabel = returnTo.startsWith("/progress/")
+    ? "Progress"
+    : returnTo.startsWith("/exercises?") &&
+        new URLSearchParams(returnTo.split("?")[1]).get("view") === "library"
+      ? "Library"
+      : "Training";
   useRestoreView(getAppPath(), Boolean(exercise !== undefined && exercises && allSets && trainings));
 
   if (exercise === undefined || !exercises || !allSets || !trainings) {
@@ -142,8 +150,7 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
   const chartPoints = totalBars?.bars ?? daily;
   const isWeekly = totalBars?.stepDays === 7;
   const selectedKey = selectedDate !== null && isWeekly ? getWeekStart(selectedDate) : selectedDate;
-  const selected =
-    chartPoints.find((point) => point.date === selectedKey) ?? chartPoints.at(-1) ?? null;
+  const selected = chartPoints.find((point) => point.date === selectedKey) ?? chartPoints.at(-1) ?? null;
   const chartPeriod = isWeekly ? "week" : "day";
   const chartValue = isSession ? "sessions" : totalBars ? "total" : "best";
   const chartLabel = `${exercise.name}, ${chartValue} of each ${chartPeriod}, ${countOf(chartPoints.length, chartPeriod)}`;
@@ -170,15 +177,18 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
   };
 
   const handleRepeat = async (values: TSetValues, date: string, trainingId?: string) => {
-    if (!trainingId && (trainings ?? []).filter((training) => training.date === date).length > 1) {
+    if (!trainingId && (trainings ?? []).filter((training) => training.date === date).length > 0) {
       setSetSheet({ mode: "new", exerciseId: exercise.id, date, values });
       return;
     }
+    if (repeating.current) return;
+    repeating.current = true;
     try {
       const undo = await addSetWithUndo({
+        durationSeconds: values.durationSeconds,
         exerciseId: exercise.id,
         date,
-        target: trainingId ? { trainingId } : undefined,
+        target: trainingId ? { trainingId } : { newTraining: true },
         reps: values.reps,
         weightKg: values.weightKg,
         seconds: values.seconds,
@@ -186,9 +196,10 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
       const dateContext = date === todayKey ? "" : ` · ${formatDateInContext(date, todayKey)}`;
       markSaved(date);
       const targetTraining = trainings.find((training) => training.id === undo.record.trainingId);
-      const trainingContext = targetTraining && trainings.filter((training) => training.date === date).length > 1
-        ? ` · ${getTrainingTitle(targetTraining, allSets, exercises)}`
-        : "";
+      const trainingContext =
+        targetTraining && trainings.filter((training) => training.date === date).length > 1
+          ? ` · ${getTrainingTitle(targetTraining, allSets, exercises)}`
+          : "";
       toast.show({
         message: `Logged ${formatSetValues(exercise.metric, undo.record)}${dateContext}${trainingContext}`,
         action: {
@@ -208,6 +219,8 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
       toast.show({
         message: isRepositoryError(error) ? error.message : `Could not log the ${noun}. Nothing was changed.`,
       });
+    } finally {
+      repeating.current = false;
     }
   };
 
@@ -255,18 +268,21 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
       </div>
 
       <h1 className={classes.title}>{exercise.name}</h1>
-      <p className={classes.sentence}>
-        {isSession
-          ? describeSessionProgress(daily, todayKey)
-          : describeExerciseProgress({
-              metric: exercise.metric,
-              view: exercise.progressView,
-              progress,
-              loadKg,
-              todayKey,
-            })}
+      <p className={classes.subline}>
+        {exercise.group || "Unclassified"} · {days.length} training days
       </p>
-
+      <ExerciseProgress
+        key={exercise.id}
+        exercise={exercise}
+        sets={sets}
+        trainings={trainings}
+        today={todayKey}
+      />
+      {sets.length > 0 && (
+        <Button variant="quiet" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
+          {advanced ? "Close advanced" : "Advanced"}
+        </Button>
+      )}
       {isArchived ? (
         <div className={classes.notice}>
           <p className={classes.noticeText}>Archived. Its history is kept; restore it to log new {noun}s.</p>
@@ -276,93 +292,132 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
         </div>
       ) : null}
 
-      {daily.length && !isSession ? (
-        <div className={classes.views} role="group" aria-label="Chart value">
-          {PROGRESS_VIEW_OPTIONS.map(({ view, label }) => (
-            <button
-              key={view}
-              type="button"
-              aria-pressed={view === exercise.progressView}
-              className={view === exercise.progressView ? classes.optionActive : classes.option}
-              onClick={() => void handleSelectView(view)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {exercise.metric === "reps_weight" && loads.length > 1 ? (
-        <div className={classes.loads} role="group" aria-label="Chart weight">
-          {loads.map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={value === loadKg}
-              className={value === loadKg ? classes.optionActive : classes.option}
-              onClick={() => void handleSelectLoad(value)}
-            >
-              {formatLoadValue(value)} kg
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {daily.length ? (
-        <div className={classes.chart}>
-          <p className={classes.readout} aria-live="polite">
-            {selected
-              ? `${isWeekly ? "Week of " : ""}${formatDateInContext(selected.date, todayKey)} · ${formatProgressValue(exercise.metric, selected.value)}${
-                  exercise.metric === "reps_weight" && loadKg !== null
-                    ? ` at ${formatLoadValue(loadKg)} kg`
-                    : ""
-                }`
-              : null}
+      {!sets.length && <p className={classes.empty}>No {noun}s yet. Log the first one below.</p>}
+      {advanced && (
+        <section>
+          <h2 className={classes.dayTitle}>
+            Full history · {exercise.metric === "reps_weight" ? "Reps at selected load" : "Day comparison"}
+          </h2>
+          <p className={classes.sentence}>
+            {isSession
+              ? describeSessionProgress(daily, todayKey)
+              : describeExerciseProgress({
+                  metric: exercise.metric,
+                  view: exercise.progressView,
+                  progress,
+                  loadKg,
+                  todayKey,
+                })}
           </p>
-          {totalBars ? (
-            <BarChart
-              bars={totalBars.bars}
-              startKey={totalBars.startKey}
-              endKey={totalBars.endKey}
-              stepDays={totalBars.stepDays}
-              xLabels={getRangeAxisLabels(totalBars.startKey, totalBars.endKey)}
-              selectedDate={selected?.date ?? null}
-              onSelect={setSelectedDate}
-              formatValue={formatAxisValue}
-              unit={valueUnit}
-              minSpan={CHART_MIN_SPAN[exercise.metric]}
-              label={chartLabel}
-            />
-          ) : (
-            <LineChart
-              points={daily}
-              startKey={daily[0].date}
-              endKey={daily[daily.length - 1].date}
-              xLabels={getRangeAxisLabels(daily[0].date, daily[daily.length - 1].date)}
-              selectedDate={selected?.date ?? null}
-              onSelect={setSelectedDate}
-              formatValue={formatAxisValue}
-              unit={valueUnit}
-              minSpan={CHART_MIN_SPAN[exercise.metric]}
-              label={chartLabel}
-            />
-          )}
-        </div>
-      ) : (
-        <p className={classes.empty}>No {noun}s yet. Log the first one below.</p>
-      )}
 
+          {daily.length && !isSession ? (
+            <div className={classes.views} role="group" aria-label="Chart value">
+              {PROGRESS_VIEW_OPTIONS.map(({ view, label }) => (
+                <button
+                  key={view}
+                  type="button"
+                  aria-pressed={view === exercise.progressView}
+                  className={view === exercise.progressView ? classes.optionActive : classes.option}
+                  onClick={() => void handleSelectView(view)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {exercise.metric === "reps_weight" && loads.length > 5 ? (
+            <label>
+              Exact load
+              <select
+                className={classes.option}
+                value={loadKg ?? ""}
+                onChange={(e) => void handleSelectLoad(Number(e.target.value))}
+              >
+                {loads.map((value) => (
+                  <option key={value} value={value}>
+                    {formatLoadValue(value)} kg
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : exercise.metric === "reps_weight" && loads.length > 1 ? (
+            <div className={classes.loads} role="group" aria-label="Chart weight">
+              {loads.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={value === loadKg}
+                  className={value === loadKg ? classes.optionActive : classes.option}
+                  onClick={() => void handleSelectLoad(value)}
+                >
+                  {formatLoadValue(value)} kg
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {daily.length ? (
+            <div className={classes.chart}>
+              <p className={classes.readout} aria-live="polite">
+                {selected
+                  ? `${isWeekly ? "Week of " : ""}${formatDateInContext(selected.date, todayKey)} · ${formatProgressValue(exercise.metric, selected.value)}${
+                      exercise.metric === "reps_weight" && loadKg !== null
+                        ? ` at ${formatLoadValue(loadKg)} kg`
+                        : ""
+                    }`
+                  : null}
+              </p>
+              {totalBars ? (
+                <BarChart
+                  bars={totalBars.bars}
+                  startKey={totalBars.startKey}
+                  endKey={totalBars.endKey}
+                  stepDays={totalBars.stepDays}
+                  xLabels={getRangeAxisLabels(totalBars.startKey, totalBars.endKey)}
+                  selectedDate={selected?.date ?? null}
+                  onSelect={setSelectedDate}
+                  formatValue={formatAxisValue}
+                  unit={valueUnit}
+                  minSpan={CHART_MIN_SPAN[exercise.metric]}
+                  label={chartLabel}
+                />
+              ) : (
+                <LineChart
+                  points={daily}
+                  startKey={daily[0].date}
+                  endKey={daily[daily.length - 1].date}
+                  xLabels={getRangeAxisLabels(daily[0].date, daily[daily.length - 1].date)}
+                  selectedDate={selected?.date ?? null}
+                  onSelect={setSelectedDate}
+                  formatValue={formatAxisValue}
+                  unit={valueUnit}
+                  minSpan={CHART_MIN_SPAN[exercise.metric]}
+                  label={chartLabel}
+                />
+              )}
+            </div>
+          ) : (
+            <p className={classes.empty}>No {noun}s yet. Log the first one below.</p>
+          )}
+        </section>
+      )}
       {days.length ? (
         <ol className={classes.days} aria-label="History">
           {days.map((day) => {
             const bestValue = dailyBest.find((item) => item.date === day.date)?.value ?? null;
             const dayLastSet = day.sets.at(-1);
             const repeatTraining = trainings.find((training) => training.id === dayLastSet?.trainingId);
-            const repeatTarget = repeatTraining && trainings.filter((training) => training.date === day.date).length > 1
-              ? getTrainingTitle(repeatTraining, allSets, exercises)
-              : null;
+            const repeatTarget =
+              repeatTraining && trainings.filter((training) => training.date === day.date).length > 1
+                ? getTrainingTitle(repeatTraining, allSets, exercises)
+                : null;
             return (
-              <li key={day.date} className={classes.day} data-saved-row={savedEntry?.id === day.date ? savedEntry.phase : undefined}>
+              <li
+                key={day.date}
+                className={classes.day}
+                data-saved-row={savedEntry?.id === day.date ? savedEntry.phase : undefined}
+              >
                 <div className={classes.dayHead}>
                   <h2 className={classes.dayTitle}>{formatDayHeading(day.date, todayKey)}</h2>
                   <span className={classes.daySummary}>
@@ -412,11 +467,9 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
 
       {!isArchived ? (
         <p className={classes.subline}>
-          {trainings.filter((training) => training.date === todayKey).length === 1
-            ? `Today’s entries go into ${getTrainingTitle(trainings.find((training) => training.date === todayKey)!, allSets, exercises)}.`
-            : trainings.some((training) => training.date === todayKey)
-              ? "Choose a training when repeating today."
-              : "Your first entry today starts a new training."}
+          {trainings.some((training) => training.date === todayKey)
+            ? "Choose an existing training or start a new one."
+            : "Your first entry today starts a new training."}
         </p>
       ) : null}
 
@@ -431,9 +484,7 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
               Repeat {formatChip(exercise, lastSet)}
             </Button>
           ) : null}
-          <Button onClick={() => setSetSheet({ mode: "new", exerciseId: exercise.id })}>
-            Log {noun}
-          </Button>
+          <Button onClick={() => setSetSheet({ mode: "new", exerciseId: exercise.id })}>Log {noun}</Button>
         </div>
       ) : null}
 

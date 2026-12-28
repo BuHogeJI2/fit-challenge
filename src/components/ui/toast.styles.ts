@@ -1,8 +1,8 @@
 import clsx from "clsx";
 
 const region = clsx(
-  "pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-4",
-  "pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+  "pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4",
+  "pb-[var(--nav-height)]",
 );
 
 const toast = clsx(

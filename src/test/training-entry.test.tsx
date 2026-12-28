@@ -73,6 +73,7 @@ describe("choosing a training", () => {
     expect(await db.sets.count()).toBe(1);
     await user.click(within(sheet).getByRole("button", { name: "Evening" }));
     await user.click(within(sheet).getByRole("button", { name: "Log set" }));
+    await user.click(await screen.findByRole("button",{name:"Advanced"}));
     await screen.findByText("Oct 19 · 12 reps");
     expect(await db.sets.where("trainingId").equals(evening.id).count()).toBe(1);
   });

@@ -1,19 +1,25 @@
 import { getDataGeneration } from "./data-generation";
 import { db } from "./db";
 import type { TPendingUndo, TWeightEntry } from "./db.types";
-import {
-  assertDateKey,
-  createId,
-  normalizeBodyWeightKg,
-  normalizeNote,
-  now,
-} from "./record-fields";
+import { assertDateKey, createId, normalizeBodyWeightKg, normalizeNote, now } from "./record-fields";
 import { RepositoryError } from "./repository-error";
 
 export type TWeightEntryInput = {
   date: string;
   weightKg: number;
   note?: string | null;
+};
+
+const sameEntry = (expected: TWeightEntry | null, actual: TWeightEntry | undefined) => {
+  if (!expected || !actual) return !expected && !actual;
+  return (
+    expected.id === actual.id &&
+    expected.date === actual.date &&
+    expected.weightKg === actual.weightKg &&
+    expected.note === actual.note &&
+    expected.createdAt === actual.createdAt &&
+    expected.updatedAt === actual.updatedAt
+  );
 };
 
 /**
@@ -24,15 +30,26 @@ export type TWeightEntryInput = {
 export const saveWeightEntry = async (
   input: TWeightEntryInput,
   existingId?: string,
+  expected?: { source: TWeightEntry | null; destination: TWeightEntry | null; generation: number },
 ): Promise<TWeightEntry> => {
   assertDateKey(input.date);
   const weightKg = normalizeBodyWeightKg(input.weightKg);
 
-  return db.transaction("rw", db.weightEntries, async () => {
+  return db.transaction("rw", db.weightEntries, db.meta, async () => {
     const occupant = await db.weightEntries.where("date").equals(input.date).first();
-    const target = existingId
-      ? await db.weightEntries.get(existingId)
-      : occupant;
+    const target = existingId ? await db.weightEntries.get(existingId) : occupant;
+
+    if (
+      expected &&
+      (expected.generation !== (await getDataGeneration()) ||
+        !sameEntry(expected.source, target) ||
+        !sameEntry(expected.destination, occupant))
+    ) {
+      throw new RepositoryError(
+        "invalid_input",
+        "This date changed elsewhere. Reload the entry before saving.",
+      );
+    }
 
     if (existingId && !target) {
       throw new RepositoryError("not_found", "This weight entry no longer exists.");
@@ -66,16 +83,25 @@ export const saveWeightEntry = async (
   });
 };
 
-export const getWeightEntryByDate = (date: string) =>
-  db.weightEntries.where("date").equals(date).first();
+export const getWeightEntryByDate = (date: string) => db.weightEntries.where("date").equals(date).first();
 
 export const listWeightEntries = () => db.weightEntries.orderBy("date").toArray();
 
 export const deleteWeightEntry = (
   id: string,
+  expected?: TPendingUndo<TWeightEntry>,
 ): Promise<TPendingUndo<TWeightEntry> | null> =>
   db.transaction("rw", db.weightEntries, db.meta, async () => {
     const record = await db.weightEntries.get(id);
+    if (
+      expected &&
+      (expected.generation !== (await getDataGeneration()) || !sameEntry(expected.record, record))
+    ) {
+      throw new RepositoryError(
+        "invalid_input",
+        "This date changed elsewhere. Reload the entry before deleting.",
+      );
+    }
     if (!record) {
       return null;
     }

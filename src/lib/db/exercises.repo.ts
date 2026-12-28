@@ -11,6 +11,8 @@ export const PROGRESS_VIEWS: readonly TProgressView[] = ["total", "best"];
 export const EXERCISE_NAME_MAX_LENGTH = 60;
 
 export type TExerciseInput = {
+  group?: string;
+  pinned?: boolean;
   name: string;
   metric: TMetric;
 };
@@ -59,11 +61,14 @@ const getExistingExercise = async (id: string) => {
 
 export const createExercise = async (input: TExerciseInput) => {
   assertMetric(input.metric);
+  if ((input.group?.length ?? 0) > 60) throw new RepositoryError("invalid_input", "Group too long.");
 
   const timestamp = now();
   const exercise: TExercise = {
     id: createId(),
     name: normalizeName(input.name),
+    ...(input.group ? { group: input.group } : {}),
+    ...(input.pinned ? { pinned: true } : {}),
     metric: input.metric,
     metricLockedAt: null,
     progressWeightKg: null,
@@ -78,27 +83,28 @@ export const createExercise = async (input: TExerciseInput) => {
 };
 
 export const updateExercise = (id: string, update: TExerciseUpdate) =>
-  db.transaction("rw", db.exercises, async () => {
+  db.transaction("rw", db.exercises, db.drafts, async () => {
     const exercise = await getExistingExercise(id);
+    if ((update.group?.length ?? 0) > 60) throw new RepositoryError("invalid_input", "Group too long.");
     const metric = update.metric ?? exercise.metric;
     // A session has no best set: the only value of a day is its number of sessions.
-    const progressView =
-      metric === "session" ? "total" : (update.progressView ?? exercise.progressView);
+    const progressView = metric === "session" ? "total" : (update.progressView ?? exercise.progressView);
 
     assertMetric(metric);
     assertProgressView(progressView);
 
+    if (
+      metric !== exercise.metric &&
+      (await db.drafts.get("active"))?.blocks.some((block) => block.exerciseId === id)
+    ) {
+      throw new RepositoryError("metric_locked", "Finish or discard the workout using this exercise first.");
+    }
     if (metric !== exercise.metric && exercise.metricLockedAt) {
-      throw new RepositoryError(
-        "metric_locked",
-        "The metric cannot change after the first logged set.",
-      );
+      throw new RepositoryError("metric_locked", "The metric cannot change after the first logged set.");
     }
 
     let progressWeightKg =
-      update.progressWeightKg === undefined
-        ? exercise.progressWeightKg
-        : update.progressWeightKg;
+      update.progressWeightKg === undefined ? exercise.progressWeightKg : update.progressWeightKg;
 
     if (metric !== "reps_weight") {
       progressWeightKg = null;
@@ -108,6 +114,8 @@ export const updateExercise = (id: string, update: TExerciseUpdate) =>
 
     const next: TExercise = {
       ...exercise,
+      ...(update.group === undefined ? {} : { group: update.group }),
+      ...(update.pinned === undefined ? {} : { pinned: update.pinned }),
       name: update.name === undefined ? exercise.name : normalizeName(update.name),
       metric,
       progressWeightKg,

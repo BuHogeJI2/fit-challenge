@@ -1,6 +1,6 @@
 import clsx from "clsx";
 
-const screen = clsx("motion-screen flex flex-col pt-6");
+const screen = clsx("motion-screen flex flex-col gap-3 pt-3");
 
 const title = clsx("m-0 text-[1.75rem] leading-tight font-normal tracking-tight text-balance");
 
@@ -22,12 +22,12 @@ const statNote = clsx("text-xs font-normal text-muted");
 const firstUse = clsx("mt-8 flex flex-col gap-6");
 
 const fab = clsx(
-  "fixed right-[max(1.5rem,calc((100vw-28rem)/2+1.5rem))] bottom-[max(1.75rem,env(safe-area-inset-bottom))] z-10",
-  "flex size-15 cursor-pointer items-center justify-center rounded-full bg-ink",
-  "hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+  "fixed right-[max(1.5rem,calc((100vw-32rem)/2+1.5rem))] bottom-[calc(var(--nav-height)+0.875rem)] z-10",
+  "flex size-12 cursor-pointer items-center justify-center rounded-2xl bg-primary text-on-primary",
+  "hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
 );
 
-const fabIcon = clsx("size-[22px] fill-none stroke-ground [stroke-linecap:round] [stroke-width:1.8]");
+const fabIcon = clsx("size-[22px] fill-none stroke-current [stroke-linecap:round] [stroke-width:1.8]");
 
 export const weightScreenClasses = {
   screen,

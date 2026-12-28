@@ -35,6 +35,11 @@ tests freeze the clock and restore timers afterward. Async UI checks wait
 for the resulting row, message or readout rather than assuming a click has
 finished the IndexedDB write and live-query render.
 
+The synthetic redesign baseline uses local December 27, 2026 and a disposable
+profile. Compare each exported table with the clean restore, including notes,
+locked and archived records. A raw recovery file needs manual inspection of
+the listed broken references. Never replace data from that file directly.
+
 ## Coverage map
 
 All files below are in `src/test/`:
@@ -50,12 +55,26 @@ All files below are in `src/test/`:
 | `training-repo.test.ts`, `training-migration.test.ts`, `database-notice.test.tsx` | Training invariants and undo, real v1/v2 upgrades, record preservation, rollback/retry, and multi-window update notices |
 | `settings.test.tsx` | Goal, export, restore preview/confirmation, wipe, generation reset, persistence UI and file-read races |
 | `weight-repo.test.ts`, `exercise-repo.test.ts`, `settings-repo.test.ts` | Write invariants, rounding, metric locks, archive rules, undo guards and transaction rollback |
-| `backup.test.ts` | Strict parsing, schemas 1–3 import, schema 4 round-trips, snapshot export, full replacement, rollback, wipe and stale undo |
+| `backup.test.ts` | Strict parsing, schemas 1–8 import, schema 8 round-trips, snapshot export, full replacement, rollback, wipe and stale undo |
 | `dates.test.ts`, `use-today.test.tsx` | Real dates, leap years, calendar arithmetic, week/month boundaries and day refresh |
 | `numbers.test.ts`, `exercise-text.test.ts`, `weight-format.test.ts` | Decimal/duration input, precision, progress wording, date context and axis labels |
 | `stats.test.ts` | Weight summaries, weekly averages, first/last and within-week change, windows, daily bests, selected loads, grouped totals and active days |
 | `charts.test.ts`, `bar-chart.test.tsx` | Date spacing, day/week slots, padded domains, nonnegative floors, ticks, bars, the training week chart and sparse SVG output |
 | `update-banner.test.tsx` | The new-version banner reloads only on Reload and hides on Later (the service worker itself is mocked) |
+
+## Redesign coverage
+
+- Recovery compares synthetic journal data through v3–v6 Dexie upgrades.
+  Verify current JSON in a clean browser profile and compare values by ID.
+  A raw recovery file requires inspection before restore. Use disposable
+  origins for upgrade tests with a second window open.
+- Stats tests include calendar trends, load records and elapsed time. Workout
+  tests cover conflicts, incomplete rows, rollback and atomic finish.
+- Nutrition tests cover cooked yield, explicit zeros, missing days and journal
+  snapshots. Period tests compare measured dates, attendance and energy.
+- Round tests check delayed callbacks, pause and preset restore. Use Train →
+  Round timer to check long and short rounds, mute, blocked audio, calls,
+  screen lock and foreground return. Treat sounds while suspended as unverified.
 
 ## Limits and manual checks
 
@@ -66,6 +85,13 @@ views, vertical scrolling, arrow navigation, empty months and reduced motion.
 Pager unit tests mock Embla events to check the settle/select bridge, including
 zero-duration event ordering. Other UI tests use the arrows without a carousel
 engine. Neither proves touch behavior.
+`e2e/journal.e2e.ts` loads a synthetic version 4 journal in isolated mobile
+contexts. It exercises Back with unsaved edits, two workout editors, reload
+and finish, a simulated storage quota failure, cooked portion snapshots, narrow
+journal date controls and delayed timer transitions.
+`recovery.test.ts` verifies every store together, late failure, earlier
+version readers, stale saves and skipped IndexedDB upgrades.
+
 Chromium coverage does not replace an installed iOS app check. fake-indexeddb does not
 prove behavior under browser storage limits, eviction or private browsing.
 Mocked downloads and persistence responses do not prove that a browser saved
@@ -76,8 +102,8 @@ and safe-area spacing. Try comma decimal input, backdated entries and the
 Minutes/Seconds fields. Export and restore a real file, including Cancel and
 an invalid file. Check storage support and refusal states.
 
-Scroll a long history: the header stays on top and focused rows are not
-hidden under it. Switch Weight and Exercises through the top tabs. Swipe
+Scroll a long history. Check the last action above the bottom navigation.
+Switch Weight, Exercises and Nutrition inside Progress. Swipe
 inside month/week headers, charts and history rows: only the period changes.
 A plain tap must still open the row. Unavailable periods resist and return to
 the same period, and an immediate reverse swipe must work.
@@ -91,8 +117,9 @@ changes, screen and disclosure fades, sheet entrance and immediate close, and
 saved-row emphasis after repeated saves and Undo. Keyboard focus must stay
 visible and usable throughout; animations must not delay logging.
 
-Before a migration release, export a real backup and open the new build against
-an existing database. Compare record counts and values, then export and restore
+Before an upgrade the owner keeps an export outside browser storage.
+For testing, use disposable profiles with synthetic records. Open the previous
+build and load the fixture before switching to the new build on the same origin. Compare record counts and values, then export and restore
 the new backup. With two Fit windows, verify the reload/blocked notices without
 resetting storage. Automated migration fixtures check rollback and preservation,
 but do not replace these browser checks.

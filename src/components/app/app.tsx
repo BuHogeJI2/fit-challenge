@@ -1,61 +1,76 @@
-import { Link, Redirect, Route, Router, Switch } from "wouter";
+import { ExercisesScreen } from "../exercises-screen";
+import { WeightScreen } from "../weight-screen";
+import { lazy, Suspense } from "react";
+import { Redirect, Route, Router, Switch } from "wouter";
 import { useAppLocation } from "../../lib/navigation";
 import { DatabaseGate } from "../database-gate";
-import { ExerciseDetailScreen } from "../exercise-detail-screen";
-import { ExercisesScreen } from "../exercises-screen";
 import { ModeNav } from "../mode-nav";
-import { SettingsScreen } from "../settings-screen";
+import { Header, JournalActions } from "../journal-shell";
 import { ToastProvider } from "../ui";
 import { UpdateBanner } from "../update-banner";
-import { WeightScreen } from "../weight-screen";
+import { Overview, NutritionProgress } from "../insights";
+import { FoodJournal } from "../food-journal";
+import { Workout } from "../workout";
 import { TrainingDetailScreen } from "../training-detail-screen";
 import { appClasses } from "./app.styles";
 
-function AppShell() {
+const ExerciseDetailScreen = lazy(async () => ({
+  default: (await import("../exercise-detail-screen")).ExerciseDetailScreen,
+}));
+const SettingsScreen = lazy(async () => ({ default: (await import("../settings-screen")).SettingsScreen }));
+const RoundTimer = lazy(async () => ({ default: (await import("../round-timer")).RoundTimer }));
 
+function AppShell() {
   return (
     <div className={appClasses.frame}>
-      <header className={appClasses.header}>
-        <ModeNav />
-        <Link
-          href="/settings"
-          className={(isActive) => (isActive ? appClasses.settingsActive : appClasses.settings)}
-        >
-          Settings
-        </Link>
-      </header>
+      <Header />
       <UpdateBanner />
       <main className={appClasses.main}>
-        <Switch>
-          <Route path="/weight">
-            <DatabaseGate>
-              <WeightScreen />
-            </DatabaseGate>
-          </Route>
-          <Route path="/exercises/:id">
-            {(params) => (
-              <DatabaseGate>
-                <ExerciseDetailScreen key={params.id} exerciseId={params.id} />
-              </DatabaseGate>
-            )}
-          </Route>
-          <Route path="/trainings/:id">
-            {(params) => <DatabaseGate><TrainingDetailScreen key={params.id} trainingId={params.id} /></DatabaseGate>}
-          </Route>
-          <Route path="/exercises">
-            <DatabaseGate>
-              <ExercisesScreen />
-            </DatabaseGate>
-          </Route>
-          <Route path="/settings">
-            <DatabaseGate>
-              <SettingsScreen />
-            </DatabaseGate>
-          </Route>
-          <Route>
-            <Redirect to="/weight" replace />
-          </Route>
-        </Switch>
+        <ModeNav />
+        <DatabaseGate>
+          <JournalActions />
+          <Suspense fallback={<p role="status">Opening journal…</p>}>
+            <Switch>
+              <Route path="/today">{null}</Route>
+              <Route path="/food">
+                <FoodJournal />
+              </Route>
+              <Route path="/train/timer">
+                <RoundTimer />
+              </Route>
+              <Route path="/workout">
+                <Workout />
+              </Route>
+              <Route path="/weight">
+                <WeightScreen />
+              </Route>
+              <Route path="/exercises/:id">
+                {(params) => <ExerciseDetailScreen key={params.id} exerciseId={params.id} />}
+              </Route>
+              <Route path="/trainings/:id">
+                {(params) => <TrainingDetailScreen key={params.id} trainingId={params.id} />}
+              </Route>
+              <Route path="/progress/nutrition">
+                <NutritionProgress />
+              </Route>
+              <Route path="/progress/weekly">
+                <Overview />
+              </Route>
+              <Route path="/progress/exercises">
+                <ExercisesScreen progress />
+              </Route>
+              <Route path="/exercises">
+                <ExercisesScreen />
+              </Route>
+              <Route path="/settings">
+                <SettingsScreen />
+              </Route>
+              <Route>
+                <Redirect to="/today" replace />
+              </Route>
+            </Switch>
+          </Suspense>
+        </DatabaseGate>
       </main>
     </div>
   );

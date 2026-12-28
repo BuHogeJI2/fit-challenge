@@ -177,7 +177,7 @@ describe("training migration", () => {
     const { name, rows } = await createLegacyDatabase(2);
     const current = await openCurrent(name);
     try {
-      expect(current.verno).toBe(3);
+      expect(current.verno).toBe(7);
       await expectMigrated(current, rows);
       expect(await current.exercises.toArray()).toEqual(sortById(rows.exercises));
     } finally {
@@ -246,7 +246,7 @@ describe("training migration", () => {
     names.push(name);
     const current = await openCurrent(name);
     try {
-      expect(current.verno).toBe(3);
+      expect(current.verno).toBe(7);
       expect(await current.trainings.count()).toBe(0);
     } finally {
       current.close();
@@ -293,7 +293,7 @@ describe("database notices", () => {
     const unsubscribe = subscribeDatabaseNotice(listener);
     await db.open();
     const newer = new Dexie(DATABASE_NAME);
-    newer.version(4).stores({ ...V1_STORES, sets: "id, exerciseId, trainingId, date, [exerciseId+date]", trainings: "id, date" });
+    newer.version(99).stores({ ...V1_STORES, sets: "id, exerciseId, trainingId, date, [exerciseId+date]", trainings: "id, date" });
     try {
       await newer.open();
       expect(listener).toHaveBeenCalledWith("updated_elsewhere");

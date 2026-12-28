@@ -2,8 +2,7 @@
 
 ## Product
 
-A personal fitness tracker for one person. It has two separate modes with a
-switch between them:
+A personal fitness tracker for one person. Today fronts the journal. Bottom navigation offers Today, Train, a shared Log action and Progress. Recording and analysis cover these areas:
 
 - **Weight**: log body weight, look back by date, compare values, and see how
   it changes on a chart.
@@ -12,7 +11,7 @@ switch between them:
   the numbers grow.
 
 The app is mobile first, works offline, and is installable on the home screen.
-It has one theme and English only.
+It supports system light and dark appearance and English only.
 
 ## Fixed Decisions
 
@@ -24,18 +23,21 @@ It has one theme and English only.
   `https://fit.buhogeji.me/`. Browser data belongs to one origin (domain), so
   moving to another one later needs an export and import.
 - **Supabase is removed** from the app. It can come back later as an optional
-  sync layer (see Phase 3), but the local database stays the source of truth.
-- **Design:** the "Journal" composition — month-first weight view, dated
-  record lists, sentence-style entry forms, warm monochrome palette
-  (`#F3F2EE` ground, `#222222` ink, `#66655F` muted) — with Geist and Geist
-  Mono for all text and numbers. No serif.
+  sync layer (see Optional Sync), but the local database stays the source of truth.
+- **Design:** Performance Journal with grouped surfaces, numeric hierarchy,
+  system type, teal accents and compact controls.
 - **Charts are hand-made SVG.** No chart library.
 - **Fresh start.** The old public challenge app (challenge runs, days,
-  Supabase tables, Radix sheets, confetti) is removed. No data migration.
+  Supabase tables, Radix sheets, confetti) is removed. The installed journal upgrades in place.
 
 ## Chart Rules
 
-These apply to every full-size chart in the app:
+The main trend charts use dates on the x axis. Weight uses a trailing
+seven-calendar-day mean on observation dates. Progress shows the recorded
+value at each selected date. Gaps in food logging carry no assumed values.
+The rules below also cover the original calendar and advanced charts.
+
+Calendar and advanced history views follow these rules.
 
 - X axis uses real date spacing. Recorded points are joined by straight
   lines; no values are invented between them, and missing days are never
@@ -66,7 +68,11 @@ These apply to every full-size chart in the app:
 
 Lists carry no charts; each list row leads to the full chart.
 
-## MVP (v1.0)
+## Performance Journal
+
+Today starts with the latest measured weight, a 30-day trend and the quick
+weigh-in action. Recorded nutrition and the current training week follow.
+The Log button keeps the caller's context when opening an entry form.
 
 ### Weight
 
@@ -76,7 +82,7 @@ Lists carry no charts; each list row leads to the full chart.
   it, and the form says so.
 - Decimal input accepts both `83.4` and `83,4`.
 - Edit and delete an entry. Delete can be undone.
-- Month view: month chart with dated points, previous / next month, and a
+- Progress defaults to a 30-day weight trend. The 7, 30 and 90 day ranges end on the selected local day. Seven-day means include observations before the visible start. Calendar history opens the Month view: month chart with dated points, previous / next month, and a
   month summary (count, average, range), plus first/latest recorded weight,
   their dates and change. No value is invented for an unrecorded month start.
 - Weeks view: weekly averages in 12-week windows, counted back from the
@@ -97,51 +103,49 @@ Lists carry no charts; each list row leads to the full chart.
   always cover the full history.
 - Optional goal weight, shown as a labelled line on the chart.
 
-### Exercises
+### Train and Progress
 
-- Week is the default view: a Monday-based week of dated trainings, with
-  previous/next controls, a This week shortcut, active days, session counts
-  and a seven-day chart of how many trainings happened each day. A training
-  without entries stays in the list but is not counted.
-- Each entry belongs to one training. Several trainings can share a date;
-  logging shows the target and requires a choice when the date has several.
-  Training names and notes are optional. Editing a training date moves all
-  its entries together. Delete removes the group and can be undone.
-- Training detail shows its exercises and individual entries, with fixed-target
-  logging, editing, and Move to training for splitting or correcting groups.
+History opens the local Monday–Sunday week. A nonempty training counts
+once, even with repeated exercises. Multiple trainings can share a date.
+Quick activities default to a separate training. Choose an existing training
+to attach entries. Session attendance can include a duration. Hold times,
+activity durations and optional overall training time are independent.
 
-- Create, rename and archive exercises. Archived exercises keep their
-  history and can be restored.
-- Each exercise has one metric: `reps`, `reps + weight`, `time` or
-  `session`. The metric is fixed once the exercise has a logged set.
-- A `session` is one class or training (boxing, swimming) with a date and
-  an optional note, and no values. It has no Best set view: its sentence
-  counts sessions in the last 4 weeks (and in total when older ones exist),
-  and its chart counts sessions per week. "Log today" logs one at once.
-- Log a set: date (default today, can backdate), the values its metric needs,
-  and an optional note. The form is prefilled from the last set, with a
-  "Repeat last" action that logs it today. Each day in the history can also
-  repeat its own last set into that day, for filling in a past workout.
-- Edit and delete a set. Delete can be undone.
-- Library: active exercises in alphabetical order, with New exercise above
-  the list. Each row shows what its latest training held ("Last Aug 3 · 3
-  sets · 60 reps"), or the sessions in the last 4 weeks. Archived exercises
-  sit in a closed group below.
-- Exercise detail: chart of each day's value (bars for Day total, a line for
-  Best set) and the history grouped by date, with each day's sets and total. A per-exercise toggle picks the value:
-  **Day total** (the default: all reps; reps at the chosen weight for
-  `reps + weight`; total hold for `time`) or **Best set** (most reps; most
-  reps at the chosen weight; longest hold). Three sets of 10 count as 30 in
-  the day total and 10 as the best set.
-- The progress sentence and the detail chart both use the
-  exercise's selected view and, for `reps + weight`, the same selected weight,
-  named in the text ("reps at 24 kg").
-- "This week" summary: number of active days.
+Filter Exercises by name or group. Pin frequent exercises and archive unused
+ones while retaining their history. The first recorded set locks the metric.
+During a workout the draft keeps partially entered numbers, exercise order
+and completion flags across a restart. Finish includes only confirmed rows.
+History still supports adding, editing, moving, repeating and undo.
+
+Progress shows the heaviest daily set across loads, highest reps, longest
+hold or weekly/monthly attendance. The latest result and all-time record
+use the full history. Advanced filters keep exact-load comparisons, day
+totals and best sets available. Weighted volume uses kg × reps.
+
+### Food and comparisons
+
+Products carry owner-entered label values per 100 g. Recipes can use manual
+labels or ingredient totals divided by measured cooked yield. A saved meal
+provides individually adjustable portions. Past logs retain their names,
+grams and nutrients when library items change. Blank nutrients are unknown.
+A protein goal is optional.
+
+Progress displays label calories separately from 4/4/9 macro energy shares.
+The weekly overview compares adjacent weeks or months with counts, units and
+coverage for each measure. Each food average uses days with known totals.
+Missing values stay visible as gaps.
+
+### Round timer
+
+Train offers named presets, preparation, work and rest, pause, resume, reset
+and optional activity logging. Total duration omits preparation and the final
+rest. Foreground return recomputes the phase from elapsed time. Background
+sound, vibration and screen lock behavior depend on the device.
 
 ### Data and App
 
 - IndexedDB through Dexie with a versioned schema. Every record has a stable
-  UUID and created / updated timestamps.
+  key. Journal timestamps and local calendar dates survive upgrades and restore.
 - Saving means the local write succeeded. Errors are shown, never swallowed.
 - Export all data, settings included, to a versioned JSON file.
 - Import is a full restore. It first validates the whole file (schema
@@ -154,7 +158,7 @@ Lists carry no charts; each list row leads to the full chart.
 - Settings: goal weight, export / import, last export date, storage status,
   delete all data.
 - Clear states for empty data, a single record, and a storage error.
-- Top tabs switch sections; swipes and arrows page periods inside the active
+- Bottom tabs switch sections; swipes and arrows page periods inside the active
   section. Short tab, sheet, disclosure and save feedback respects reduced
   motion and never delays a write or navigation.
 - PWA: web manifest, icons, and an offline app shell with bundled fonts, so a
@@ -163,19 +167,14 @@ Lists carry no charts; each list row leads to the full chart.
   date handling) and React Testing Library for the main flows, with an
   in-memory IndexedDB.
 
-Phase 2 and Phase 3 are independent. Either can come first.
+## Future insights
 
-## Phase 2: Insights
-
-- Weight trend line (7-day average over a calendar window) and weekly rate.
-- Compare any two dates or two periods.
-- Exercise volume and weekly totals charts.
 - Personal records list and streaks.
 - Reorder exercises; exercise notes.
 - Export reminder when the last export is old.
 - CSV export.
 
-## Phase 3: Optional Sync
+## Optional Sync
 
 Only if multi-device use or automatic backup becomes necessary. It needs a
 one-owner sign-in, so it is a separate decision.
@@ -208,5 +207,5 @@ Not planned yet. Collected so they are not lost.
 ## Out of Scope
 
 - Multiple users, social features, sharing.
-- Multiple themes or languages.
+- Additional languages.
 - A server or API of our own.

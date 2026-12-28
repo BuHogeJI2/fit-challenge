@@ -1,11 +1,77 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useLayoutEffect } from "react";
 import type { MouseEvent } from "react";
+import { isClosingJournal } from "../../lib/navigation";
 import { sheetClasses } from "./sheet.styles";
 import type { ISheetProps } from "./sheet.types";
 
-export function Sheet({ open, title, onClose, children }: ISheetProps) {
+function snapshot(dialog: HTMLDialogElement | null) {
+  const fields = dialog?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+    "form input:not([type=search]), form select, form textarea, [data-guard-edit] input",
+  );
+  return Array.from(fields ?? []).map((field) => {
+    const value =
+      field instanceof HTMLInputElement && ["radio", "checkbox"].includes(field.type)
+        ? String(field.checked)
+        : field.value;
+    return [field, value] as const;
+  });
+}
+function remember(dialog: HTMLDialogElement | null, baseline: Map<Element, string>) {
+  for (const [field, value] of snapshot(dialog)) {
+    if (!baseline.has(field)) baseline.set(field, value);
+  }
+}
+
+export function Sheet({ open, title, onClose, children, dirty }: ISheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const baseline = useRef(new Map<Element, string>());
+  const capture = () => remember(dialogRef.current, baseline.current);
+  const canDismiss = () => {
+    const changed =
+      dirty ??
+      snapshot(dialogRef.current).some(
+        ([field, value]) => baseline.current.has(field) && baseline.current.get(field) !== value,
+      );
+    return !changed || window.confirm("Discard your changes?") !== false;
+  };
+  const dismiss = () => {
+    if (canDismiss()) onClose();
+  };
+
+  useLayoutEffect(() => {
+    if (!open) {
+      baseline.current.clear();
+      return;
+    }
+    const caller = document.activeElement;
+    const dialog = dialogRef.current;
+    remember(dialog, baseline.current);
+    return () => {
+      if (dialog?.open) dialog.close();
+      if (caller instanceof HTMLElement && caller.isConnected) caller.focus({ preventScroll: true });
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const url = location.href;
+    const state = history.state;
+    const navigation = "navigation" in window ? (window.navigation as EventTarget) : null;
+    const back = (event: Event) => {
+      if (!dialogRef.current?.open || location.href === url || isClosingJournal() || canDismiss()) return;
+      event.stopImmediatePropagation();
+      history.pushState(state, "", url);
+    };
+    navigation?.addEventListener("currententrychange", back, true);
+    window.addEventListener("hashchange", back, true);
+    window.addEventListener("popstate", back, true);
+    return () => {
+      navigation?.removeEventListener("currententrychange", back, true);
+      window.removeEventListener("hashchange", back, true);
+      window.removeEventListener("popstate", back, true);
+    };
+  });
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -20,7 +86,7 @@ export function Sheet({ open, title, onClose, children }: ISheetProps) {
 
   const handleClick = (event: MouseEvent<HTMLDialogElement>) => {
     if (event.target === event.currentTarget) {
-      onClose();
+      dismiss();
     }
   };
 
@@ -29,7 +95,13 @@ export function Sheet({ open, title, onClose, children }: ISheetProps) {
       ref={dialogRef}
       aria-labelledby={titleId}
       className={sheetClasses.dialog}
-      onClose={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
+      onFocusCapture={capture}
+      onPointerDownCapture={capture}
+      onKeyDownCapture={capture}
       onClick={handleClick}
     >
       {open ? (
@@ -38,7 +110,7 @@ export function Sheet({ open, title, onClose, children }: ISheetProps) {
             <h2 id={titleId} className={sheetClasses.title}>
               {title}
             </h2>
-            <button type="button" className={sheetClasses.close} onClick={onClose}>
+            <button type="button" className={sheetClasses.close} onClick={dismiss}>
               Close
             </button>
           </div>

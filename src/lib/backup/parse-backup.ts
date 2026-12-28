@@ -1,3 +1,8 @@
+import { validPresets } from "../timer/rounds";
+import { validFoodData } from "../nutrition/validate";
+import type { TFood, TFoodEntry } from "../nutrition/food.types";
+import { validDraft } from "../workout/draft";
+import type { TDraft } from "../workout/workout.types";
 import { parseDateKey } from "../dates";
 import {
   DEFAULT_PROGRESS_VIEW,
@@ -18,16 +23,31 @@ import { roundToHundredth, roundToTenth } from "../numbers";
 import type { TBackupData, TParseBackupResult } from "./backup.types";
 
 const MAX_ERRORS = 20;
-const SCHEMA_VERSIONS = [1, 2, 3, 4];
+const SCHEMA_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8];
 const LEGACY_TABLES = ["weightEntries", "exercises", "sets", "settings"];
 const TABLES = ["weightEntries", "exercises", "trainings", "sets", "settings"];
 const WEIGHT_FIELDS = ["id", "date", "weightKg", "note", "createdAt", "updatedAt"];
 const EXERCISE_FIELDS = [
-  "id", "name", "metric", "metricLockedAt", "progressWeightKg", "progressView", "archivedAt", "createdAt",
+  "id",
+  "name",
+  "metric",
+  "metricLockedAt",
+  "progressWeightKg",
+  "progressView",
+  "archivedAt",
+  "createdAt",
   "updatedAt",
 ];
 const LEGACY_SET_FIELDS = [
-  "id", "exerciseId", "date", "reps", "weightKg", "seconds", "note", "createdAt", "updatedAt",
+  "id",
+  "exerciseId",
+  "date",
+  "reps",
+  "weightKg",
+  "seconds",
+  "note",
+  "createdAt",
+  "updatedAt",
 ];
 const SET_FIELDS = [...LEGACY_SET_FIELDS, "trainingId"];
 const TRAINING_FIELDS = ["id", "date", "name", "note", "createdAt", "updatedAt"];
@@ -40,8 +60,7 @@ const isRecord = (value: unknown): value is TRecord =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
 const hasFields = (value: TRecord, fields: readonly string[]) =>
-  Object.keys(value).length === fields.length &&
-  fields.every((field) => Object.hasOwn(value, field));
+  Object.keys(value).length === fields.length && fields.every((field) => Object.hasOwn(value, field));
 
 const isId = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const isNote = (value: unknown): value is string | null => value === null || typeof value === "string";
@@ -52,14 +71,19 @@ const isTimestamp = (value: unknown): value is string => {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return false;
   const time = Date.parse(value);
   // Latest-set ordering compares strings, so imports need the same UTC form as writes.
-  return parseDateKey(value.slice(0, 10)) !== null &&
-    Number.isFinite(time) && new Date(time).toISOString() === value;
+  return (
+    parseDateKey(value.slice(0, 10)) !== null &&
+    Number.isFinite(time) &&
+    new Date(time).toISOString() === value
+  );
 };
 
 const isNullableTimestamp = (value: unknown): value is string | null => value === null || isTimestamp(value);
 
 const isWeight = (value: unknown, decimals: 1 | 2): value is number =>
-  typeof value === "number" && Number.isFinite(value) && value > 0 &&
+  typeof value === "number" &&
+  Number.isFinite(value) &&
+  value > 0 &&
   (decimals === 1 ? roundToTenth(value) : roundToHundredth(value)) === value;
 
 const isNullableCount = (value: unknown): value is number | null =>
@@ -106,13 +130,49 @@ const readWeight = (value: unknown, report: TReport): TWeightEntry | null => {
   return { id, date, weightKg, note, createdAt, updatedAt };
 };
 
+const isGroup = (v: unknown) => typeof v === "string" && v.length <= 60;
+const isBoolean = (v: unknown) => typeof v === "boolean";
+const isDurationAmount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0;
+const isDuration = (v: unknown) => Number.isSafeInteger(v) && Number(v) > 0;
+
+function withOptions<T extends object>(
+  read: (value: unknown, report: TReport) => T | null,
+  options: Record<string, (field: unknown) => boolean>,
+) {
+  return (value: unknown, report: TReport): T | null => {
+    if (!isRecord(value)) return read(value, report);
+    const required = { ...value };
+    const extra: TRecord = {};
+    for (const [field, validate] of Object.entries(options)) {
+      if (!Object.hasOwn(value, field)) continue;
+      if (!validate(value[field])) {
+        report("Invalid " + field + ".");
+        return null;
+      }
+      extra[field] = value[field];
+      delete required[field];
+    }
+    const record = read(required, report);
+    return record && Object.assign(record, extra);
+  };
+}
+
 const readExercise = (value: unknown, report: TReport): TExercise | null => {
   if (!isRecord(value) || !hasFields(value, EXERCISE_FIELDS)) {
     report("expected exactly the exercise fields, including nullable fields.");
     return null;
   }
   const {
-    id, name, metric, metricLockedAt, progressWeightKg, progressView, archivedAt, createdAt, updatedAt,
+    id,
+    name,
+    metric,
+    metricLockedAt,
+    progressWeightKg,
+    progressView,
+    archivedAt,
+    createdAt,
+    updatedAt,
   } = value;
   if (!isId(id)) {
     report("id must be a non-empty string.");
@@ -126,9 +186,15 @@ const readExercise = (value: unknown, report: TReport): TExercise | null => {
     report("metric must be reps, reps_weight, time or session.");
     return null;
   }
-  if (!isNullableTimestamp(metricLockedAt) || !isNullableTimestamp(archivedAt) ||
-      !isTimestamp(createdAt) || !isTimestamp(updatedAt)) {
-    report("createdAt, updatedAt and non-null lock/archive dates must be UTC timestamps in YYYY-MM-DDTHH:mm:ss.sssZ form.");
+  if (
+    !isNullableTimestamp(metricLockedAt) ||
+    !isNullableTimestamp(archivedAt) ||
+    !isTimestamp(createdAt) ||
+    !isTimestamp(updatedAt)
+  ) {
+    report(
+      "createdAt, updatedAt and non-null lock/archive dates must be UTC timestamps in YYYY-MM-DDTHH:mm:ss.sssZ form.",
+    );
     return null;
   }
   if (progressWeightKg !== null && !isWeight(progressWeightKg, 2)) {
@@ -147,7 +213,17 @@ const readExercise = (value: unknown, report: TReport): TExercise | null => {
     report("progressView must be total for session.");
     return null;
   }
-  return { id, name, metric, metricLockedAt, progressWeightKg, progressView, archivedAt, createdAt, updatedAt };
+  return {
+    id,
+    name,
+    metric,
+    metricLockedAt,
+    progressWeightKg,
+    progressView,
+    archivedAt,
+    createdAt,
+    updatedAt,
+  };
 };
 
 const readTraining = (value: unknown, report: TReport): TTraining | null => {
@@ -179,48 +255,63 @@ const readTraining = (value: unknown, report: TReport): TTraining | null => {
   return { id, date, name, note, createdAt, updatedAt };
 };
 
-const readSetWith = (fields: readonly string[]) => (value: unknown, report: TReport): TParsedSet | null => {
-  if (!isRecord(value) || !hasFields(value, fields)) {
-    report("expected exactly the set fields, including nullable fields.");
-    return null;
-  }
-  const { id, exerciseId, trainingId, date, reps, weightKg, seconds, note, createdAt, updatedAt } = value;
-  if (!isId(id) || !isId(exerciseId)) {
-    report("id and exerciseId must be non-empty strings.");
-    return null;
-  }
-  if (Object.hasOwn(value, "trainingId") && !isId(trainingId)) {
-    report("trainingId must be a non-empty string.");
-    return null;
-  }
-  if (!isDate(date)) {
-    report("date must be a real YYYY-MM-DD date.");
-    return null;
-  }
-  if (!isNullableCount(reps) || !isNullableCount(seconds)) {
-    report("reps and seconds must be null or positive safe integers.");
-    return null;
-  }
-  if (weightKg !== null && !isWeight(weightKg, 2)) {
-    report("weightKg must be null or positive with at most two decimals.");
-    return null;
-  }
-  if (!isNote(note)) {
-    report("note must be a string or null.");
-    return null;
-  }
-  if (!isTimestamp(createdAt) || !isTimestamp(updatedAt)) {
-    report("createdAt and updatedAt must be UTC timestamps in YYYY-MM-DDTHH:mm:ss.sssZ form.");
-    return null;
-  }
-  const set = { id, exerciseId, date, reps, weightKg, seconds, note, createdAt, updatedAt };
-  return isId(trainingId) ? { ...set, trainingId } : set;
-};
+const readSetWith =
+  (fields: readonly string[]) =>
+  (value: unknown, report: TReport): TParsedSet | null => {
+    if (!isRecord(value) || !hasFields(value, fields)) {
+      report("expected exactly the set fields, including nullable fields.");
+      return null;
+    }
+    const { id, exerciseId, trainingId, date, reps, weightKg, seconds, note, createdAt, updatedAt } = value;
+    if (!isId(id) || !isId(exerciseId)) {
+      report("id and exerciseId must be non-empty strings.");
+      return null;
+    }
+    if (Object.hasOwn(value, "trainingId") && !isId(trainingId)) {
+      report("trainingId must be a non-empty string.");
+      return null;
+    }
+    if (!isDate(date)) {
+      report("date must be a real YYYY-MM-DD date.");
+      return null;
+    }
+    if (!isNullableCount(reps) || !isNullableCount(seconds)) {
+      report("reps and seconds must be null or positive safe integers.");
+      return null;
+    }
+    if (weightKg !== null && !isWeight(weightKg, 2)) {
+      report("weightKg must be null or positive with at most two decimals.");
+      return null;
+    }
+    if (!isNote(note)) {
+      report("note must be a string or null.");
+      return null;
+    }
+    if (!isTimestamp(createdAt) || !isTimestamp(updatedAt)) {
+      report("createdAt and updatedAt must be UTC timestamps in YYYY-MM-DDTHH:mm:ss.sssZ form.");
+      return null;
+    }
+    const set = { id, exerciseId, date, reps, weightKg, seconds, note, createdAt, updatedAt };
+    return isId(trainingId) ? { ...set, trainingId } : set;
+  };
 
-const readSetting = (value: unknown, report: TReport): TSettingRecord | null => {
+const readSetting = (value: unknown, report: TReport, schema: number): TSettingRecord | null => {
   if (!isRecord(value) || !hasFields(value, ["key", "value"])) {
     report("expected exactly key and value.");
     return null;
+  }
+  if (schema >= 8 && value.key === "presets" && validPresets(value.value)) {
+    return { key: value.key, value: value.value };
+  }
+  if (schema >= 7 && value.key === "proteinGoal" && (value.value === null || isDurationAmount(value.value))) {
+    return { key: value.key, value: value.value };
+  }
+  if (
+    schema >= 5 &&
+    value.key === "appearance" &&
+    (value.value === "dark" || value.value === "light" || value.value === "system")
+  ) {
+    return { key: value.key, value: value.value };
   }
   if (value.key === "goalWeightKg") {
     if (value.value === null || isWeight(value.value, 1)) {
@@ -237,12 +328,15 @@ const readSetting = (value: unknown, report: TReport): TSettingRecord | null => 
 };
 
 const recordLabel = (table: string, index: number, value: unknown) => {
-  const id = isRecord(value) ? value.id ?? value.key : null;
+  const id = isRecord(value) ? (value.id ?? value.key) : null;
   return `${table}[${index}]${typeof id === "string" ? ` (${JSON.stringify(id)})` : ""}`;
 };
 
 const readTable = <T>(
-  values: unknown[], table: string, read: (value: unknown, report: TReport) => T | null, report: TReport,
+  values: unknown[],
+  table: string,
+  read: (value: unknown, report: TReport) => T | null,
+  report: TReport,
 ): T[] => {
   const records: T[] = [];
   values.forEach((value, index) => {
@@ -252,9 +346,7 @@ const readTable = <T>(
   return records;
 };
 
-const checkUnique = (
-  values: readonly unknown[], table: string, field: string, report: TReport,
-) => {
+const checkUnique = (values: readonly unknown[], table: string, field: string, report: TReport) => {
   const seen = new Set<unknown>();
   values.forEach((value, index) => {
     if (!isRecord(value) || typeof value[field] !== "string") return;
@@ -264,7 +356,10 @@ const checkUnique = (
 };
 
 const checkRelationships = (
-  exerciseList: TExercise[], trainingList: TTraining[] | null, sets: TParsedSet[], report: TReport,
+  exerciseList: TExercise[],
+  trainingList: TTraining[] | null,
+  sets: TParsedSet[],
+  report: TReport,
 ) => {
   const exercises = new Map(exerciseList.map((exercise) => [exercise.id, exercise]));
   const trainings = trainingList && new Map(trainingList.map((training) => [training.id, training]));
@@ -288,7 +383,11 @@ const checkRelationships = (
     }
     try {
       const normalized = normalizeSetValues(exercise.metric, set);
-      if (normalized.reps !== set.reps || normalized.weightKg !== set.weightKg || normalized.seconds !== set.seconds) {
+      if (
+        normalized.reps !== set.reps ||
+        normalized.weightKg !== set.weightKg ||
+        normalized.seconds !== set.seconds
+      ) {
         report(`${label}: values must already be in the stored form for ${exercise.metric}.`);
       }
     } catch {
@@ -313,11 +412,16 @@ export const parseBackup = (text: string): TParseBackupResult => {
     return { ok: false, errors: ["Backup: expected exactly app, schemaVersion, exportedAt and data."] };
   }
   if (input.app !== "fit") report('Backup: app must be "fit".');
-  if (!SCHEMA_VERSIONS.includes(input.schemaVersion as number)) report("Backup: schemaVersion must be 1, 2, 3 or 4.");
-  if (!isTimestamp(input.exportedAt)) report("Backup: exportedAt must be a UTC timestamp in YYYY-MM-DDTHH:mm:ss.sssZ form.");
+  if (!SCHEMA_VERSIONS.includes(input.schemaVersion as number))
+    report("Backup: schemaVersion must be 1, 2, 3, 4, 5, 6, 7 or 8.");
+  if (!isTimestamp(input.exportedAt))
+    report("Backup: exportedAt must be a UTC timestamp in YYYY-MM-DDTHH:mm:ss.sssZ form.");
   // Schemas 1 to 3 predate trainings: their sets get one training per date below.
   const isLegacy = input.schemaVersion === 1 || input.schemaVersion === 2 || input.schemaVersion === 3;
-  const tables = isLegacy ? LEGACY_TABLES : TABLES;
+  const schema = Number(input.schemaVersion);
+  const tables = isLegacy
+    ? LEGACY_TABLES
+    : [...TABLES, ...(schema >= 6 ? ["drafts"] : []), ...(schema >= 7 ? ["foods", "foodLog"] : [])];
   if (!isRecord(input.data) || !hasFields(input.data, tables)) {
     report(`Backup data: expected exactly ${tables.join(", ")}.`);
     return { ok: false, errors };
@@ -325,28 +429,81 @@ export const parseBackup = (text: string): TParseBackupResult => {
   const { weightEntries, exercises, sets, settings } = input.data;
   const trainings = isLegacy ? [] : input.data.trainings;
   if (
-    !Array.isArray(weightEntries) || !Array.isArray(exercises) || !Array.isArray(trainings) ||
-    !Array.isArray(sets) || !Array.isArray(settings)
+    !Array.isArray(weightEntries) ||
+    !Array.isArray(exercises) ||
+    !Array.isArray(trainings) ||
+    !Array.isArray(sets) ||
+    !Array.isArray(settings)
   ) {
     report(`Backup data: ${tables.join(", ")} must all be arrays.`);
     return { ok: false, errors };
   }
 
+  const extended = schema >= 5;
+  const isPosition = (v: unknown) => Number.isSafeInteger(v) && Number(v) >= 0;
+  const orderFields: Record<string, (value: unknown) => boolean> =
+    schema >= 6 ? { blockIndex: isPosition, rowIndex: isPosition } : {};
   const parsedWeights = readTable(weightEntries, "weightEntries", readWeight, report);
   const parsedExercises = readTable(
     input.schemaVersion === 1 ? exercises.map(upgradeExerciseFromV1) : exercises,
-    "exercises", readExercise, report,
+    "exercises",
+    withOptions(readExercise, extended ? { group: isGroup, pinned: isBoolean } : {}),
+    report,
   );
-  const parsedTrainings = readTable(trainings, "trainings", readTraining, report);
-  const parsedSets = readTable(sets, "sets", readSetWith(isLegacy ? LEGACY_SET_FIELDS : SET_FIELDS), report);
-  const parsedSettings = readTable(settings, "settings", readSetting, report);
+  const parsedTrainings = readTable(
+    trainings,
+    "trainings",
+    withOptions(readTraining, extended ? { durationSeconds: isDuration } : {}),
+    report,
+  );
+  const parsedSets = readTable(
+    sets,
+    "sets",
+    withOptions(
+      readSetWith(isLegacy ? LEGACY_SET_FIELDS : SET_FIELDS),
+      extended ? { durationSeconds: isDuration, ...orderFields } : {},
+    ),
+    report,
+  );
+  const parsedSettings = readTable(
+    settings,
+    "settings",
+    (value, fail) => readSetting(value, fail, schema),
+    report,
+  );
   checkUnique(weightEntries, "weightEntries", "id", report);
   checkUnique(exercises, "exercises", "id", report);
   checkUnique(trainings, "trainings", "id", report);
   checkUnique(sets, "sets", "id", report);
   checkUnique(weightEntries, "weightEntries", "date", report);
   checkUnique(settings, "settings", "key", report);
-  if (errors.length === 0) checkRelationships(parsedExercises, isLegacy ? null : parsedTrainings, parsedSets, report);
+  if (errors.length === 0)
+    checkRelationships(parsedExercises, isLegacy ? null : parsedTrainings, parsedSets, report);
+  const foods = schema >= 7 ? input.data.foods : [];
+  const foodLog = schema >= 7 ? input.data.foodLog : [];
+  if (!Array.isArray(foodLog) || !validFoodData(foods, foodLog))
+    report("Invalid food definitions, portions or references.");
+  const drafts = schema >= 6 ? input.data.drafts : [];
+  if (
+    !Array.isArray(drafts) ||
+    drafts.length > 1 ||
+    drafts.some(
+      (draft) =>
+        !validDraft(draft, parsedExercises) ||
+        parsedTrainings.some((row) => row.id === draft.id) ||
+        draft.blocks.some((block) => block.rows.some((row) => parsedSets.some((set) => set.id === row.id))),
+    )
+  ) {
+    report("Invalid active workout or conflicting IDs.");
+  }
+  const slots = new Set<string>();
+  for (const set of parsedSets) {
+    if ((set.blockIndex === undefined) !== (set.rowIndex === undefined)) report("Missing workout position.");
+    if (set.blockIndex === undefined) continue;
+    const slot = JSON.stringify([set.trainingId, set.blockIndex, set.rowIndex]);
+    if (slots.has(slot)) report("Duplicate workout position.");
+    slots.add(slot);
+  }
   if (errors.length > 0 || !isTimestamp(input.exportedAt)) return { ok: false, errors };
 
   const linked = isLegacy
@@ -357,14 +514,25 @@ export const parseBackup = (text: string): TParseBackupResult => {
     exercises: parsedExercises,
     trainings: linked.trainings,
     sets: linked.sets,
+    foods: foods as TFood[],
+    foodLog: foodLog as TFoodEntry[],
     settings: parsedSettings,
+    drafts: drafts as TDraft[],
   };
 
   return {
-    ok: true, data: result, exportedAt: input.exportedAt,
+    ok: true,
+    data: result,
+    exportedAt: input.exportedAt,
     counts: {
-      weightEntries: result.weightEntries.length, exercises: result.exercises.length,
-      trainings: result.trainings.length, sets: result.sets.length, settings: result.settings.length,
+      weightEntries: result.weightEntries.length,
+      exercises: result.exercises.length,
+      foods: result.foods?.length ?? 0,
+      foodLog: result.foodLog?.length ?? 0,
+      drafts: result.drafts?.length ?? 0,
+      trainings: result.trainings.length,
+      sets: result.sets.length,
+      settings: result.settings.length,
     },
   };
 };

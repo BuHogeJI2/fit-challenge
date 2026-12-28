@@ -3,6 +3,7 @@ import { assertPositiveInteger, normalizeLoadKg } from "./record-fields";
 import { RepositoryError } from "./repository-error";
 
 export type TSetValues = {
+  durationSeconds?: number;
   reps: number | null;
   weightKg: number | null;
   seconds: number | null;
@@ -29,6 +30,12 @@ const requireInteger = (value: number | null, label: string): number => {
  * seconds only, `session` needs no values.
  */
 export const normalizeSetValues = (metric: TMetric, values: TSetValues): TSetValues => {
+  if (
+    values.durationSeconds !== undefined &&
+    (metric !== "session" || !Number.isSafeInteger(values.durationSeconds) || values.durationSeconds <= 0)
+  ) {
+    throw new RepositoryError("invalid_input", "Only activities accept a positive duration.");
+  }
   switch (metric) {
     case "reps":
       assertNull(values.weightKg, "Weight", metric);
@@ -52,7 +59,12 @@ export const normalizeSetValues = (metric: TMetric, values: TSetValues): TSetVal
       assertNull(values.reps, "Reps", metric);
       assertNull(values.weightKg, "Weight", metric);
       assertNull(values.seconds, "Time", metric);
-      return { reps: null, weightKg: null, seconds: null };
+      return {
+        reps: null,
+        weightKg: null,
+        seconds: null,
+        ...(values.durationSeconds ? { durationSeconds: values.durationSeconds } : {}),
+      };
   }
 };
 

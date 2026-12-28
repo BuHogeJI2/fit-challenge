@@ -65,7 +65,7 @@ describe("training repository", () => {
   describe("choosing the training for an entry", () => {
     it("resolves a missing target from the trainings on the date", () => {
       expect(resolveTrainingTarget([])).toEqual({ newTraining: true });
-      expect(resolveTrainingTarget([training("only")])).toEqual({ trainingId: "only" });
+      expect(()=>resolveTrainingTarget([training("only")])).toThrow();
       expect(() => resolveTrainingTarget([training("a"), training("b")]))
         .toThrow(expect.objectContaining({ code: "training_choice_required" }));
       expect(resolveTrainingTarget([training("a"), training("b")], { trainingId: "b" }))
@@ -73,9 +73,9 @@ describe("training repository", () => {
       expect(resolveTrainingTarget([training("a")], { newTraining: true })).toEqual({ newTraining: true });
     });
 
-    it("creates a training with the first entry of a date and reuses it after", async () => {
+    it("creates a training with the first entry of a date and joins it by explicit ID", async () => {
       const first = await addSet(repsSet(pushUps, 10));
-      const second = await addSet({ ...repsSet(boxing, 0), reps: null });
+      const second = await addSet({ ...repsSet(boxing, 0), reps: null, target:{trainingId:first.trainingId} });
 
       const trainings = await db.trainings.toArray();
       expect(trainings).toHaveLength(1);
@@ -142,12 +142,12 @@ describe("training repository", () => {
 
     it("keeps an existing training and a created one that changed or gained entries", async () => {
       const existing = await addSetWithUndo(repsSet(pushUps, 10));
-      const second = await addSetWithUndo(repsSet(pushUps, 12));
+      const second = await addSetWithUndo({...repsSet(pushUps, 12),target:{trainingId:existing.record.trainingId}});
       expect(second.training).toBeNull();
       expect(await undoAddSet(second)).toBe(true);
       expect(await db.trainings.count()).toBe(1);
 
-      await addSet(repsSet(pushUps, 14));
+      await addSet({...repsSet(pushUps, 14),target:{trainingId:existing.record.trainingId}});
       expect(await undoAddSet(existing)).toBe(true);
       expect(await db.trainings.count()).toBe(1);
 
@@ -220,7 +220,7 @@ describe("training repository", () => {
 
     it("keeps the training while other entries or a name remain", async () => {
       const first = await addSet(repsSet(pushUps, 10));
-      const second = await addSet(repsSet(pushUps, 12));
+      const second = await addSet({...repsSet(pushUps, 12),target:{trainingId:first.trainingId}});
       expect((await deleteSet(first.id))?.training).toBeNull();
       await updateTraining(second.trainingId, { date: DAY, name: "Garage", note: null });
       expect((await deleteSet(second.id))?.training).toBeNull();
@@ -229,7 +229,7 @@ describe("training repository", () => {
 
     it("never recreates a training that a later action deleted", async () => {
       const first = await addSet(repsSet(pushUps, 10));
-      await addSet(repsSet(pushUps, 12));
+      await addSet({...repsSet(pushUps, 12),target:{trainingId:first.trainingId}});
       const undo = await deleteSet(first.id);
       expect(undo?.training).toBeNull();
 
@@ -262,7 +262,7 @@ describe("training repository", () => {
 
     it("still refuses to restore an entry whose exercise changed its metric", async () => {
       const set = await addSet(repsSet(pushUps, 10));
-      await addSet(repsSet(pushUps, 12));
+      await addSet({...repsSet(pushUps, 12),target:{trainingId:set.trainingId}});
       const undo = await deleteSet(set.id);
       await db.exercises.update(pushUps, { metric: "time", metricLockedAt: null });
 
@@ -304,7 +304,7 @@ describe("training repository", () => {
 
     it("moves every entry with the training's date in one write", async () => {
       const first = await addSet(repsSet(pushUps, 10));
-      const second = await addSet({ ...repsSet(boxing, 0), reps: null });
+      const second = await addSet({ ...repsSet(boxing, 0), reps: null, target:{trainingId:first.trainingId} });
       const other = await addSet({ ...repsSet(pushUps, 5), target: { newTraining: true } });
 
       const moved = await updateTraining(first.trainingId, { date: NEXT_DAY, name: "Moved", note: null });
@@ -341,7 +341,7 @@ describe("training repository", () => {
 
     it("deletes a training with all entries and restores them together", async () => {
       const first = await addSet(repsSet(pushUps, 10));
-      await addSet({ ...repsSet(boxing, 0), reps: null });
+      await addSet({ ...repsSet(boxing, 0), reps: null, target:{trainingId:first.trainingId} });
       const other = await addSet({ ...repsSet(pushUps, 5), target: { newTraining: true } });
       const before = await tables();
 
@@ -376,7 +376,7 @@ describe("training repository", () => {
 
     it("restores a deleted training whose entries lost their exercise, unchanged", async () => {
       const kept = await addSet(repsSet(pushUps, 10));
-      await addSet({ ...repsSet(boxing, 0), reps: null });
+      await addSet({ ...repsSet(boxing, 0), reps: null, target:{trainingId:kept.trainingId} });
       await db.sets.update(kept.id, { exerciseId: "gone" });
       await db.trainings.update(kept.trainingId, { name: "Old day" });
       const before = await tables();

@@ -13,7 +13,7 @@ const backLink = clsx(
 
 const backIcon = clsx("size-4 fill-none stroke-ink [stroke-width:1.4]");
 
-const title = clsx("m-0 mt-2 text-[2.75rem] leading-tight font-normal tracking-tight");
+const title = clsx("m-0 mt-2 text-[1.75rem] leading-tight font-bold tracking-tight");
 
 const subline = clsx("m-0 mt-1 text-sm text-muted");
 
@@ -65,7 +65,7 @@ const repeatChip = clsx(
 const repeatIcon = clsx("size-4 fill-none stroke-ink [stroke-linecap:round] [stroke-width:1.4]");
 
 const actions = clsx(
-  "sticky bottom-0 -mx-6 mt-6 grid grid-cols-2 gap-3 bg-ground px-6 pt-3",
+  "sticky bottom-[calc(var(--nav-height)+0.5rem)] -mx-4 mt-6 grid grid-cols-2 gap-3 bg-ground px-4 pt-3",
   "pb-[max(1.75rem,env(safe-area-inset-bottom))]",
 );
 

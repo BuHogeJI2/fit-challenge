@@ -10,6 +10,7 @@ export type TSetInput = TSetValues & {
   exerciseId: string;
   date: string;
   note?: string | null;
+  operationId?: string;
   target?: TTrainingTarget;
 };
 
@@ -37,6 +38,15 @@ const insertSet = (input: TSetInput) => {
   assertDateKey(input.date);
 
   return db.transaction("rw", db.exercises, db.sets, db.trainings, async () => {
+    if (input.operationId) {
+      const previous = await db.sets.get(input.operationId);
+      if (previous) {
+        if (previous.exerciseId !== input.exerciseId || previous.date !== input.date) {
+          throw new RepositoryError("invalid_input", "This operation was already saved.");
+        }
+        return { set: previous, createdTraining: null };
+      }
+    }
     const exercise = await getLoggableExercise(input.exerciseId);
     const values = normalizeSetValues(exercise.metric, input);
     const timestamp = now();
@@ -51,7 +61,7 @@ const insertSet = (input: TSetInput) => {
     }
 
     const set: TSet = {
-      id: createId(),
+      id: input.operationId ?? createId(),
       exerciseId: exercise.id,
       trainingId: training.id,
       date: input.date,
@@ -67,8 +77,7 @@ const insertSet = (input: TSetInput) => {
 };
 
 /**
- * Adds a set to the target training. Without a target it goes to the
- * date's only training, or to a new one when the date has none.
+ * Adds a set to the target training. A date with existing history needs an explicit target.
  */
 export const addSet = async (input: TSetInput) => (await insertSet(input)).set;
 
@@ -89,16 +98,24 @@ export const addSetWithUndo = (input: TSetInput): Promise<TSetUndo> =>
  */
 export const undoAddSet = ({ record, training, generation }: TSetUndo) =>
   db.transaction("rw", db.sets, db.trainings, db.meta, async () => {
-    const [currentGeneration, current] = await Promise.all([
-      getDataGeneration(),
-      db.sets.get(record.id),
-    ]);
+    const [currentGeneration, current] = await Promise.all([getDataGeneration(), db.sets.get(record.id)]);
 
     const isUnchanged =
       current !== undefined &&
-      (["exerciseId", "trainingId", "date", "reps", "weightKg", "seconds", "note"] as const).every(
-        (field) => current[field] === record[field],
-      );
+      (
+        [
+          "exerciseId",
+          "trainingId",
+          "date",
+          "reps",
+          "weightKg",
+          "seconds",
+          "note",
+          "durationSeconds",
+          "blockIndex",
+          "rowIndex",
+        ] as const
+      ).every((field) => current[field] === record[field]);
 
     if (currentGeneration !== generation || !isUnchanged) {
       return false;
@@ -110,7 +127,9 @@ export const undoAddSet = ({ record, training, generation }: TSetUndo) =>
       const currentTraining = await db.trainings.get(training.id);
       const isTrainingUnchanged =
         currentTraining !== undefined &&
-        (["date", "name", "note"] as const).every((field) => currentTraining[field] === training[field]);
+        (["date", "name", "note", "durationSeconds"] as const).every(
+          (field) => currentTraining[field] === training[field],
+        );
       const hasEntries = (await db.sets.where("trainingId").equals(training.id).count()) > 0;
       if (isTrainingUnchanged && !hasEntries) {
         await db.trainings.delete(training.id);
@@ -150,6 +169,11 @@ export const updateSet = async (id: string, update: TSetUpdate) => {
       updatedAt: timestamp,
     };
 
+    if (update.durationSeconds === undefined && exercise.metric === "session") delete next.durationSeconds;
+    if (trainingId !== set.trainingId) {
+      delete next.blockIndex;
+      delete next.rowIndex;
+    }
     await db.sets.put(next);
     if (trainingId !== set.trainingId) {
       await removeTrainingIfEmpty(set.trainingId);
@@ -160,7 +184,7 @@ export const updateSet = async (id: string, update: TSetUpdate) => {
 
 /**
  * Deletes a set. Its training goes with it when the set was the last entry
- * of a training without a name or note.
+ * of a training without a name, note or recorded duration.
  */
 export const deleteSet = (id: string): Promise<TSetUndo | null> =>
   db.transaction("rw", db.sets, db.trainings, db.meta, async () => {

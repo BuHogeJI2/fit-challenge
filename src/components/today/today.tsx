@@ -1,0 +1,102 @@
+import { useLiveQuery } from "dexie-react-hooks";
+import { navigateApp } from "../../lib/navigation";
+import { Link } from "wouter";
+import {
+  addDays,
+  formatDateInContext,
+  formatDateRange,
+  formatDayOfMonth,
+  getWeekStart,
+  useToday,
+} from "../../lib/dates";
+import { listSets, listTrainings, listWeightEntries } from "../../lib/db";
+import { formatSignedWeightValue, formatWeightValue } from "../../lib/numbers";
+import { getTrainingDayCounts } from "../../lib/stats";
+import { weightTrend } from "../../lib/stats/trend";
+import { Trend } from "../charts/trend";
+import { FoodSummary } from "../food-journal";
+import { WorkoutAction } from "../workout";
+import { Button } from "../ui";
+import { todayClasses as c } from "./today.styles";
+import type { ITodayProps } from "./today.types";
+
+export function Today({ log }: ITodayProps) {
+  const today = useToday();
+  const weights = useLiveQuery(listWeightEntries, []);
+  const trainings = useLiveQuery(listTrainings, []);
+  const sets = useLiveQuery(listSets, []);
+  const start = getWeekStart(today);
+  const days = getTrainingDayCounts(trainings ?? [], sets ?? [], start);
+  const count = days.reduce((sum, d) => sum + d.count, 0);
+  const { latest, change, ...plot } = weightTrend(weights ?? [], "1M", today);
+
+  return (
+    <section className={c.stack}>
+      <div className={c.hero}>
+        <div className={c.row}>
+          <div>
+            <p className={c.context}>Body weight</p>
+            <p className={c.number}>
+              {latest && formatWeightValue(latest.weightKg)}
+              {latest && <span className={c.unit}> kg</span>}
+            </p>
+            {latest && <p className={c.context}>{formatDateInContext(latest.date, today)}</p>}
+          </div>
+          {weights && (
+            <button className={c.shortcut} onClick={log}>
+              {latest ? "+ Log weight" : "Log your first weight"}
+            </button>
+          )}
+        </div>
+        {weights ? (
+          <div className={c.row}>
+            {latest && (
+              <p className={c.change}>
+                {change == null ? "—" : formatSignedWeightValue(change) + " kg"} · 30 days
+              </p>
+            )}
+            <Trend compact {...plot} metric="7-day weight trend" unit="kg" />
+          </div>
+        ) : (
+          <p role="status">Loading weight…</p>
+        )}
+        <Link href="/weight?range=1M" className={c.trend}>
+          View trend ›
+        </Link>
+      </div>
+      <FoodSummary
+        compact
+        date={today}
+        log={() => navigateApp("/today?log=food", { state: { journal: true } })}
+      />
+      <div className={c.panel}>
+        <Link className={c.row} href={"/exercises?week=" + start}>
+          <h2 className={c.heading}>Training this week</h2>
+          <strong>{sets && trainings ? count + " session" + (count === 1 ? "" : "s") : "…"} ›</strong>
+        </Link>
+        <div className={c.week}>
+          {days.map((day, i) => (
+            <div key={day.date} className={c.day} aria-label={day.date + ", " + day.count + " sessions"}>
+              {"MTWTFSS"[i]}
+              <span className={day.date === today ? c.today : day.count ? c.active : c.idle}>
+                {formatDayOfMonth(day.date)}
+              </span>
+              {day.count || "·"}
+            </div>
+          ))}
+        </div>
+        <p className={c.meta}>
+          {formatDateRange(start, addDays(start, 6), today)} · {days.filter((d) => d.count).length} active
+          days
+        </p>
+      </div>
+      <WorkoutAction />
+      <Button
+        variant="outline"
+        onClick={() => navigateApp("/today?log=activity", { state: { journal: true } })}
+      >
+        Log activity
+      </Button>
+    </section>
+  );
+}
