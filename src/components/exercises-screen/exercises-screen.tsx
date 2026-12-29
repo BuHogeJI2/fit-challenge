@@ -1,3 +1,4 @@
+import { TrainingHistory } from "./training-history";
 import { WorkoutAction } from "../workout";
 import { useState } from "react";
 import { filterExercises, recentExercises } from "../../lib/stats/library";
@@ -29,7 +30,8 @@ import type { IExerciseRowProps, TTrainingView } from "./exercises-screen.types"
 import { useSavedEntry } from "../../lib/motion";
 
 const VIEWS = [
-  { value: "week", label: "History" },
+  { value: "history", label: "History" },
+  { value: "week", label: "Week" },
   { value: "library", label: "Exercises" },
 ] as const;
 
@@ -123,7 +125,13 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
   const routeSearch = useAppSearch();
   const params = new URLSearchParams(routeSearch);
   const path = progress ? "/progress/exercises" : "/exercises";
-  const view: TTrainingView = progress || params.get("view") === "library" ? "library" : "week";
+  const view: TTrainingView =
+    progress || params.get("view") === "library"
+      ? "library"
+      : params.get("view") === "week" || (!params.has("view") && params.has("week"))
+        ? "week"
+        : "history";
+  const limit = Math.max(4, Number.parseInt(params.get("weeks") ?? "4", 10) || 4);
   const rawWeek = params.get("week");
   const weekStart =
     rawWeek && parseDateKey(rawWeek) && rawWeek <= todayKey ? getWeekStart(rawWeek) : getWeekStart(todayKey);
@@ -168,15 +176,15 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
       {!progress && (
         <SegmentedControl label="Training view" options={VIEWS} value={view} onChange={setView} />
       )}
-      {!progress && view === "week" && <WorkoutAction />}
-      {!progress && (view === "week" || active.length > 0) && (
+      {!progress && view !== "library" && <WorkoutAction />}
+      {!progress && (view !== "library" || active.length > 0) && (
         <div className={classes.actions}>
-          {active.length > 0 && (
+          {view === "library" && active.length > 0 && (
             <Button variant="outline" aria-label="Log set" onClick={() => setSetSheet({ mode: "new" })}>
               + Log set
             </Button>
           )}
-          {view === "week" && (
+          {view !== "library" && (
             <>
               <Button
                 variant="outline"
@@ -192,7 +200,16 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
         </div>
       )}
 
-      {view === "week" ? (
+      {view === "history" ? (
+        <TrainingHistory
+          today={todayKey}
+          exercises={exercises}
+          sets={sets}
+          trainings={trainings}
+          limit={limit}
+          more={() => updateParams({ weeks: String(limit + 4) })}
+        />
+      ) : view === "week" ? (
         <>
           <PeriodPager
             periodKey={weekStart}

@@ -21,7 +21,7 @@ describe("choosing a training", () => {
     await createExercise({ name: "Push-ups", metric: "reps" });
     await createTraining({ date: "2026-10-19", name: "Morning" });
     const evening = await createTraining({ date: "2026-10-19", name: "Evening" });
-    window.location.hash = "#/exercises";
+    window.location.hash = "#/exercises?view=library";
     render(<App />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Log set" }));
@@ -43,7 +43,7 @@ describe("choosing a training", () => {
     const sitUps = await createExercise({ name: "Sit-ups", metric: "reps" });
     await createTraining({ date: "2026-10-18", name: "Boxing" });
     const home = await createTraining({ date: "2026-10-18", name: "Home" });
-    window.location.hash = "#/exercises";
+    window.location.hash = "#/exercises?view=library";
     render(<App />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Log set" }));

@@ -82,7 +82,7 @@ test("chart drag follows the finger and only replaces the period after release",
 
 for (const view of ["month", "weeks", "week", "training"] as const) {
   test(`${view}: row swipes, future boundary and immediate reversal keep working`, async ({ page }) => {
-    await openJournal(page, view === "training" ? "/exercises" : `/weight?view=${view}`);
+    await openJournal(page, view === "training" ? "/exercises?view=week" : `/weight?view=${view}`);
     const latest = await currentHeading(page).textContent();
     const row = () => currentPage(page).getByRole(view === "weeks" || view === "training" ? "link" : "button", { name: view === "training" ? /Training/ : view === "weeks" ? /kg/ : /^Edit / }).last();
     for (let attempt = 0; attempt < 3; attempt++) {

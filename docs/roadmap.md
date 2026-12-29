@@ -225,3 +225,8 @@ Not planned yet. Collected so they are not lost.
 In a workout, the numbered row action opens notes and removal. Completed
 exercise blocks can collapse without changing their saved rows. The
 previous column uses the corresponding set from the last workout.
+
+Train opens a continuous history of recorded weeks. Show older weeks
+extends the list, skipping empty gaps. The Week tab and dated links
+retain the calendar chart and horizontal gestures. Log set lives in
+Exercises and in each exercise's details.

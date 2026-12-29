@@ -339,7 +339,7 @@ describe("Exercises mode", () => {
     const user = userEvent.setup();
     renderAt("#/exercises");
 
-    expect(await screen.findByText(/1 active day/)).toBeInTheDocument();
+    expect(await screen.findByRole('button',{name:'History',pressed:true})).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Exercises" }));
     const list = await screen.findByRole("list", { name: "Exercises" });
     const rows = within(list).getAllByRole("link");

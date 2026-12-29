@@ -528,3 +528,14 @@ test("Today logs pinned Boxing separately from the active draft and undoes it", 
   await expect(input(page, "Weight in kg")).toBeVisible();
   await expect(page).toHaveURL(/today/);
 });
+
+test("scrolling history restores older weeks and the selected visit", async ({ page }) => {
+  await page.goto("/#/exercises");
+  await button(page, "Show older weeks").click();
+  const link = page.getByRole("link", { name: /^Training \d/ }).last();
+  const href = await link.getAttribute("href");
+  await link.click();
+  await page.getByRole("link", { name: "Back to week" }).click();
+  await expect(page).toHaveURL(/weeks=8/);
+  await expect(page.locator('a[href="' + href + '"]')).toBeFocused();
+});

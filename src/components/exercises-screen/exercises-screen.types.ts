@@ -1,7 +1,7 @@
-import type { TExercise, TSet } from "../../lib/db";
+import type { TExercise, TTraining, TSet } from "../../lib/db";
 import type { TSavedEntry } from "../../lib/motion";
 
-export type TTrainingView = "week" | "library";
+export type TTrainingView = "history" | "week" | "library";
 
 export interface IExerciseRowProps {
   exercise: TExercise;
@@ -9,4 +9,13 @@ export interface IExerciseRowProps {
   todayKey: string;
   returnTo: string;
   savedEntry?: TSavedEntry | null;
+}
+
+export interface IHistoryProps {
+  today: string;
+  trainings: TTraining[];
+  exercises: TExercise[];
+  sets: TSet[];
+  limit: number;
+  more: () => void;
 }

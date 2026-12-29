@@ -60,6 +60,7 @@ const breakdown = clsx(
 );
 
 export const exercisesScreenClasses = {
+  history: clsx("rounded-2xl bg-ground-raised border border-rule px-3 [&_li:last-child_a]:border-0"),
   actions: clsx(
     "grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-1.5 [&>button]:px-1 [&>button]:text-sm",
   ),

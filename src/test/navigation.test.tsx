@@ -115,6 +115,7 @@ describe("period navigation", () => {
     expect(await screen.findByRole("heading", { name: "September" })).toBeInTheDocument();
     expect(window.location.hash).toContain("/weight");
     await user.click(screen.getByRole("link", { name: "Train" }));
+    await user.click(await screen.findByRole("button", { name: "Week" }));
     await user.click(await screen.findByRole("button", { name: "Previous training week" }));
     expect(await screen.findByRole("link", { name: "Previous training" })).toBeInTheDocument();
     expect(window.location.hash).toContain("/exercises");

@@ -14,7 +14,7 @@ const seed = async () => {
   return { training, boxing, pushUps };
 };
 
-const renderAt = (hash = "#/exercises") => {
+const renderAt = (hash = "#/exercises?view=week") => {
   window.location.hash = hash;
   render(<App />);
 };
@@ -27,6 +27,16 @@ describe("weekly training journal", () => {
   });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
+  it("groups sparse parents without counting an empty visit", async () => {
+    await seed();
+    await createTraining({date:"2020-03-02",name:"Old plan"});
+    renderAt("#/exercises");
+    expect(await screen.findByText("Morning boxing")).toBeVisible();
+    expect(screen.getByText("Old plan")).toBeVisible();
+    expect(screen.getByText("0 sessions")).toBeVisible();
+    expect(screen.getByText("1 session")).toBeVisible();
+  });
+
   it("shows trainings and their attached exercises, with separate session counts", async () => {
     const { training, boxing } = await seed();
     const swimming = await createExercise({ name: "Swimming", metric: "session" });
@@ -34,7 +44,7 @@ describe("weekly training journal", () => {
     await addSet({ exerciseId: swimming.id, date: training.date, reps: null, seconds: null, weightKg: null, target: { newTraining: true } });
     renderAt();
     const list = await screen.findByRole("list", { name: "Weekly trainings" });
-    expect(screen.getByRole("button", { name: "History", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Week", pressed: true })).toBeInTheDocument();
     expect(screen.getByText("3 trainings")).toBeInTheDocument();
     expect(screen.getByText("Boxing ×2 · Swimming ×1")).toBeInTheDocument();
     const morning = within(list).getByRole("link", { name: "Morning boxing" }).closest("li")!;
@@ -130,6 +140,7 @@ describe("weekly training journal", () => {
     await user.click(await screen.findByRole("button", { name: "Edit Push-ups: 12 reps" }));
     await user.click(within(screen.getByRole("dialog", { name: "Edit set" })).getByRole("button", { name: "Delete set" }));
     await screen.findByText("Entry deleted.");
+    await user.click(await screen.findByRole("button",{name:"Week"}));
     expect(await screen.findByRole("heading", { name: "19.10 – 25.10" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Training not found" })).toBeNull();
     expect(await db.trainings.count()).toBe(0);
