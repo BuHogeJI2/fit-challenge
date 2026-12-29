@@ -8,7 +8,7 @@ import { Button, Field, Sheet, useToast } from "../ui";
 import { activityLogClasses as c } from "./activity-log.styles";
 import type { IActivityLogProps } from "./activity-log.types";
 
-export function ActivityLog({ close, seconds, afterSave }: IActivityLogProps) {
+export function ActivityLog({ close, seconds, afterSave, operationId }: IActivityLogProps) {
   const today = useToday();
   const exercises = useLiveQuery(listExercises, []);
   const sets = useLiveQuery(listSets, []);
@@ -46,6 +46,7 @@ export function ActivityLog({ close, seconds, afterSave }: IActivityLogProps) {
         key={exercise.id}
         state={{
           mode: "new",
+          operationId,
           exerciseId: exercise.id,
           date: today,
           values: { reps: null, weightKg: null, seconds: null, durationSeconds: seconds },

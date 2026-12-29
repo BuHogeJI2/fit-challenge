@@ -138,6 +138,7 @@ test("disabling timer sound after reset silences later rounds", async ({ page })
   await button(page, "Start timer").click();
   await page.clock.fastForward(1200);
   await expect.poll(() => count).toBeGreaterThan(0);
+  await button(page, "Pause").click();
   await button(page, "Reset").click();
   await input(page, "Sound").uncheck();
   const before = count;
@@ -191,6 +192,10 @@ test("a cooked portion retains its nutrient snapshot across reload", async ({ pa
 });
 
 test("timer survives delayed frames and pause, saves one separate activity", async ({ page }) => {
+  await button(page, "Start workout").click();
+  await expect(button(page, "+ Add exercise")).toBeVisible();
+  await expect.poll(async () => (await snapshot(page)).drafts?.length).toBe(1);
+  const draft = (await snapshot(page)).drafts;
   await page.goto("/#/train/timer");
   await page.clock.install({ time: new Date(2026, 11, 27, 15) });
   await input(page, "Rounds").fill("2");
@@ -204,12 +209,18 @@ test("timer survives delayed frames and pause, saves one separate activity", asy
   await button(page, "Resume").click();
   await page.clock.fastForward(5100);
   await button(page, "Save activity").click();
-  await page.getByRole("dialog").getByRole("button", { name: "Save activity" }).click();
+  const save = page.locator("dialog form").getByRole("button", { name: "Save activity" });
+  await expect(save).toBeEnabled();
+  await save.evaluate((node) => {
+    (node as HTMLButtonElement).click();
+    (node as HTMLButtonElement).click();
+  });
   await expect(button(page, "Start timer")).toBeVisible();
   const data = await snapshot(page);
   expect(data.trainings).toHaveLength(66);
   expect(data.sets).toHaveLength(776);
   expect(data.sets.filter((row) => row.durationSeconds === 5)).toHaveLength(1);
+  expect(data.drafts).toEqual(draft);
 });
 
 test("a failed weight write preserves the form, retry updates the same record", async ({ page }) => {
@@ -572,4 +583,38 @@ test("compares the same day across four scales and returns to the original range
   await expect(plot).toHaveAttribute("aria-valuetext", /27.12.2026 .*Weight 85.4 kg .*Training 2 sessions/);
   await page.getByRole("link", { name: "‹ Weight" }).click();
   await expect(page).toHaveURL(/weight\?range=3M$/);
+});
+
+test("timer works without audio, recovers the right interval, and exits only deliberately", async ({
+  page,
+}) => {
+  await page.goto("/#/train/timer");
+  await page.clock.install({ time: new Date(2026, 11, 27, 15) });
+  await page.evaluate(() =>
+    Object.defineProperty(window, "AudioContext", {
+      value: class {
+        constructor() {
+          throw Error("denied");
+        }
+      },
+    }),
+  );
+  await expect(button(page, "Bag")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Increase Rounds").click();
+  await expect(button(page, "Bag")).toHaveAttribute("aria-pressed", "false");
+  await button(page, "Bag").click();
+  await button(page, "Start timer").click();
+  await page.clock.fastForward(503000);
+  await expect(page.getByText(/Round 3 \/ 6/)).toBeVisible();
+  await expect(page.getByText("Next · Rest 01:00")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await button(page, "End session").click();
+  await button(page, "Pause").click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(page, "End session").click();
+  await button(page, "Start timer").click();
+  await page.clock.fastForward(1391000);
+  await button(page, "Skip").click();
+  await expect(button(page, "Start timer")).toBeVisible();
+  expect((await snapshot(page)).sets).toHaveLength(775);
 });

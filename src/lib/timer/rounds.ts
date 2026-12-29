@@ -61,3 +61,19 @@ export function readClock(value: string) {
   const match = /^(\d{1,2}):([0-5]\d)$/.exec(value);
   return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
 }
+
+export function nextInterval(setup: TPreset, frame: TFrame) {
+  if (frame.stage === "Complete") return null;
+  if (frame.stage === "Work") {
+    if (frame.round === setup.rounds) return "Finish";
+    if (setup.rest) return "Rest " + clockText(setup.rest);
+  }
+  return "Work " + clockText(setup.work);
+}
+
+export const samePreset = (a: TPreset, b: TPreset) =>
+  a.name === b.name &&
+  a.rounds === b.rounds &&
+  a.work === b.work &&
+  a.rest === b.rest &&
+  a.prepare === b.prepare;

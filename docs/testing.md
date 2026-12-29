@@ -128,3 +128,10 @@ Check installation, offline reload after the first online visit and an
 update between two production builds: the banner appears, Later hides it, and
 Reload loads the new version with the data still there. These PWA and phone checks are
 manual, not covered by jsdom.
+
+The timer uses elapsed time while its page stays alive. Browser tests
+cover delayed frames, denied audio, pause, reset, exit, Skip and repeated
+save. They do not establish lock-screen behavior. On the installed iPhone
+check rotation, incoming calls, lock and return, and offline sound and
+vibration separately. The OS can suspend cues or discard the page.
+A completed Bag session offers 23:00 to log after 23:10 with preparation.

@@ -42,6 +42,7 @@ const parseWholeNumber = (text: string) => {
 
 function SetEntryForm({
   ready,
+  operationId: suppliedId,
   chooseActivity,
   exercise,
   set,
@@ -61,7 +62,7 @@ function SetEntryForm({
   onDelete,
 }: ISetEntryFormProps) {
   const toast = useToast();
-  const [operationId] = useState(() => crypto.randomUUID());
+  const [operationId] = useState(() => suppliedId ?? crypto.randomUUID());
   const lastSet = set ?? getLatestSet(sets.filter((item) => item.exerciseId === exercise.id));
   const initial = set ?? values ?? lastSet;
   const isSession = exercise.metric === "session";
@@ -528,6 +529,7 @@ function SetEntryBody({
       {exercise && (fixedId || matches.some((item) => item.id === exercise.id)) ? (
         <SetEntryForm
           ready={loaded}
+          operationId={state?.mode === "new" ? state.operationId : undefined}
           active={initialActive}
           onDraftSaved={onClose}
           chooseActivity={chooseActivity}

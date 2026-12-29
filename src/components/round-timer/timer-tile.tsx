@@ -11,12 +11,23 @@ export function TimerTile({ value, count, label, onValue }: ITimerTileProps) {
     const next = Number.isFinite(amount) ? Math.min(max, Math.max(min, amount + step * direction)) : min;
     onValue(count ? String(next) : clockText(next));
   };
+  const inline = label === "Preparation";
+  const stepper = (direction: number) => (
+    <button
+      className={inline ? c.adjust : c.tap}
+      aria-label={(direction < 0 ? "Decrease " : "Increase ") + label}
+      onClick={() => adjust(direction)}
+    >
+      {direction < 0 ? "−" : "+"}
+    </button>
+  );
   return (
-    <div className={c.tile}>
+    <div className={inline ? c.prepare : c.tile}>
       <label htmlFor={"timer-" + label}>{label}</label>
+      {inline && stepper(-1)}
       <input
         id={"timer-" + label}
-        className={c.value}
+        className={inline ? c.inline : c.value}
         value={value}
         inputMode={count ? "numeric" : "text"}
         placeholder={count ? "6" : "mm:ss"}
@@ -27,14 +38,14 @@ export function TimerTile({ value, count, label, onValue }: ITimerTileProps) {
           if (!count && Number.isFinite(amount)) onValue(clockText(amount));
         }}
       />
-      <div className={c.pair}>
-        <button className={c.tap} aria-label={"Decrease " + label} onClick={() => adjust(-1)}>
-          −
-        </button>
-        <button className={c.tap} aria-label={"Increase " + label} onClick={() => adjust(1)}>
-          +
-        </button>
-      </div>
+      {inline ? (
+        stepper(1)
+      ) : (
+        <div className={c.pair}>
+          {stepper(-1)}
+          {stepper(1)}
+        </div>
+      )}
     </div>
   );
 }

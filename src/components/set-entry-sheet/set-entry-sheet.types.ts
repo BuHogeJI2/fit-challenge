@@ -7,12 +7,20 @@ export type TDestination = TTrainingTarget | TDraftTarget;
 export type TReadResult = { ok: true; values: TSetValues } | { ok: false; error: string };
 
 export type TSetSheetState =
-  | { mode: "new"; exerciseId?: string; trainingId?: string; date?: string; values?: TSetValues }
+  | {
+      mode: "new";
+      operationId?: string;
+      exerciseId?: string;
+      trainingId?: string;
+      date?: string;
+      values?: TSetValues;
+    }
   | { mode: "edit"; set: TSet }
   | null;
 
 export interface ISetEntryFormProps {
   ready: boolean;
+  operationId?: string;
   chooseActivity?: () => void;
   exercise: TExercise;
   set: TSet | null;

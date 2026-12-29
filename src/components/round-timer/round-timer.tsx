@@ -7,6 +7,7 @@ import {
   cue,
   defaults,
   elapsedAt,
+  samePreset,
   readClock,
   readFrame,
   totalSeconds,
@@ -16,7 +17,7 @@ import {
   type TPreset,
 } from "../../lib/timer/rounds";
 import { enableAudio, signal } from "../../lib/timer/signals";
-import { ActivityLog } from "../activity-log";
+import { TimerFocus } from "./timer-focus";
 import { Button, Field, Sheet } from "../ui";
 import { TimerTile } from "./timer-tile";
 import { roundTimerClasses as c } from "./round-timer.styles";
@@ -41,10 +42,8 @@ export function RoundTimer() {
   const [error, setError] = useState("");
   const [preset, edit] = useState(false);
   const [busy, wait] = useState(false);
-  const [log, record] = useState(false);
   const audio = useRef<AudioContext | null>(null);
   const previous = useRef<TFrame | null>(null);
-  const view = useRef<HTMLDivElement>(null);
   const stopped = clock.since === null;
   const complete = frame.stage === "Complete";
   useEffect(() => {
@@ -84,7 +83,6 @@ export function RoundTimer() {
     previous.current = null;
     adjust(initialClock);
     activate(null);
-    record(false);
     setError("");
   };
   if (!settings) return <p>Loading presets…</p>;
@@ -118,73 +116,22 @@ export function RoundTimer() {
       onValue={(value) => change({ ...tile, [key]: value })}
     />
   );
+  const toggle = () => {
+    if (!active) return;
+    const current = Date.now();
+    if (stopped) {
+      if (sound && audio.current?.state === "suspended") void audio.current.resume().catch(() => undefined);
+      adjust({ ...clock, since: current });
+    } else {
+      const elapsed = elapsedAt(clock, current);
+      const paused = readFrame(active, elapsed);
+      previous.current = paused;
+      setFrame(paused);
+      adjust({ elapsed, since: null });
+    }
+  };
   if (active)
-    return (
-      <div ref={view} className={c.run}>
-        <p className={c.kicker}>
-          {active.name} · Round {frame.round} / {active.rounds}
-        </p>
-        <p className={c.phase} aria-live="polite">
-          {complete ? "Complete" : stopped ? "Paused · " + frame.stage : frame.stage}
-        </p>
-        <output className={c.timer} aria-live="off">
-          {clockText(frame.left)}
-        </output>
-        <p>
-          {frame.stage === "Work" && frame.left <= 10 && active.work > 10
-            ? "Final seconds"
-            : "Total " + clockText(totalSeconds(active))}
-        </p>
-        {complete ? (
-          <>
-            <Button onClick={() => record(true)}>Save activity</Button>
-            <Button variant="outline" onClick={reset}>
-              Skip
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              onClick={() => {
-                const current = Date.now();
-                if (stopped) {
-                  if (sound && audio.current?.state === "suspended")
-                    void audio.current.resume().catch(() => undefined);
-                  adjust({ ...clock, since: current });
-                } else {
-                  const elapsed = elapsedAt(clock, current);
-                  setFrame(readFrame(active, elapsed));
-                  adjust({ elapsed, since: null });
-                }
-              }}
-            >
-              {stopped ? "Resume" : "Pause"}
-            </Button>
-            <div className={c.row}>
-              <Button variant="quiet" onClick={reset}>
-                Reset
-              </Button>
-              {document.fullscreenEnabled && (
-                <Button
-                  variant="quiet"
-                  onClick={() => {
-                    void (
-                      document.fullscreenElement
-                        ? document.exitFullscreen()
-                        : view.current!.requestFullscreen()
-                    ).catch(() => setError("Using screen view. Fullscreen unavailable."));
-                  }}
-                >
-                  Fullscreen
-                </Button>
-              )}
-            </div>
-          </>
-        )}
-        {error && <p role="status">{error}</p>}
-        {log && <ActivityLog seconds={totalSeconds(active)} close={() => record(false)} afterSave={reset} />}
-      </div>
-    );
+    return <TimerFocus setup={active} frame={frame} stopped={stopped} reset={reset} toggle={toggle} />;
   const valid = validPreset(setup);
   return (
     <section className={c.stack}>
@@ -204,7 +151,7 @@ export function RoundTimer() {
       </div>
       {valid ? (
         <div className={c.row}>
-          <span>Total duration</span>
+          <span>Work + rest</span>
           <strong>{clockText(totalSeconds(setup))}</strong>
         </div>
       ) : (
@@ -221,25 +168,12 @@ export function RoundTimer() {
       >
         Start timer
       </Button>
-      <div className={c.panel}>
-        <div className={c.row}>
-          <h2 className={c.title}>Presets</h2>
-          <Button
-            variant="quiet"
-            size="sm"
-            disabled={!valid}
-            onClick={() => {
-              setError("");
-              edit(true);
-            }}
-          >
-            Save preset
-          </Button>
-        </div>
+      <div className={c.row}>
         <div className={c.picks}>
           {options.map((row) => (
             <Button
-              variant="soft"
+              variant={samePreset(row, setup) ? "filled" : "soft"}
+              aria-pressed={samePreset(row, setup)}
               key={row.name}
               size="sm"
               onClick={() => {
@@ -251,19 +185,35 @@ export function RoundTimer() {
             </Button>
           ))}
         </div>
+        <Button
+          variant="quiet"
+          size="sm"
+          disabled={!valid}
+          onClick={() => {
+            setError("");
+            edit(true);
+          }}
+        >
+          Save preset
+        </Button>
+      </div>
+      <div className={c.panel}>
+        {cell("prepare", "Preparation")}
         <div className={c.row}>
-          {cell("prepare", "Preparation")}
           <label className={c.check}>
-            <input type="checkbox" checked={sound} onChange={() => setSound(!sound)} /> Sound
+            <input type="checkbox" className={c.toggle} checked={sound} onChange={() => setSound(!sound)} />{" "}
+            Sound
           </label>
           {typeof navigator.vibrate === "function" && (
             <label className={c.check}>
-              <input type="checkbox" checked={buzz} onChange={() => setBuzz(!buzz)} /> Vibration
+              <input type="checkbox" className={c.toggle} checked={buzz} onChange={() => setBuzz(!buzz)} />{" "}
+              Vibration
             </label>
           )}
         </div>
         <p className={c.hint}>
-          Keep this view open. Preparation is extra. Sound and vibration may stop with the screen locked.
+          {valid && <>With preparation · {clockText(totalSeconds(setup) + setup.prepare)}. </>}Keep this view
+          open. Locking the screen may silence cues.
         </p>
       </div>
       <Sheet title="Timer preset" open={preset} onClose={() => edit(false)}>

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
 import {
-  defaults,
+  nextInterval, samePreset, defaults,
   totalSeconds,
   readFrame,
   cue,
@@ -43,4 +43,16 @@ it("validates and exports round presets", async () => {
   if (!parsed.ok) throw Error(parsed.errors.join());
   await restoreBackup(parsed.data);
   expect((await exportData()).data).toEqual(file.data);
+});
+
+it("separates preparation from eligible time and never announces a trailing break",()=>{
+  expect(totalSeconds(defaults)+defaults.prepare).toBe(1390);
+  expect(nextInterval(defaults,readFrame(defaults,0))).toBe("Work 03:00");
+  expect(nextInterval(defaults,readFrame(defaults,10000))).toBe("Rest 01:00");
+  expect(nextInterval(defaults,readFrame(defaults,1389999))).toBe("Finish");
+  expect(nextInterval(defaults,readFrame(defaults,1390000))).toBeNull();
+  const continuous={...defaults,rest:0};
+  expect(nextInterval(continuous,readFrame(continuous,10000))).toBe("Work 03:00");
+  expect(samePreset(defaults,continuous)).toBe(false);
+  expect(cue(readFrame(defaults,175000),readFrame(defaults,183000),defaults)).toBeNull();
 });
