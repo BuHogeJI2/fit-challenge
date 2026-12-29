@@ -413,6 +413,9 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
                   {browse ? "Hide all exercises" : "Browse all exercises"}
                 </Button>
               )}
+              <Link className={classes.overview} href={appHref("/progress/weekly", { from: getAppPath() })}>
+                Weekly overview ›
+              </Link>
             </>
           )}
           {browse && (
@@ -514,11 +517,6 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
         </>
       )}
 
-      {progress && (
-        <Link className={classes.overview} href={appHref("/progress/weekly", { from: getAppPath() })}>
-          Weekly overview ›
-        </Link>
-      )}
       <ExerciseFormSheet
         open={isCreating}
         exercise={null}

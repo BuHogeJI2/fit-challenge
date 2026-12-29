@@ -53,7 +53,7 @@ export function trendTicks(low: number, high: number, bars: boolean, precision: 
 
 export function dateTicks(start: string, end: string) {
   const span = differenceInDays(end, start);
-  const count = Math.min(span, 4);
+  const count = span <= 10 ? Math.min(span, 3) : 4;
   return Array.from({ length: count + 1 }, (_, i) => {
     const day = count ? Math.round((i * span) / count) : 0;
     return { date: addDays(start, day), ratio: span ? day / span : 0.5 };

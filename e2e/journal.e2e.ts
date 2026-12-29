@@ -618,3 +618,19 @@ test("timer works without audio, recovers the right interval, and exits only del
   await expect(button(page, "Start timer")).toBeVisible();
   expect((await snapshot(page)).sets).toHaveLength(775);
 });
+
+test("an inspected exercise day survives a visit to its original training", async ({ page }) => {
+  await page.goto("/#/exercises/x0?range=All");
+  const chart = page.getByRole("slider", { name: "Heaviest set (kg)" });
+  await chart.press("Home");
+  await expect(chart).toHaveAttribute("aria-valuenow", "1");
+  const readout = await chart.getAttribute("aria-valuetext");
+  await page
+    .getByRole("link", { name: /^Training \d+ ·/ })
+    .first()
+    .click();
+  await page.getByRole("link", { name: "Back to week" }).click();
+  await expect(chart).toHaveAttribute("aria-valuetext", readout!);
+  await button(page, "1W").click();
+  await expect(chart).toHaveAttribute("aria-valuetext", /27.12.2026 .*70 kg/);
+});

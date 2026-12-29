@@ -1,5 +1,4 @@
 import { Link } from "wouter";
-import { useState } from "react";
 import { formatDateInContext, addDays, parseDateKey } from "../../lib/dates";
 import { appHref, getAppPath, navigateApp, useAppSearch } from "../../lib/navigation";
 import { formatDuration } from "../../lib/numbers";
@@ -13,15 +12,15 @@ export function ExerciseProgress({ exercise, sets, today, trainings }: IExercise
   const params = new URLSearchParams(useAppSearch());
   const period = readPeriod(params.get("range"), "3M");
   const span = periods[period];
-  const [picked, pick] = useState("");
+  const picked = params.get("selected");
   const rawEnd = params.get("until");
   const end = rawEnd && parseDateKey(rawEnd) && rawEnd <= today ? rawEnd : today;
   const first = sets.reduce((date, row) => (row.date < date ? row.date : date), end);
   const start = startOfPeriod(period, end, first);
   const update = (key: string, value: string) => {
+    params.delete("selected");
     params.set(key, value);
     navigateApp(appHref(getAppPath().split("?")[0], Object.fromEntries(params)), { replace: true });
-    pick("");
   };
   const { metric } = exercise;
   const activity = metric === "session";
@@ -107,7 +106,8 @@ export function ExerciseProgress({ exercise, sets, today, trainings }: IExercise
         end={end}
         bars={activity || volume}
         precision={metric === "reps_weight" ? 2 : 0}
-        onInspect={pick}
+        picked={picked}
+        onInspect={(date) => update("selected", date)}
       />
       {activity && (
         <p className={c.label}>Calendar {monthly ? "months" : "weeks"} · boundary periods clipped to dates</p>

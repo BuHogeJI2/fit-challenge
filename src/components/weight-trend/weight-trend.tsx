@@ -50,6 +50,8 @@ export function WeightTrend({ entries, today, goal, params, update, edit, log }:
           metric="Body weight"
           unit="kg"
           goal={goal}
+          includeGoal={period === "All"}
+          picked={selected}
           onInspect={select}
         />
         <div className={c.row}>

@@ -1,5 +1,4 @@
 import { formatDuration } from "../../lib/numbers";
-import { useState } from "react";
 import type { PointerEvent } from "react";
 import { DateInput } from "../ui/date-input";
 import { formatDateRange, differenceInDays, formatFullDate, formatShortDate } from "../../lib/dates";
@@ -70,13 +69,14 @@ export function Trend({
   metric,
   unit,
   compact,
+  picked,
+  includeGoal,
   onInspect,
   goal,
   gapDays,
   bars,
   precision = 1,
 }: ITrendProps) {
-  const [picked, setPicked] = useState("");
   if (!points.length) return compact ? null : <p className={c.readout}>No records in this period.</p>;
   const index = points.findIndex((p) => p.date === picked);
   const position = index < 0 ? points.length - 1 : index;
@@ -84,7 +84,7 @@ export function Trend({
   const span = differenceInDays(end, start);
   const width = compact ? 300 : 248;
   const height = compact ? 56 : 144;
-  let low = goal ?? points[0].value;
+  let low = includeGoal && goal != null ? goal : points[0].value;
   let high = low;
   for (const point of points) {
     low = Math.min(low, point.value, point.mean ?? point.value);
@@ -93,7 +93,11 @@ export function Trend({
   const { min, max, ticks } = trendTicks(low, high, !!bars, precision);
   const y = (v: number) => height - ((v - min) / (max - min)) * height;
   const coords = points.map((p) => ({
-    x: span ? (width * differenceInDays(p.date, start)) / span : width / 2,
+    x: bars
+      ? (width * (differenceInDays(p.date, start) + 0.5)) / (span + 1)
+      : span
+        ? (width * differenceInDays(p.date, start)) / span
+        : width / 2,
     y: y(p.mean ?? p.value),
     raw: y(p.value),
   }));
@@ -108,8 +112,7 @@ export function Trend({
     .join(" ");
   const select = (i: number) => {
     const date = points[Math.min(points.length - 1, Math.max(i, 0))].date;
-    setPicked(date);
-    onInspect?.(date);
+    if (picked !== date) onInspect?.(date);
   };
   const inspect = (event: PointerEvent<SVGSVGElement>) => {
     if (compact || (event.type === "pointermove" && !event.buttons)) return;
@@ -161,7 +164,9 @@ export function Trend({
               </text>
             </g>
           ))}
-        {!compact && goal != null && <line className={c.goal} x2={width} y1={y(goal)} y2={y(goal)} />}
+        {!compact && goal != null && goal >= min && goal <= max && (
+          <line className={c.goal} x2={width} y1={y(goal)} y2={y(goal)} />
+        )}
         {!compact && picked && index >= 0 && (
           <line className={c.guide} x1={coords[position].x} x2={coords[position].x} y2={height} />
         )}
@@ -201,8 +206,8 @@ export function Trend({
               <text
                 key={date}
                 y={height + 21}
-                x={width * ratio}
-                textAnchor={ratio === 0 ? "start" : ratio === 1 ? "end" : "middle"}
+                x={Math.max(16, Math.min(width - 16, width * ratio))}
+                textAnchor="middle"
               >
                 {formatShortDate(date)}
               </text>

@@ -2,7 +2,7 @@
 
 ## Product
 
-A personal fitness tracker for one person. Today fronts the journal. Bottom navigation offers Today, Train, a shared Log action and Progress. Recording and analysis cover these areas:
+A personal fitness tracker for one person. Today fronts the journal. Bottom navigation offers Today, Train, a shared Log action, Food and Progress. Recording and analysis cover these areas:
 
 - **Weight**: log body weight, look back by date, compare values, and see how
   it changes on a chart.
@@ -63,10 +63,9 @@ Calendar and advanced history views follow these rules.
   bars start at zero and run from the first logged day to today. A span
   over 60 days shows one bar per Monday-based week, because daily bars would
   be too thin to read or tap.
-- Sessions are always weekly bars: the number of sessions in each
-  Monday-based week, because how often matters more than which day.
+- Attendance defaults to Monday-based weeks and can also use calendar months.
 
-Lists carry no charts; each list row leads to the full chart.
+Pinned exercises in Progress show mini charts. Each row opens the full history.
 
 ## Performance Journal
 
@@ -105,8 +104,26 @@ The Log button keeps the caller's context when opening an entry form.
 
 ### Train and Progress
 
-History opens the local Monday–Sunday week. A nonempty training counts
-once, even with repeated exercises. Multiple trainings can share a date.
+In a workout, the numbered row action opens notes and removal. Completed
+exercise blocks can collapse without changing their saved rows. The
+previous column uses the corresponding set from the last workout.
+
+Train opens a continuous history of recorded weeks. Show older weeks
+extends the list, skipping empty gaps. The Week tab and dated links
+retain the calendar chart and horizontal gestures. Log set lives in
+Exercises and in each exercise's details.
+
+Exercise stars pin individual shortcuts. Assign groups keeps the explicit
+selection across filters and names hidden selections. If any selected record
+has changed or been archived, the entire group change is rejected.
+
+Progress opens pinned exercises with the latest day and all-time best.
+Mini charts use up to 12 recent daily results or recorded weeks for visits.
+Browse all keeps filters and detail links. Weight and exercise ranges page
+by their own length. The date control sets the end independently of the
+latest result. Drag or use arrows, Home and End to inspect observations.
+
+A nonempty training counts once, even with repeated exercises. Multiple trainings can share a date.
 Quick activities default to a separate training. Choose an existing training
 to attach entries. Session attendance can include a duration. Hold times,
 activity durations and optional overall training time are independent.
@@ -143,14 +160,17 @@ creates a separate definition without journal entries. Blank nutrients are
 unknown. A protein goal is optional.
 
 Progress displays label calories separately from 4/4/9 macro energy shares.
-The weekly overview compares adjacent weeks or months with counts, units and
-coverage for each measure. Each food average uses days with known totals.
+The overview compares weeks, months or two adjacent 28-day periods.
+Partial weeks match weekdays. Partial months use the same day numbers
+within the shorter month. Each measure shows its own unit and coverage.
+Each food average uses days with known totals.
 Missing values stay visible as gaps.
 
 ### Round timer
 
 Train offers named presets, preparation, work and rest, pause, resume, reset
-and optional activity logging. Total duration omits preparation and the final
+and optional activity logging. Pause exposes Reset. End session asks before
+leaving. Logged time excludes preparation. The last round has no trailing
 rest. Foreground return recomputes the phase from elapsed time. Background
 sound, vibration and screen lock behavior depend on the device.
 
@@ -221,22 +241,3 @@ Not planned yet. Collected so they are not lost.
 - Multiple users, social features, sharing.
 - Additional languages.
 - A server or API of our own.
-
-In a workout, the numbered row action opens notes and removal. Completed
-exercise blocks can collapse without changing their saved rows. The
-previous column uses the corresponding set from the last workout.
-
-Train opens a continuous history of recorded weeks. Show older weeks
-extends the list, skipping empty gaps. The Week tab and dated links
-retain the calendar chart and horizontal gestures. Log set lives in
-Exercises and in each exercise's details.
-
-Exercise stars pin individual shortcuts. Assign groups keeps the explicit
-selection across filters and names hidden selections. If any selected record
-has changed or been archived, the entire group change is rejected.
-
-Progress opens pinned exercises with the latest day and all-time best.
-Mini charts use up to 12 recent daily results or recorded weeks for visits.
-Browse all keeps filters and detail links. Weight and exercise ranges page
-by their own length. The date control sets the end independently of the
-latest result. Drag or use arrows, Home and End to inspect observations.

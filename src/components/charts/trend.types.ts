@@ -7,6 +7,8 @@ export interface ITrendProps {
   metric: string;
   unit: string;
   compact?: boolean;
+  picked?: string | null;
+  includeGoal?: boolean;
   onInspect?: (date: string) => void;
   goal?: number | null;
   gapDays?: boolean;
