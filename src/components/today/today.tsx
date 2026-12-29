@@ -1,3 +1,4 @@
+import { formatFullDate } from "../../lib/dates";
 import { useLiveQuery } from "dexie-react-hooks";
 import { navigateApp } from "../../lib/navigation";
 import { Link } from "wouter";
@@ -76,7 +77,11 @@ export function Today({ log }: ITodayProps) {
         </Link>
         <div className={c.week}>
           {days.map((day, i) => (
-            <div key={day.date} className={c.day} aria-label={day.date + ", " + day.count + " sessions"}>
+            <div
+              key={day.date}
+              className={c.day}
+              aria-label={formatFullDate(day.date) + ", " + day.count + " sessions"}
+            >
               {"MTWTFSS"[i]}
               <span className={day.date === today ? c.today : day.count ? c.active : c.idle}>
                 {formatDayOfMonth(day.date)}

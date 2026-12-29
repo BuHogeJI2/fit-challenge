@@ -144,16 +144,16 @@ describe("Settings", () => {
     const user = userEvent.setup();
     renderAt("#/weight");
 
-    await user.click(await screen.findByRole("button", { name: "Edit Oct 19, 83.4 kg" }));
+    await user.click(await screen.findByRole("button", { name: "Edit 19.10, 83.4 kg" }));
     await user.click(screen.getByRole("button", { name: "Delete entry" }));
     expect(await screen.findByRole("button", { name: "Undo" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Edit Oct 18, 83.6 kg" }));
+    await user.click(screen.getByRole("button", { name: "Edit 18.10, 83.6 kg" }));
     expect(screen.getByRole("dialog", { name: "Edit weigh-in" })).toBeInTheDocument();
 
     await restoreBackup(backup.data);
 
-    expect(await screen.findByRole("button", { name: "Edit Oct 19, 83.4 kg" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Edit 19.10, 83.4 kg" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

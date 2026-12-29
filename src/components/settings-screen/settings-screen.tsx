@@ -1,3 +1,4 @@
+import { formatFullDate } from "../../lib/dates";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -9,7 +10,7 @@ import {
   serializeBackup,
   wipeAllData,
 } from "../../lib/backup";
-import { formatDateInContext, formatRelativeDate, getDateKey, useToday } from "../../lib/dates";
+import { formatRelativeDate, getDateKey, useToday } from "../../lib/dates";
 import { getSettings, isRepositoryError, setAppearance, setGoalWeight, setLastExportAt } from "../../lib/db";
 import { formatWeightValue, parseDecimal } from "../../lib/numbers";
 import { getPersistenceStatus, requestPersistence, type TPersistenceStatus } from "../../lib/storage";
@@ -286,7 +287,7 @@ export function SettingsScreen() {
           <div className={classes.panel} aria-label="Restore preview" role="region">
             <p className={classes.panelTitle}>{importState.fileName}</p>
             <p className={classes.meta}>
-              Exported {formatDateInContext(getDateKey(new Date(importState.exportedAt)), todayKey)}
+              Exported {formatFullDate(getDateKey(new Date(importState.exportedAt)))}
             </p>
             <p className={classes.text}>
               {plural(importState.counts.weightEntries, "weigh-in")},{" "}

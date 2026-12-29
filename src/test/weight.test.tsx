@@ -49,8 +49,8 @@ describe("Weight mode", () => {
     const comparison = within(document.querySelector<HTMLElement>("[data-period-current]")!).getByLabelText(
       "Month comparison",
     );
-    expect(comparison).toHaveTextContent("First recorded89.9 kgSep 1");
-    expect(comparison).toHaveTextContent("Last recorded87.0 kgSep 30");
+    expect(comparison).toHaveTextContent("First recorded89.9 kg01.09");
+    expect(comparison).toHaveTextContent("Last recorded87.0 kg30.09");
     expect(comparison).toHaveTextContent("−2.9 kg");
     const journal = screen.getByRole("list", { name: "Weigh-ins" });
     expect(within(journal).getAllByRole("button")).toHaveLength(3);
@@ -59,7 +59,7 @@ describe("Weight mode", () => {
       "false",
     );
     fireEvent.click(screen.getByTestId("chart-point-2026-09-01"));
-    await user.click(screen.getByRole("button", { name: "Edit weigh-in, Sep 1" }));
+    await user.click(screen.getByRole("button", { name: "Edit weigh-in, 01.09" }));
     const sheet = screen.getByRole("dialog", { name: "Edit weigh-in" });
     expect(within(sheet).getByLabelText("Weight in kg")).toHaveValue("89.9");
     expect(within(sheet).getByLabelText("Note, optional")).toHaveValue("First September entry");
@@ -74,7 +74,7 @@ describe("Weight mode", () => {
     const initial = await saveWeightEntry({ date: "2026-10-19", weightKg: 83.4, note: "AM" });
     const user = userEvent.setup();
     renderWeight();
-    await user.click(await screen.findByRole("button", { name: "Edit Oct 19, 83.4 kg" }));
+    await user.click(await screen.findByRole("button", { name: "Edit 19.10, 83.4 kg" }));
     const form = screen.getByRole("dialog", { name: "Edit weigh-in" });
     fireEvent.change(within(form).getByLabelText("Date"), { target: { value: "2026-10-16" } });
     await user.click(within(form).getByRole("button", { name: "Save" }));
@@ -92,7 +92,7 @@ describe("Weight mode", () => {
     await user.type(screen.getByLabelText("Weight in kg"), "83,4");
     await user.click(screen.getByRole("button", { name: "Start the journal" }));
 
-    expect(await screen.findByRole("button", { name: "Edit Oct 19, 83.4 kg" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Edit 19.10, 83.4 kg" })).toBeInTheDocument();
     expect(screen.getByText("The line starts with your second weigh-in.")).toBeInTheDocument();
     expect(await listWeightEntries()).toEqual([
       expect.objectContaining({ date: "2026-10-19", weightKg: 83.4 }),
@@ -120,8 +120,8 @@ describe("Weight mode", () => {
     await user.type(within(sheet).getByLabelText("Weight in kg"), "84");
     await user.click(within(sheet).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("button", { name: "Edit Oct 17, 84.0 kg" })).toHaveTextContent("first");
-    expect(screen.getByRole("button", { name: "Edit Oct 19, 83.4 kg" })).toHaveTextContent("−0.6");
+    expect(await screen.findByRole("button", { name: "Edit 17.10, 84.0 kg" })).toHaveTextContent("first");
+    expect(screen.getByRole("button", { name: "Edit 19.10, 83.4 kg" })).toHaveTextContent("−0.6");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
@@ -131,11 +131,11 @@ describe("Weight mode", () => {
     renderWeight();
 
     const sheet = await openLogSheet(user);
-    expect(within(sheet).getByText("Replaces the entry for Oct 19 (83.4 kg).")).toBeInTheDocument();
+    expect(within(sheet).getByText("Replaces the entry for 19.10 (83.4 kg).")).toBeInTheDocument();
     await user.type(within(sheet).getByLabelText("Weight in kg"), "83.1");
     await user.click(within(sheet).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("button", { name: "Edit Oct 19, 83.1 kg" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Edit 19.10, 83.1 kg" })).toBeInTheDocument();
     expect(await listWeightEntries()).toHaveLength(1);
   });
 
@@ -145,14 +145,14 @@ describe("Weight mode", () => {
     const user = userEvent.setup();
     renderWeight();
 
-    await user.click(await screen.findByRole("button", { name: "Edit Oct 18, 83.4 kg" }));
+    await user.click(await screen.findByRole("button", { name: "Edit 18.10, 83.4 kg" }));
     const sheet = screen.getByRole("dialog", { name: "Edit weigh-in" });
     fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-10-17" } });
-    expect(within(sheet).getByText("Replaces the entry for Oct 17 (83.9 kg).")).toBeInTheDocument();
+    expect(within(sheet).getByText("Replaces the entry for 17.10 (83.9 kg).")).toBeInTheDocument();
     await user.click(within(sheet).getByRole("checkbox"));
     await user.click(within(sheet).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("button", { name: "Edit Oct 17, 83.4 kg" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Edit 17.10, 83.4 kg" })).toBeInTheDocument();
     expect(await listWeightEntries()).toEqual([
       expect.objectContaining({ date: "2026-10-17", weightKg: 83.4 }),
     ]);
@@ -164,15 +164,15 @@ describe("Weight mode", () => {
     const user = userEvent.setup();
     renderWeight();
 
-    await user.click(await screen.findByRole("button", { name: "Edit Oct 19, 83.4 kg" }));
+    await user.click(await screen.findByRole("button", { name: "Edit 19.10, 83.4 kg" }));
     await user.click(screen.getByRole("button", { name: "Delete entry" }));
 
-    expect(await screen.findByText("Deleted Oct 19, 83.4 kg")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Edit Oct 19, 83.4 kg" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Deleted 19.10, 83.4 kg")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit 19.10, 83.4 kg" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Undo" }));
 
-    expect(await screen.findByRole("button", { name: "Edit Oct 19, 83.4 kg" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Edit 19.10, 83.4 kg" })).toBeInTheDocument();
     expect(await db.weightEntries.get(entry.id)).toEqual(entry);
   });
 
@@ -181,9 +181,9 @@ describe("Weight mode", () => {
     const user = userEvent.setup();
     renderWeight();
 
-    await user.click(await screen.findByRole("button", { name: "Edit Oct 19, 83.4 kg" }));
+    await user.click(await screen.findByRole("button", { name: "Edit 19.10, 83.4 kg" }));
     await user.click(screen.getByRole("button", { name: "Delete entry" }));
-    await screen.findByText("Deleted Oct 19, 83.4 kg");
+    await screen.findByText("Deleted 19.10, 83.4 kg");
 
     await saveWeightEntry({ date: "2026-10-19", weightKg: 82.9 });
     await user.click(screen.getByRole("button", { name: "Undo" }));
@@ -202,18 +202,18 @@ describe("Weight mode", () => {
 
     expect(await screen.findByRole("heading", { name: "October" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Edit Sep 20, 84.2 kg" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit 20.09, 84.2 kg" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Previous month" }));
 
     expect(screen.getByRole("heading", { name: "September" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit Sep 20, 84.2 kg" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit 20.09, 84.2 kg" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Previous month" })).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "All" }));
 
     expect(screen.getByRole("heading", { name: "All time" })).toBeInTheDocument();
-    expect(screen.getByText("2 weigh-ins since Sep 20")).toBeInTheDocument();
+    expect(screen.getByText("2 weigh-ins since 20.09")).toBeInTheDocument();
   });
 
   it("labels the average chart separately from actual weekly endpoints and changes", async () => {
@@ -226,11 +226,11 @@ describe("Weight mode", () => {
 
     await user.click(await screen.findByRole("button", { name: "Weeks" }));
 
-    expect(screen.getByRole("heading", { name: "Aug 3 – Oct 25" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "03.08 – 25.10" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Weeks" })).not.toBeInTheDocument();
     const chart = screen.getByRole("figure", { name: /Weekly average weight chart/ });
     expect(chart.parentElement).toHaveTextContent("Weekly averageWeigh-ins");
-    expect(screen.getByText("Oct 19 – 25 · avg 83.0 kg")).toBeInTheDocument();
+    expect(screen.getByText("19.10 – 25.10 · avg 83.0 kg")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Edit / })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next 12 weeks" })).toBeDisabled();
 
@@ -245,12 +245,12 @@ describe("Weight mode", () => {
     expect(weeks[1]).not.toHaveTextContent("−1.2");
 
     fireEvent.click(screen.getByTestId("chart-point-2026-10-15"));
-    expect(screen.getByText("Oct 12 – 18 · avg 83.3 kg")).toBeInTheDocument();
+    expect(screen.getByText("12.10 – 18.10 · avg 83.3 kg")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Previous 12 weeks" }));
 
-    expect(screen.getByRole("heading", { name: "May 11 – Aug 2" })).toBeInTheDocument();
-    expect(screen.getByRole("listitem")).toHaveTextContent("May 18 – 2484.5 kgOne weigh-in · Wed");
+    expect(screen.getByRole("heading", { name: "11.05 – 02.08" })).toBeInTheDocument();
+    expect(screen.getByRole("listitem")).toHaveTextContent("18.05 – 24.0584.5 kgOne weigh-in · Wed");
     expect(screen.getByRole("button", { name: "Previous 12 weeks" })).toBeDisabled();
   });
 
@@ -282,9 +282,9 @@ describe("Weight mode", () => {
     await saveWeightEntry({ date: "2026-10-19", weightKg: 83.4 });
     renderWeight();
 
-    expect(await screen.findByText("Oct 19 · 83.4 kg")).toBeInTheDocument();
+    expect(await screen.findByText("19.10 · 83.4 kg")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("chart-point-2026-10-14"));
-    expect(screen.getByText("Oct 14 · 83.1 kg")).toBeInTheDocument();
+    expect(screen.getByText("14.10 · 83.1 kg")).toBeInTheDocument();
   });
 
   it("shows the storage error when the database cannot open", async () => {
@@ -303,7 +303,7 @@ describe("Weight mode", () => {
     const user = userEvent.setup();
     renderWeight();
 
-    await user.click(await screen.findByRole("button", { name: "Edit Oct 19, 83.4 kg" }));
+    await user.click(await screen.findByRole("button", { name: "Edit 19.10, 83.4 kg" }));
     await user.click(screen.getByRole("button", { name: "Delete entry" }));
 
     const sheet = screen.getByRole("dialog", { name: "Edit weigh-in" });
@@ -318,9 +318,9 @@ describe("Weight mode", () => {
     const user = userEvent.setup();
     renderWeight();
 
-    await user.click(await screen.findByRole("button", { name: "Edit Oct 19, 83.4 kg" }));
+    await user.click(await screen.findByRole("button", { name: "Edit 19.10, 83.4 kg" }));
     await user.click(screen.getByRole("button", { name: "Delete entry" }));
-    await screen.findByText("Deleted Oct 19, 83.4 kg");
+    await screen.findByText("Deleted 19.10, 83.4 kg");
 
     vi.spyOn(db.weightEntries, "add").mockImplementationOnce(
       () => Promise.reject(new Error("disk")) as ReturnType<typeof db.weightEntries.add>,
@@ -352,7 +352,7 @@ describe("Weight mode", () => {
     await user.click(screen.getByRole("button", { name: "Start the journal" }));
 
     expect(await screen.findByRole("heading", { name: "September" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit Sep 19, 84.1 kg" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit 19.09, 84.1 kg" })).toBeInTheDocument();
   });
 
   it("rejects a future date", async () => {
@@ -376,11 +376,11 @@ describe("Weight mode", () => {
     const chart = await screen.findByRole("figure");
     chart.focus();
     await user.keyboard("{ArrowLeft}");
-    expect(screen.getByText("Oct 14 · 83.1 kg")).toBeInTheDocument();
+    expect(screen.getByText("14.10 · 83.1 kg")).toBeInTheDocument();
     await user.keyboard("{ArrowLeft}");
-    expect(screen.getByText("Oct 14 · 83.1 kg")).toBeInTheDocument();
+    expect(screen.getByText("14.10 · 83.1 kg")).toBeInTheDocument();
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByText("Oct 19 · 83.4 kg")).toBeInTheDocument();
+    expect(screen.getByText("19.10 · 83.4 kg")).toBeInTheDocument();
   });
 
   it("shows the year for entries from another year", async () => {
@@ -391,7 +391,7 @@ describe("Weight mode", () => {
 
     await user.click(await screen.findByRole("button", { name: "All" }));
 
-    expect(screen.getByRole("button", { name: "Edit Dec 30, 2025, 88.0 kg" })).toBeInTheDocument();
-    expect(screen.getByText("2 weigh-ins since Dec 30, 2025")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit 30.12.2025, 88.0 kg" })).toBeInTheDocument();
+    expect(screen.getByText("2 weigh-ins since 30.12.2025")).toBeInTheDocument();
   });
 });

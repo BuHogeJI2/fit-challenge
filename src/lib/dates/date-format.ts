@@ -12,30 +12,20 @@ const toUtcDate = (dateKey: string) => {
 };
 
 const format = (dateKey: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(
-    toUtcDate(dateKey),
-  );
+  new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(toUtcDate(dateKey));
 
-export const formatShortDate = (dateKey: string) =>
-  format(dateKey, { month: "short", day: "numeric" });
-
-export const formatDateInContext = (dateKey: string, todayKey: string) =>
-  dateKey.slice(0, 4) === todayKey.slice(0, 4)
-    ? formatShortDate(dateKey)
-    : format(dateKey, { month: "short", day: "numeric", year: "numeric" });
-
-export const formatDateRange = (startKey: string, endKey: string, todayKey: string) => {
-  if (startKey.slice(0, 7) !== endKey.slice(0, 7)) {
-    return `${formatDateInContext(startKey, todayKey)} – ${formatDateInContext(endKey, todayKey)}`;
-  }
-
-  const days = `${formatShortDate(startKey)} – ${formatDayOfMonth(endKey)}`;
-  return startKey.slice(0, 4) === todayKey.slice(0, 4) ? days : `${days}, ${startKey.slice(0, 4)}`;
-};
-
-export const formatLongDate = (dateKey: string) =>
-  format(dateKey, { weekday: "long", month: "short", day: "numeric" });
-
+export const formatFullDate = (key: string) => (parseDateKey(key) ? key.split("-").reverse().join(".") : "—");
+export const formatShortDate = (key: string) => formatFullDate(key).slice(0, 5);
+export const formatDateInContext = (key: string, today: string) =>
+  key.slice(0, 4) === today.slice(0, 4) ? formatShortDate(key) : formatFullDate(key);
+export function formatDateRange(start: string, end: string, today: string) {
+  const label =
+    start.slice(0, 4) === end.slice(0, 4) && start.slice(0, 4) === today.slice(0, 4)
+      ? formatShortDate
+      : formatFullDate;
+  return label(start) + " – " + label(end);
+}
+export const formatLongDate = (key: string) => format(key, { weekday: "long" }) + ", " + formatFullDate(key);
 export const formatWeekdayShort = (dateKey: string) => format(dateKey, { weekday: "short" });
 
 export const formatDayOfMonth = (dateKey: string) => String(parseDateKey(dateKey)?.day ?? "");
@@ -43,9 +33,7 @@ export const formatDayOfMonth = (dateKey: string) => String(parseDateKey(dateKey
 export const formatMonthLabel = (monthKey: string, todayKey: string) =>
   format(
     `${monthKey}-01`,
-    monthKey.slice(0, 4) === todayKey.slice(0, 4)
-      ? { month: "long" }
-      : { month: "long", year: "numeric" },
+    monthKey.slice(0, 4) === todayKey.slice(0, 4) ? { month: "long" } : { month: "long", year: "numeric" },
   );
 
 export const formatRelativeDate = (dateKey: string, todayKey: string) => {
@@ -61,7 +49,5 @@ export const formatDayHeading = (dateKey: string, todayKey: string) => {
 
   if (daysAgo === 0) return "Today";
   if (daysAgo === 1) return "Yesterday";
-  return dateKey.slice(0, 4) === todayKey.slice(0, 4)
-    ? formatLongDate(dateKey)
-    : format(dateKey, { weekday: "long", month: "short", day: "numeric", year: "numeric" });
+  return formatLongDate(dateKey);
 };

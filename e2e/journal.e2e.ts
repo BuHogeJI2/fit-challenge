@@ -154,6 +154,7 @@ test("a cooked portion retains its nutrient snapshot across reload", async ({ pa
   expect((await previous.boundingBox())?.width).toBeGreaterThanOrEqual(44);
   await previous.tap();
   await expect(input(page, "Journal date")).toHaveValue("2026-12-26");
+  await expect(page.getByText("26.12.2026 ▾")).toBeVisible();
   await page.getByRole("button", { name: "Next day" }).tap();
   await expect(input(page, "Journal date")).toHaveValue("2026-12-27");
   await button(page, "Add to Breakfast").click();

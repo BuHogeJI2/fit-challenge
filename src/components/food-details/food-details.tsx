@@ -1,3 +1,4 @@
+import { formatFullDate, getDateKey } from "../../lib/dates";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../../lib/db";
@@ -104,7 +105,7 @@ export function FoodDetails({
           <summary className={c.section}>Used in journal · {logs?.length ?? 0}</summary>
           {logs?.map((row) => (
             <a key={row.id} className={c.line} href={"#/food?date=" + row.date}>
-              {row.date} · {row.section} · {servingText(row)}
+              {formatFullDate(row.date)} · {row.section} · {servingText(row)}
             </a>
           ))}
         </details>
@@ -113,7 +114,7 @@ export function FoodDetails({
       {changes?.map((change) => (
         <div key={change.id} className={c.row}>
           <small>
-            {change.createdAt.slice(0, 10)} · {change.after.foodLog.length}{" "}
+            {formatFullDate(getDateKey(new Date(change.createdAt)))} · {change.after.foodLog.length}{" "}
             {change.after.foodLog.length === 1 ? "entry" : "entries"}
           </small>
           {change.undone ? (

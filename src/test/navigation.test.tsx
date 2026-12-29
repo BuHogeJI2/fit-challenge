@@ -35,16 +35,16 @@ describe("period navigation", () => {
     await user.click(await screen.findByRole("button", { name: "Weeks" }));
     await user.click(screen.getByRole("button", { name: "Previous 12 weeks" }));
     const overviewHash = window.location.hash;
-    const row = within(screen.getByRole("list", { name: "Weeks" })).getByRole("link", { name: /Jun 29/ });
+    const row = within(screen.getByRole("list", { name: "Weeks" })).getByRole("link", { name: /29.06/ });
     vi.stubGlobal("scrollY", 480);
     const scroll = vi.fn((options: ScrollToOptions) => vi.stubGlobal("scrollY", options.top ?? 0));
     vi.stubGlobal("scrollTo", scroll);
     await user.click(row);
     expect(await screen.findByRole("figure", { name: /Daily weight for/ })).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Weigh-ins" })).toHaveTextContent("Jul 1");
+    expect(screen.getByRole("list", { name: "Weigh-ins" })).toHaveTextContent("01.07");
     await user.click(screen.getByRole("link", { name: "Back to weeks" }));
     expect(window.location.hash).toBe(overviewHash);
-    const restored = within(screen.getByRole("list", { name: "Weeks" })).getByRole("link", { name: /Jun 29/ });
+    const restored = within(screen.getByRole("list", { name: "Weeks" })).getByRole("link", { name: /29.06/ });
     expect(restored).toHaveFocus();
     expect(scroll).toHaveBeenCalledWith({ top: 480, behavior: "instant" });
   });
@@ -64,7 +64,7 @@ describe("period navigation", () => {
   it("falls back safely for invalid week parameters", async () => {
     await saveWeightEntry({ date: "2026-10-19", weightKg: 83 });
     renderAt("#/weight?view=week&week=invalid&end=0001-01-01");
-    expect(await screen.findByRole("figure", { name: /Oct 19/ })).toBeInTheDocument();
+    expect(await screen.findByRole("figure", { name: /19.10/ })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Storage is not available" })).toBeNull();
   });
 

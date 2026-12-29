@@ -21,3 +21,7 @@ Use labelled SVG charts with calendar spacing, measurement dots, readable
 text alternatives and keyboard selection. Show units and selected dates.
 Reserve gestures for inspection inside inspection charts and period navigation
 in the calendar pager. Keep the axes legible in both themes and on narrow screens.
+
+Display local dates as DD.MM.YYYY and compact labels as DD.MM.
+Show both years across a year boundary. Native date controls keep ISO
+values for browser validation and expose a day-first label.

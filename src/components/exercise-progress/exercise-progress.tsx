@@ -1,3 +1,4 @@
+import { DateInput } from "../ui/date-input";
 import { Link } from "wouter";
 import { useState } from "react";
 import { formatDateInContext, formatDateRange, parseDateKey } from "../../lib/dates";
@@ -91,7 +92,7 @@ export function ExerciseProgress({ exercise, sets, today, trainings }: IExercise
       <Range value={period} onChange={(value) => update("range", value)} />
       <div className={c.row}>
         {formatDateRange(start, end, today)}
-        <input
+        <DateInput
           aria-label="End of period"
           className={c.choice}
           type="date"

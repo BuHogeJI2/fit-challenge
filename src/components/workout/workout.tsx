@@ -1,3 +1,4 @@
+import { formatFullDate } from "../../lib/dates";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "wouter";
@@ -36,7 +37,7 @@ export function WorkoutAction() {
   };
   return (
     <Button disabled={busy} onClick={start}>
-      {draft ? "Resume workout · " + (draft.name || draft.date) : "Start workout"}
+      {draft ? "Resume workout · " + (draft.name || formatFullDate(draft.date)) : "Start workout"}
     </Button>
   );
 }
@@ -120,10 +121,7 @@ function WorkoutEditor({ initial, generation, exercises, sets, revision }: IWork
         <div role="alert" className={c.panel}>
           {failure || "This workout changed in another window."}
           {failure && <Button onClick={retry}>Retry save</Button>}
-          <Button
-            variant="outline"
-            onClick={() => location.reload()}
-          >
+          <Button variant="outline" onClick={() => location.reload()}>
             Reload draft
           </Button>
         </div>

@@ -1,3 +1,4 @@
+import { DateInput } from "./date-input";
 import { forwardRef, useId } from "react";
 import clsx from "clsx";
 import { fieldClasses } from "./field.styles";
@@ -10,12 +11,13 @@ export const Field = forwardRef<HTMLInputElement, IFieldProps>(
     const messageId = `${inputId}-message`;
     const message = error ?? hint;
 
+    const Input = inputProps.type === "date" ? DateInput : "input";
     return (
       <div className={clsx(fieldClasses.wrapper, className)}>
         <label htmlFor={inputId} className={fieldClasses.label}>
           {label}
         </label>
-        <input
+        <Input
           ref={ref}
           id={inputId}
           aria-invalid={error ? true : undefined}

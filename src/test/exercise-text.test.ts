@@ -125,7 +125,7 @@ describe("exercise progress text", () => {
     expect(describeProgress("reps", [
       { date: "2026-08-03", value: 18 },
       { date: "2026-10-19", value: 29 },
-    ])).toBe("Best set 29 reps, up 11 since Aug 3.");
+    ])).toBe("Best set 29 reps, up 11 since 03.08.");
   });
 
   it("keeps the latest comparison separate from a higher historical record", () => {
@@ -133,73 +133,73 @@ describe("exercise progress text", () => {
       { date: "2026-08-03", value: 18 },
       { date: "2026-10-12", value: 31 },
       { date: "2026-10-19", value: 27 },
-    ])).toBe("Latest best set 27 reps, up 9 since Aug 3. Record 31 on Oct 12.");
+    ])).toBe("Latest best set 27 reps, up 9 since 03.08. Record 31 on 12.10.");
   });
 
   it("describes decline from the first day without calling it an all-time best", () => {
     expect(describeProgress("reps", [
       { date: "2026-08-03", value: 29 },
       { date: "2026-10-19", value: 27 },
-    ])).toBe("Latest best set 27 reps, down 2 since Aug 3. Record 29 on Aug 3.");
+    ])).toBe("Latest best set 27 reps, down 2 since 03.08. Record 29 on 03.08.");
   });
 
   it("describes unchanged progress and a single day without an invented change", () => {
     expect(describeProgress("reps", [
       { date: "2026-08-03", value: 29 },
       { date: "2026-10-19", value: 29 },
-    ])).toBe("Best set 29 reps, same as Aug 3.");
+    ])).toBe("Best set 29 reps, same as 03.08.");
     expect(describeProgress("reps", [{ date: "2026-10-19", value: 29 }]))
-      .toBe("Best set 29 reps on Oct 19.");
+      .toBe("Best set 29 reps on 19.10.");
   });
 
   it("names the selected load with enough precision", () => {
     expect(describeProgress("reps_weight", [
       { date: "2026-10-01", value: 10 },
       { date: "2026-10-19", value: 12 },
-    ], 24)).toBe("12 reps at 24 kg, up 2 since Oct 1.");
+    ], 24)).toBe("12 reps at 24 kg, up 2 since 01.10.");
     expect(describeProgress("reps_weight", [{ date: "2026-10-19", value: 12 }], 22.55))
-      .toBe("12 reps at 22.55 kg on Oct 19.");
+      .toBe("12 reps at 22.55 kg on 19.10.");
   });
 
   it("distinguishes the latest weighted set from its record at the same load", () => {
     expect(describeProgress("reps_weight", [
       { date: "2026-10-01", value: 12 },
       { date: "2026-10-19", value: 10 },
-    ], 24)).toBe("Latest 10 reps at 24 kg, down 2 since Oct 1. Record 12 on Oct 1.");
+    ], 24)).toBe("Latest 10 reps at 24 kg, down 2 since 01.10. Record 12 on 01.10.");
   });
 
   it("formats duration improvements and records as m:ss", () => {
     expect(describeProgress("time", [
       { date: "2026-08-05", value: 60 },
       { date: "2026-10-19", value: 105 },
-    ])).toBe("Longest hold 1:45, up 0:45 since Aug 5.");
+    ])).toBe("Longest hold 1:45, up 0:45 since 05.08.");
     expect(describeProgress("time", [
       { date: "2026-08-05", value: 105 },
       { date: "2026-10-19", value: 90 },
-    ])).toBe("Latest hold 1:30, down 0:15 since Aug 5. Record 1:45 on Aug 5.");
+    ])).toBe("Latest hold 1:30, down 0:15 since 05.08. Record 1:45 on 05.08.");
   });
 
   it("describes day totals for each metric", () => {
     expect(describeProgress("reps", [
       { date: "2026-10-15", value: 10 },
       { date: "2026-10-19", value: 30 },
-    ], null, "total")).toBe("Best day 30 reps, up 20 since Oct 15.");
+    ], null, "total")).toBe("Best day 30 reps, up 20 since 15.10.");
     expect(describeProgress("reps", [
       { date: "2026-10-15", value: 30 },
       { date: "2026-10-19", value: 20 },
-    ], null, "total")).toBe("Latest day 20 reps, down 10 since Oct 15. Record 30 on Oct 15.");
+    ], null, "total")).toBe("Latest day 20 reps, down 10 since 15.10. Record 30 on 15.10.");
     expect(describeProgress("reps_weight", [{ date: "2026-10-19", value: 36 }], 24, "total"))
-      .toBe("Best day 36 reps at 24 kg on Oct 19.");
+      .toBe("Best day 36 reps at 24 kg on 19.10.");
     expect(describeProgress("time", [
       { date: "2026-10-15", value: 90 },
       { date: "2026-10-19", value: 180 },
-    ], null, "total")).toBe("Best day 3:00, up 1:30 since Oct 15.");
+    ], null, "total")).toBe("Best day 3:00, up 1:30 since 15.10.");
   });
 
   it("includes the year when a comparison date is outside the current year", () => {
     expect(describeProgress("reps", [
       { date: "2025-08-03", value: 18 },
       { date: "2026-10-19", value: 29 },
-    ])).toBe("Best set 29 reps, up 11 since Aug 3, 2025.");
+    ])).toBe("Best set 29 reps, up 11 since 03.08.2025.");
   });
 });

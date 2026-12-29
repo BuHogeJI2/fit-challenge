@@ -11,6 +11,7 @@ export {
 export type { TDateParts, TMonthRange } from "./dates.types";
 export { useToday } from "./use-today";
 export {
+  formatFullDate,
   formatDateInContext,
   formatDateRange,
   formatDayHeading,

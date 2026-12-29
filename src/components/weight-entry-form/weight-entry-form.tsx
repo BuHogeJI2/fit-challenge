@@ -1,3 +1,4 @@
+import { formatFullDate } from "../../lib/dates";
 import { useEffect, useId, useState, useRef } from "react";
 import type { FormEvent } from "react";
 import { formatDateInContext } from "../../lib/dates";
@@ -153,7 +154,7 @@ export function WeightEntryForm({
       {needsConfirmation && (
         <label>
           <input type="checkbox" checked={replace} onChange={(event) => setReplace(event.target.checked)} />{" "}
-          Replace the saved value and note for {date}
+          Replace the saved value and note for {formatFullDate(date)}
         </label>
       )}
       {error && error.includes("Reload") && (

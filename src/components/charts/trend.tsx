@@ -1,7 +1,7 @@
 import { formatDuration } from "../../lib/numbers";
 import { useState } from "react";
 import type { PointerEvent } from "react";
-import { differenceInDays, formatShortDate } from "../../lib/dates";
+import { differenceInDays, formatFullDate, formatShortDate } from "../../lib/dates";
 import { periods, type TPeriod } from "../../lib/stats/trend";
 import { trendClasses as c } from "./trend.styles";
 import type { IRangeProps, ITrendProps } from "./trend.types";
@@ -85,7 +85,7 @@ export function Trend({
       ? formatDuration(amount)
       : String(Number(amount.toFixed(precision))) + " " + unit;
   const readout =
-    current.date +
+    formatFullDate(current.date) +
     " · " +
     display(current.value) +
     (current.mean === undefined ? "" : " · Trend " + current.mean.toFixed(precision) + " " + unit);

@@ -102,12 +102,12 @@ describe("Exercises mode", () => {
 
     const sheet = await openLogSet(user);
     expect(within(sheet).getByLabelText("Reps")).toHaveValue("28");
-    expect(within(sheet).getByText(/Last set: Oct 15/)).toBeInTheDocument();
+    expect(within(sheet).getByText(/Last set: 15.10/)).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "26" }));
     fireEvent.change(within(sheet).getByLabelText("Date"), { target: { value: "2026-10-17" } });
     await user.click(within(sheet).getByRole("button", { name: "Log set" }));
 
-    expect(await within(await history()).findByRole("heading", { name: "Saturday, Oct 17" })).toBeInTheDocument();
+    expect(await within(await history()).findByRole("heading", { name: "Saturday, 17.10.2026" })).toBeInTheDocument();
   });
 
   it("repeats the last set today and undoes it", async () => {
@@ -122,7 +122,7 @@ describe("Exercises mode", () => {
     expect(await listSetsForExercise(pushUps.id)).toHaveLength(2);
 
     await user.click(screen.getByRole("button", { name: "Undo" }));
-    expect(await within(await history()).findByRole("heading", { name: /Oct 15/ })).toBeInTheDocument();
+    expect(await within(await history()).findByRole("heading", { name: /15.10/ })).toBeInTheDocument();
     await vi.waitFor(() => expect(within(screen.getByRole("list", { name: "History" })).queryByRole("heading", { name: "Today" })).not.toBeInTheDocument());
   });
 
@@ -135,9 +135,9 @@ describe("Exercises mode", () => {
     const user = userEvent.setup();
     renderAt(`#/exercises/${pushUps.id}`);
 
-    await user.click(await screen.findByRole("button", { name: "Repeat 25 reps for Thursday, Oct 15" }));
+    await user.click(await screen.findByRole("button", { name: "Repeat 25 reps for Thursday, 15.10.2026" }));
 
-    expect(await screen.findByText("Logged 25 reps · Oct 15")).toBeInTheDocument();
+    expect(await screen.findByText("Logged 25 reps · 15.10")).toBeInTheDocument();
     expect(within(await history()).queryByRole("heading", { name: "Today" })).not.toBeInTheDocument();
     const sets = await listSetsForExercise(pushUps.id);
     expect(sets.filter((set) => set.date === "2026-10-15").map((set) => set.reps).sort()).toEqual([25, 25, 30]);
@@ -155,9 +155,9 @@ describe("Exercises mode", () => {
     const user = userEvent.setup();
     renderAt(`#/exercises/${squat.id}`);
 
-    await user.click(await screen.findByRole("button", { name: "Repeat 12 × 24 kg for Thursday, Oct 15" }));
+    await user.click(await screen.findByRole("button", { name: "Repeat 12 × 24 kg for Thursday, 15.10.2026" }));
 
-    expect(await screen.findByText("Logged 12 × 24 kg · Oct 15")).toBeInTheDocument();
+    expect(await screen.findByText("Logged 12 × 24 kg · 15.10")).toBeInTheDocument();
     const repeated = (await listSetsForExercise(squat.id)).filter((set) => set.date === "2026-10-15");
     expect(repeated.map(({ reps, weightKg }) => ({ reps, weightKg }))).toEqual([
       { reps: 12, weightKg: 24 },
@@ -173,7 +173,7 @@ describe("Exercises mode", () => {
 
     await user.click(await screen.findByRole("button", { name: "Repeat 1:15 for Yesterday" }));
 
-    expect(await screen.findByText("Logged 1:15 · Oct 18")).toBeInTheDocument();
+    expect(await screen.findByText("Logged 1:15 · 18.10")).toBeInTheDocument();
     const sets = await listSetsForExercise(plank.id);
     expect(sets.map(({ date, seconds }) => ({ date, seconds }))).toEqual([
       { date: "2026-10-18", seconds: 75 },
@@ -186,7 +186,7 @@ describe("Exercises mode", () => {
     await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-10-15", reps: 25, weightKg: null, seconds: null });
     const user = userEvent.setup();
     renderAt(`#/exercises/${pushUps.id}`);
-    const repeat = await screen.findByRole("button", { name: "Repeat 25 reps for Thursday, Oct 15" });
+    const repeat = await screen.findByRole("button", { name: "Repeat 25 reps for Thursday, 15.10.2026" });
 
     vi.spyOn(db.sets, "add").mockImplementationOnce(
       () => Promise.reject(new Error("disk")) as ReturnType<typeof db.sets.add>,
@@ -266,13 +266,13 @@ describe("Exercises mode", () => {
 
     await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     expect(await screen.findByRole("button", { name: "24 kg", pressed: true })).toBeInTheDocument();
-    expect(screen.getByText("Best day 12 reps at 24 kg on Oct 18.")).toBeInTheDocument();
-    expect(screen.getByText("Oct 18 · 12 reps at 24 kg")).toBeInTheDocument();
+    expect(screen.getByText("Best day 12 reps at 24 kg on 18.10.")).toBeInTheDocument();
+    expect(screen.getByText("18.10 · 12 reps at 24 kg")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "20 kg" }));
 
-    expect(await screen.findByText("Oct 11 · 14 reps at 20 kg")).toBeInTheDocument();
-    expect(screen.getByText("Best day 14 reps at 20 kg on Oct 11.")).toBeInTheDocument();
+    expect(await screen.findByText("11.10 · 14 reps at 20 kg")).toBeInTheDocument();
+    expect(screen.getByText("Best day 14 reps at 20 kg on 11.10.")).toBeInTheDocument();
     expect((await db.exercises.get(squat.id))?.progressWeightKg).toBe(20);
   });
 
@@ -288,17 +288,17 @@ describe("Exercises mode", () => {
 
     await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     expect(await screen.findByRole("button", { name: "Day total", pressed: true })).toBeInTheDocument();
-    expect(screen.getByText("Best day 30 reps, up 20 since Oct 15.")).toBeInTheDocument();
-    expect(screen.getByText("Oct 19 · 30 reps")).toBeInTheDocument();
+    expect(screen.getByText("Best day 30 reps, up 20 since 15.10.")).toBeInTheDocument();
+    expect(screen.getByText("19.10 · 30 reps")).toBeInTheDocument();
     expect(screen.getByRole("figure")).toHaveAccessibleName(/total of each day, 2 days/);
     expect(screen.queryByTestId("chart-bar-2026-10-17")).toBeNull();
     fireEvent.click(screen.getByTestId("chart-bar-2026-10-15"));
-    expect(screen.getByText("Oct 15 · 10 reps")).toBeInTheDocument();
+    expect(screen.getByText("15.10 · 10 reps")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Best set" }));
 
-    expect(await screen.findByText("Best set 10 reps, same as Oct 15.")).toBeInTheDocument();
-    expect(screen.getByText("Oct 15 · 10 reps")).toBeInTheDocument();
+    expect(await screen.findByText("Best set 10 reps, same as 15.10.")).toBeInTheDocument();
+    expect(screen.getByText("15.10 · 10 reps")).toBeInTheDocument();
     expect(screen.getByRole("figure")).toHaveAccessibleName(/best of each day, 2 days/);
     expect(screen.getByRole("figure").querySelector("polyline")).not.toBeNull();
     expect((await db.exercises.get(pushUps.id))?.progressView).toBe("best");
@@ -316,7 +316,7 @@ describe("Exercises mode", () => {
 
     await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     expect(await screen.findByRole("figure")).toHaveAccessibleName(/total of each day, 1 day/);
-    expect(screen.getByText("Oct 12 · 10 reps")).toBeInTheDocument();
+    expect(screen.getByText("12.10 · 10 reps")).toBeInTheDocument();
     unmount();
 
     await addSet({ target:{newTraining:true}, exerciseId: pushUps.id, date: "2026-07-01", reps: 5, weightKg: null, seconds: null });
@@ -325,9 +325,9 @@ describe("Exercises mode", () => {
 
     await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     expect(await screen.findByRole("figure")).toHaveAccessibleName(/total of each week, 2 weeks/);
-    expect(screen.getByText("Week of Oct 12 · 30 reps")).toBeInTheDocument();
+    expect(screen.getByText("Week of 12.10 · 30 reps")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("chart-bar-2026-06-29"));
-    expect(screen.getByText("Week of Jun 29 · 5 reps")).toBeInTheDocument();
+    expect(screen.getByText("Week of 29.06 · 5 reps")).toBeInTheDocument();
   });
 
   it("lists exercises with progress and logs from the list", async () => {
@@ -347,7 +347,7 @@ describe("Exercises mode", () => {
       expect.stringContaining("Plank"),
       expect.stringContaining("Push-ups"),
     ]);
-    expect(rows[0]).toHaveTextContent(/Last Oct 13 · 1 set/);
+    expect(rows[0]).toHaveTextContent(/Last 13.10 · 1 set/);
     expect(rows[1]).toHaveTextContent("Today · 1 set · 29 reps");
 
     await user.click(screen.getByRole("button", { name: "Log set" }));
@@ -377,7 +377,7 @@ describe("Exercises mode", () => {
 
     const rows = within(await screen.findByRole("list", { name: "Exercises" })).getAllByRole("link");
     expect(rows[0]).toHaveTextContent("Today · 3 sets · mixed weights");
-    expect(rows[1]).toHaveTextContent("Last Oct 16 · 3 sets at 60 kg");
+    expect(rows[1]).toHaveTextContent("Last 16.10 · 3 sets at 60 kg");
   });
 
   it("tracks sessions by how often, without values", async () => {
@@ -404,7 +404,7 @@ describe("Exercises mode", () => {
     expect(await screen.findByText("2 sessions in the last 4 weeks.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Day total" })).toBeNull();
     expect(screen.getByRole("figure")).toHaveAccessibleName(/sessions of each week, 2 weeks/);
-    expect(screen.getByText("Week of Oct 12 · 1 session")).toBeInTheDocument();
+    expect(screen.getByText("Week of 12.10 · 1 session")).toBeInTheDocument();
     const days = await history();
     expect(within(days).getAllByText("1 session")).toHaveLength(2);
     expect(within(days).getAllByRole("button", { name: "Edit session" })).toHaveLength(2);
@@ -430,7 +430,7 @@ describe("Exercises mode", () => {
     const { unmount } = renderAt(`#/exercises/${plank.id}`);
 
     await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
-    expect(await screen.findByText("Oct 19 · 0:05")).toBeInTheDocument();
+    expect(await screen.findByText("19.10 · 0:05")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Storage is not available" })).not.toBeInTheDocument();
     unmount();
 
@@ -457,8 +457,8 @@ describe("Exercises mode", () => {
     await user.click(await screen.findByRole("button", { name: "Edit set: 12 × 24 kg" }));
     await user.click(within(screen.getByRole("dialog", { name: "Edit set" })).getByRole("button", { name: "Delete set" }));
 
-    expect(await screen.findByText("Best day 14 reps at 20 kg on Oct 11.")).toBeInTheDocument();
-    expect(screen.getByText("Oct 11 · 14 reps at 20 kg")).toBeInTheDocument();
+    expect(await screen.findByText("Best day 14 reps at 20 kg on 11.10.")).toBeInTheDocument();
+    expect(screen.getByText("11.10 · 14 reps at 20 kg")).toBeInTheDocument();
     expect(await db.sets.get(heavy.id)).toBeUndefined();
   });
 
@@ -477,7 +477,7 @@ describe("Exercises mode", () => {
     await user.type(within(sheet).getByLabelText("Weight in kg"), "22");
     await user.click(within(sheet).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByText("Best day 12 reps at 22 kg on Oct 18.")).toBeInTheDocument();
+    expect(await screen.findByText("Best day 12 reps at 22 kg on 18.10.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "22 kg", pressed: true })).toBeInTheDocument();
   });
 

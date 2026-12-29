@@ -17,8 +17,8 @@ import { formatSignedWeightValue } from "../lib/numbers";
 
 describe("date display formats", () => {
   it("formats a date key without shifting it by time zone", () => {
-    expect(formatShortDate("2026-10-19")).toBe("Oct 19");
-    expect(formatLongDate("2026-10-19")).toBe("Monday, Oct 19");
+    expect(formatShortDate("2026-10-19")).toBe("19.10");
+    expect(formatLongDate("2026-10-19")).toBe("Monday, 19.10.2026");
     expect(formatWeekdayShort("2026-10-19")).toBe("Mon");
     expect(formatDayOfMonth("2026-10-09")).toBe("9");
   });
@@ -29,17 +29,17 @@ describe("date display formats", () => {
   });
 
   it("shortens a range inside one month and adds the year outside the current one", () => {
-    expect(formatDateRange("2026-10-12", "2026-10-18", "2026-10-19")).toBe("Oct 12 – 18");
-    expect(formatDateRange("2026-09-28", "2026-10-04", "2026-10-19")).toBe("Sep 28 – Oct 4");
-    expect(formatDateRange("2025-10-06", "2025-10-12", "2026-10-19")).toBe("Oct 6 – 12, 2025");
-    expect(formatDateRange("2025-12-29", "2026-01-04", "2026-10-19")).toBe("Dec 29, 2025 – Jan 4");
+    expect(formatDateRange("2026-10-12", "2026-10-18", "2026-10-19")).toBe("12.10 – 18.10");
+    expect(formatDateRange("2026-09-28", "2026-10-04", "2026-10-19")).toBe("28.09 – 04.10");
+    expect(formatDateRange("2025-10-06", "2025-10-12", "2026-10-19")).toBe("06.10.2025 – 12.10.2025");
+    expect(formatDateRange("2025-12-29", "2026-01-04", "2026-10-19")).toBe("29.12.2025 – 04.01.2026");
   });
 
   it("names today and yesterday", () => {
     expect(formatRelativeDate("2026-10-19", "2026-10-19")).toBe("today");
     expect(formatRelativeDate("2026-10-18", "2026-10-19")).toBe("yesterday");
-    expect(formatRelativeDate("2026-10-14", "2026-10-19")).toBe("Oct 14");
-    expect(formatRelativeDate("2025-10-14", "2026-10-19")).toBe("Oct 14, 2025");
+    expect(formatRelativeDate("2026-10-14", "2026-10-19")).toBe("14.10");
+    expect(formatRelativeDate("2025-10-14", "2026-10-19")).toBe("14.10.2025");
   });
 });
 
@@ -82,8 +82,8 @@ describe("weight chart axis labels", () => {
     const weekStarts = ["2026-08-03", "2026-08-10", "2026-08-17", "2026-08-24", "2026-08-31"];
 
     expect(getWeekAxisLabels(weekStarts)).toEqual([
-      { date: "2026-08-06", label: "Aug 3" },
-      { date: "2026-08-27", label: "Aug 24" },
+      { date: "2026-08-06", label: "03.08" },
+      { date: "2026-08-27", label: "24.08" },
     ]);
   });
 });

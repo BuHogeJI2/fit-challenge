@@ -1,3 +1,4 @@
+import { DateInput } from "../ui/date-input";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "wouter";
 import { getSettings, listTrainings, listSets, listExercises, listWeightEntries, db } from "../../lib/db";
@@ -45,7 +46,7 @@ export function NutritionProgress() {
       <Range value={period} onChange={(value) => set("range", value)} />
       <div className={c.row}>
         <strong>{formatDateRange(start, end, today)}</strong>
-        <input
+        <DateInput
           type="date"
           aria-label="Period end"
           className={c.control}
@@ -183,7 +184,7 @@ export function Overview() {
         <Button variant="outline" aria-label="Previous period" onClick={() => set("until", previous.start)}>
           ‹
         </Button>
-        <input
+        <DateInput
           className={c.control}
           type="date"
           aria-label="Compare period"

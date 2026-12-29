@@ -1,3 +1,4 @@
+import { DateInput } from "../ui/date-input";
 import { useState } from "react";
 import { formatDateRange, formatDateInContext, parseDateKey } from "../../lib/dates";
 import { formatSignedWeightValue, formatWeightValue } from "../../lib/numbers";
@@ -52,7 +53,7 @@ export function WeightTrend({ entries, today, goal, params, update, edit, log }:
         <div className={c.row}>
           <label className={c.small}>
             Through{" "}
-            <input
+            <DateInput
               className={c.control}
               type="date"
               max={today}

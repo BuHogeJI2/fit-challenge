@@ -1,3 +1,4 @@
+import { formatFullDate } from "../../lib/dates";
 import { useState } from "react";
 import { readFoodState, commitCorrection } from "../../lib/db/corrections.repo";
 import { previewCorrection, type TImpact } from "../../lib/nutrition/corrections";
@@ -19,7 +20,8 @@ function Review({ impact }: { impact: TImpact }) {
       {impact.dates.map((day) => (
         <div key={day.date}>
           <strong>
-            {day.date} · {displayAmount(day.before.kcal)} → {displayAmount(day.after.kcal)} kcal
+            {formatFullDate(day.date)} · {displayAmount(day.before.kcal)} → {displayAmount(day.after.kcal)}{" "}
+            kcal
           </strong>
           {impact.before.foodLog.map((row, i) => {
             if (row.date !== day.date) return null;
@@ -44,7 +46,7 @@ function Review({ impact }: { impact: TImpact }) {
       )}
       {impact.skipped.map(({ entry, reason }) => (
         <p key={entry.id}>
-          Skipped {entry.name} · {entry.date} · {reason}
+          Skipped {entry.name} · {formatFullDate(entry.date)} · {reason}
         </p>
       ))}
     </section>

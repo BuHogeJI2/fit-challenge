@@ -130,7 +130,7 @@ describe("weekly training journal", () => {
     await user.click(await screen.findByRole("button", { name: "Edit Push-ups: 12 reps" }));
     await user.click(within(screen.getByRole("dialog", { name: "Edit set" })).getByRole("button", { name: "Delete set" }));
     await screen.findByText("Entry deleted.");
-    expect(await screen.findByRole("heading", { name: "Oct 19 – 25" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "19.10 – 25.10" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Training not found" })).toBeNull();
     expect(await db.trainings.count()).toBe(0);
     await user.click(screen.getByRole("button", { name: "Undo" }));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addDays,
+  formatDateRange, formatFullDate, addDays,
   differenceInDays,
   getDateKey,
   getMonthKey,
@@ -133,4 +133,9 @@ describe("month ranges", () => {
     expect(() => shiftMonth("0001-01", -1)).toThrow(RangeError);
     expect(() => shiftMonth("9999-12", 1)).toThrow(RangeError);
   });
+});
+
+it("renders leap days and both years when the calendar rolls over",()=>{
+  expect(formatFullDate("2024-02-29")).toBe("29.02.2024");
+  expect(formatDateRange("2026-12-31","2027-01-01","2027-01-01")).toBe("31.12.2026 – 01.01.2027");
 });

@@ -1,3 +1,4 @@
+import { formatFullDate } from "../../lib/dates";
 import { navigateApp, appHref } from "../../lib/navigation";
 import { FoodDetails } from "../food-details";
 import { foodTitle, usualRows } from "../../lib/nutrition/serving";
@@ -79,7 +80,7 @@ export function FoodLog({
           " added to " +
           items[0].section +
           " · " +
-          items[0].date,
+          formatFullDate(items[0].date),
     };
     if (!items[0].revision)
       notice.action = {

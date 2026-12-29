@@ -1,7 +1,7 @@
 import { servingText } from "../../lib/nutrition/serving";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { addDays, formatDateInContext, useToday, parseDateKey } from "../../lib/dates";
+import { addDays, formatFullDate, useToday, parseDateKey } from "../../lib/dates";
 import { closeJournal, appHref, navigateApp, useAppSearch } from "../../lib/navigation";
 import { getSettings, getDataGeneration } from "../../lib/db";
 import { journalOn, removePortion, restorePortion } from "../../lib/db/food.repo";
@@ -193,7 +193,7 @@ export function FoodJournal() {
               ‹
             </Button>
             <label className={c.date}>
-              {date === today ? "Today" : formatDateInContext(date, today)}
+              {date === today ? "Today" : formatFullDate(date)}
               {" ▾"}
               <input
                 aria-label="Journal date"
