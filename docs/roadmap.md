@@ -221,3 +221,7 @@ Not planned yet. Collected so they are not lost.
 - Multiple users, social features, sharing.
 - Additional languages.
 - A server or API of our own.
+
+In a workout, the numbered row action opens notes and removal. Completed
+exercise blocks can collapse without changing their saved rows. The
+previous column uses the corresponding set from the last workout.

@@ -255,7 +255,6 @@ function SetEntryForm({
         </>
       ) : (
         <>
-          <Stepper label="Reps" value={repsText} onValue={setRepsText} />
           {exercise.metric === "reps_weight" && (
             <Stepper
               label="Weight in kg"
@@ -267,6 +266,7 @@ function SetEntryForm({
               onValue={setLoadText}
             />
           )}
+          <Stepper label="Reps" value={repsText} onValue={setRepsText} />
         </>
       )}
 

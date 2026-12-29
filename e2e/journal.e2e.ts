@@ -60,6 +60,10 @@ test("a second editor cannot replace a saved draft, reload finishes it once", as
   await input(page, "Reps set 1").fill("10");
   await button(page, "Done set 1").click();
   await expect(button(page, "Done set 1")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "Collapse").click();
+  await expect(input(page, "kg set 1")).toHaveCount(0);
+  await button(page, "Show 1").click();
+  await expect(input(page, "kg set 1")).toHaveValue("72.55");
   await button(page, "+ Add set").click();
   await expect(page.getByText("Saved on this device")).toBeVisible();
   await expect(button(other, "Reload draft")).toBeVisible();

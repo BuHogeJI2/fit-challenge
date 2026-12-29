@@ -7,7 +7,7 @@ import { workoutClasses as c } from "./workout.styles";
 
 export function WorkoutRow({ row, index, metric, previous, onChange, remove }: IWorkoutRowProps) {
   const [error, setError] = useState("");
-  const [selected, select] = useState("");
+  const [actions, toggle] = useState(false);
   const number = index + 1;
   const cell = (field: "load" | "reps" | "minutes" | "seconds", unit: string) => {
     const update = (value: string) => {
@@ -23,20 +23,18 @@ export function WorkoutRow({ row, index, metric, previous, onChange, remove }: I
     };
     return (
       <div className={c.cell}>
-        {unit}
         <input
           className={c.input}
           aria-label={unit + " set " + number}
           inputMode={field === "load" ? "decimal" : "numeric"}
           onFocus={(event) => {
-            select(field);
             event.currentTarget.select();
           }}
           value={row[field]}
           placeholder="—"
           onChange={(event) => update(event.target.value)}
         />
-        {selected === field && (
+        {actions && (
           <div className={c.adjust}>
             <button
               type="button"
@@ -62,7 +60,15 @@ export function WorkoutRow({ row, index, metric, previous, onChange, remove }: I
   return (
     <div className={c.entry}>
       <div className={c.values}>
-        <strong>{number}</strong>
+        <button
+          className={c.remove}
+          aria-expanded={actions}
+          aria-label={"Actions set " + number}
+          onClick={() => toggle(!actions)}
+        >
+          {number} {row.note ? "✎" : "⋯"}
+        </button>
+        <span className={c.previous}>{previous}</span>
         {metric === "reps_weight" && cell("load", "kg")}
         {metric.startsWith("reps") ? (
           cell("reps", "Reps")
@@ -79,7 +85,7 @@ export function WorkoutRow({ row, index, metric, previous, onChange, remove }: I
           onClick={() => {
             try {
               if (!row.completed) readConfirmed(metric, row);
-              select("");
+              toggle(false);
               onChange({ ...row, completed: !row.completed });
               setError("");
             } catch {
@@ -87,10 +93,7 @@ export function WorkoutRow({ row, index, metric, previous, onChange, remove }: I
             }
           }}
         >
-          {row.completed ? "✓ Done" : "Done"}
-        </button>
-        <button className={c.remove} aria-label={"Remove set " + number} onClick={remove}>
-          ×
+          {row.completed ? "✓" : "○"}
         </button>
       </div>
       {error && (
@@ -98,18 +101,19 @@ export function WorkoutRow({ row, index, metric, previous, onChange, remove }: I
           {error}
         </p>
       )}
-      <div className={c.row}>
-        <p className={c.secondary}>Previous · {previous}</p>
-        <details open={row.note.length > 0 || undefined}>
-          <summary className={c.secondary}>Note</summary>
+      {actions && (
+        <div className={c.row}>
           <Field
             label={"Set " + number + " note"}
             value={row.note}
             maxLength={140}
             onChange={(event) => onChange({ ...row, note: event.target.value, completed: false })}
           />
-        </details>
-      </div>
+          <button className={c.tap} aria-label={"Remove set " + number} onClick={remove}>
+            Remove
+          </button>
+        </div>
+      )}
     </div>
   );
 }

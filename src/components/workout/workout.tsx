@@ -73,6 +73,7 @@ function WorkoutEditor({ initial, generation, exercises, sets, revision }: IWork
   const [query, search] = useState("");
   const [group, filter] = useState("");
   const [saving, setSaving] = useState(false);
+  const [collapsed, fold] = useState<string[]>([]);
   const [review, setReview] = useState(false);
   const params = new URLSearchParams(useAppSearch());
   const picker = params.get("picker") === "1";
@@ -158,11 +159,26 @@ function WorkoutEditor({ initial, generation, exercises, sets, revision }: IWork
               ...draft,
               blocks: draft.blocks.map((item, i) => (i === bi ? { ...block, rows } : item)),
             });
-          const previousAt = (i: number) => previous[i] ?? previous.at(-1);
+          const previousAt = (i: number) => previous[i];
+          const complete = block.rows.length > 0 && block.rows.every((r) => r.completed);
+          const hidden = complete && collapsed.includes(block.id);
+          const timed = block.metric === "time" || block.metric === "session";
           return (
             <section key={block.id} className={c.panel}>
               <div className={c.row}>
                 <h2 className={c.title}>{block.name}</h2>
+                {complete && (
+                  <Button
+                    size="sm"
+                    variant="quiet"
+                    aria-expanded={!hidden}
+                    onClick={() =>
+                      fold(hidden ? collapsed.filter((id) => id !== block.id) : [...collapsed, block.id])
+                    }
+                  >
+                    {hidden ? "Show " + block.rows.length : "Collapse"}
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="quiet"
@@ -178,8 +194,18 @@ function WorkoutEditor({ initial, generation, exercises, sets, revision }: IWork
                 <p role="alert">
                   Exercise unavailable. Restore the original metric in the library or remove this block.
                 </p>
-              ) : (
+              ) : hidden ? null : (
                 <>
+                  <div className={c.values} aria-hidden>
+                    <span className={c.remove}>Set</span>
+                    <span className={c.previous}>Previous</span>
+                    {block.metric === "reps_weight" && <span className={c.column}>kg</span>}
+                    {timed && (
+                      <span className={c.column}>{block.metric === "session" ? "Min (opt.)" : "Min"}</span>
+                    )}
+                    <span className={c.column}>{timed ? "Sec" : "Reps"}</span>
+                    <span className={c.remove}>Done</span>
+                  </div>
                   {block.rows.map((row, i) => {
                     const last = previousAt(i);
                     return (
@@ -189,11 +215,13 @@ function WorkoutEditor({ initial, generation, exercises, sets, revision }: IWork
                         metric={block.metric}
                         index={i}
                         previous={
-                          last?.durationSeconds
-                            ? formatDuration(last.durationSeconds)
-                            : last
-                              ? formatSetValues(block.metric, last)
-                              : "—"
+                          last && block.metric === "reps_weight"
+                            ? last.weightKg + " × " + last.reps
+                            : last?.durationSeconds
+                              ? formatDuration(last.durationSeconds)
+                              : last
+                                ? formatSetValues(block.metric, last)
+                                : "—"
                         }
                         onChange={(next) =>
                           replaceRows(block.rows.map((item) => (item.id === row.id ? next : item)))
@@ -224,12 +252,15 @@ function WorkoutEditor({ initial, generation, exercises, sets, revision }: IWork
         >
           + Add exercise
         </Button>
-        <Field
-          label="Workout note"
-          maxLength={140}
-          value={draft.note}
-          onChange={(event) => update({ ...draft, note: event.target.value })}
-        />
+        <details>
+          <summary className={c.tap}>Workout note</summary>
+          <Field
+            label="Workout note"
+            maxLength={140}
+            value={draft.note}
+            onChange={(event) => update({ ...draft, note: event.target.value })}
+          />
+        </details>
       </fieldset>
       <Button variant="quiet" disabled={saving || pending} onClick={() => void finish(true)}>
         Discard workout
