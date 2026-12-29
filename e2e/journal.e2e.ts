@@ -503,3 +503,24 @@ test("quick add targets a backdated Snack and undoes only the saved portion", as
   await expect(sheet.getByText("77 kcal")).toBeVisible();
   await expect(sheet.getByText(/6.6 g protein/)).toBeVisible();
 });
+
+test("Today logs pinned Boxing separately from the active draft and undoes it", async ({ page }) => {
+  await page.evaluate(async (path) => {
+    const { db } = await import(path);
+    await db.exercises.update("x3", { pinned: true });
+  }, "/src/lib/db/index.ts");
+  await button(page, "Start workout").click();
+  await expect(page).toHaveURL(/workout/);
+  await page.goto("/#/today");
+  const before = await snapshot(page);
+  await button(page, "+ Boxing").click();
+  await expect(page.getByText("Boxing logged.")).toBeVisible();
+  const after = await snapshot(page);
+  expect(after.trainings).toHaveLength(66);
+  expect(after.drafts).toEqual(before.drafts);
+  await button(page, "Undo").click();
+  await expect.poll(async () => (await snapshot(page)).trainings.length).toBe(65);
+  await button(page, "+ Log weight").click();
+  await expect(input(page, "Weight in kg")).toBeVisible();
+  await expect(page).toHaveURL(/today/);
+});

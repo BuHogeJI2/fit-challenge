@@ -12,6 +12,7 @@ export const foodJournalClasses = {
   stack: clsx("flex min-w-0 flex-col gap-3 [&_input]:scroll-mb-36 [&_select]:scroll-mb-36"),
   panel: clsx("flex min-w-0 flex-col gap-2 rounded-2xl border border-rule bg-ground-raised p-3.5 text-sm"),
   row: clsx("flex flex-wrap items-center justify-between gap-2"),
+  total: clsx("text-xl font-bold tracking-tight text-accent"),
   value: clsx("block text-[1.875rem] font-bold leading-tight tracking-tight"),
   title: clsx("text-base font-bold"),
   small: clsx("text-xs text-muted"),

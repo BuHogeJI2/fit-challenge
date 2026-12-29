@@ -1,10 +1,11 @@
+import { ActivityShortcut } from "./activity-shortcut";
 import { formatFullDate } from "../../lib/dates";
 import { useLiveQuery } from "dexie-react-hooks";
 import { navigateApp } from "../../lib/navigation";
 import { Link } from "wouter";
 import {
   addDays,
-  formatDateInContext,
+  formatShortDate,
   formatDateRange,
   formatDayOfMonth,
   getWeekStart,
@@ -41,7 +42,7 @@ export function Today({ log }: ITodayProps) {
               {latest && formatWeightValue(latest.weightKg)}
               {latest && <span className={c.unit}> kg</span>}
             </p>
-            {latest && <p className={c.context}>{formatDateInContext(latest.date, today)}</p>}
+            {latest && <p className={c.context}>{formatFullDate(latest.date)}</p>}
           </div>
           {weights && (
             <button className={c.shortcut} onClick={log}>
@@ -50,7 +51,7 @@ export function Today({ log }: ITodayProps) {
           )}
         </div>
         {weights ? (
-          <div className={c.row}>
+          <div className={c.plot}>
             {latest && (
               <p className={c.change}>
                 {change == null ? "—" : formatSignedWeightValue(change) + " kg"} · 30 days
@@ -61,8 +62,9 @@ export function Today({ log }: ITodayProps) {
         ) : (
           <p role="status">Loading weight…</p>
         )}
-        <Link href="/weight?range=1M" className={c.trend}>
-          View trend ›
+        <Link href="/weight?range=1M" className={c.trend} aria-label="View weight trend">
+          <span>{formatShortDate(plot.start)}</span>
+          <span>{formatShortDate(today)} ›</span>
         </Link>
       </div>
       <FoodSummary
@@ -95,7 +97,10 @@ export function Today({ log }: ITodayProps) {
           days
         </p>
       </div>
-      <WorkoutAction />
+      <div className={c.buttons}>
+        <WorkoutAction />
+        {sets && <ActivityShortcut today={today} sets={sets} />}
+      </div>
       <Button
         variant="outline"
         onClick={() => navigateApp("/today?log=activity", { state: { journal: true } })}

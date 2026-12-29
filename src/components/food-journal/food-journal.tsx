@@ -26,7 +26,9 @@ export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
       <div className={c.row}>
         <div>
           <h2 className={c.title}>{compact ? "Nutrition" : "Recorded energy"}</h2>
-          {!!rows.length && <strong className={c.value}>{displayAmount(values.kcal, 0)} kcal</strong>}
+          {!compact && !!rows.length && (
+            <strong className={c.value}>{displayAmount(values.kcal, 0)} kcal</strong>
+          )}
         </div>
         {compact && (
           <Button variant="quiet" size="sm" onClick={log}>
@@ -39,11 +41,21 @@ export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
       ) : (
         <>
           <div className={c.row}>
-            <strong>Protein</strong>
-            <strong>
-              {displayAmount(values.protein)}
-              {goal ? " / " + goal : ""} g
-            </strong>
+            {compact ? (
+              <div>
+                <strong className={c.total}>{displayAmount(values.kcal, 0)} kcal</strong>
+                <span className={c.detail}>Logged</span>
+              </div>
+            ) : (
+              <strong>Protein</strong>
+            )}
+            <div>
+              <strong className={compact ? c.total : undefined}>
+                {displayAmount(values.protein)}
+                {goal ? " / " + goal : ""} g
+              </strong>
+              {compact && <span className={c.detail}>Protein</span>}
+            </div>
           </div>
           {goal && remaining !== null && (
             <>
@@ -56,9 +68,11 @@ export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
               <p className={c.small}>{displayAmount(remaining)} g remaining</p>
             </>
           )}
-          <p className={c.small}>
-            {displayAmount(values.carbs)} g carbs · {displayAmount(values.fat)} g fat
-          </p>
+          {!compact && (
+            <p className={c.small}>
+              {displayAmount(values.carbs)} g carbs · {displayAmount(values.fat)} g fat
+            </p>
+          )}
           {Object.values(values).includes(null) && (
             <p className={c.small}>Partial log · — missing label values</p>
           )}

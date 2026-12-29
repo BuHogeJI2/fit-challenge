@@ -1,7 +1,7 @@
 import { useLayoutEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "wouter";
-import { formatLongDate, useToday } from "../../lib/dates";
+import { formatFullDate, useToday } from "../../lib/dates";
 import { getSettings, listWeightEntries, restoreWeightEntry, deleteWeightEntry } from "../../lib/db";
 import {
   closeJournal,
@@ -141,9 +141,9 @@ export function Header() {
       </div>
       {title && (
         <div className={c.titles}>
-          {path === "/today" && <p className={c.date}>{formatLongDate(today)}</p>}
           <div className={c.row}>
             <h1 className={c.title}>{title}</h1>
+            {path === "/today" && <p className={c.date}>{formatFullDate(today)}</p>}
             {path === "/food" && foodParams.has("library") && (
               <Button
                 variant="quiet"

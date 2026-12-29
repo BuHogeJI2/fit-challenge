@@ -2,14 +2,18 @@ import clsx from "clsx";
 
 export const todayClasses = {
   stack: clsx("flex flex-col gap-3 pt-1"),
-  hero: clsx("flex flex-col gap-2 rounded-2xl bg-primary px-4 pt-4 text-on-primary"),
+  buttons: clsx("grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2"),
+  plot: clsx("flex flex-col gap-1 text-accent"),
+  hero: clsx("relative flex flex-col gap-2 rounded-2xl bg-tint px-4 pt-3 text-ink"),
   row: clsx("flex flex-wrap items-center justify-between gap-2"),
   context: clsx("text-[0.8125rem] opacity-90"),
   number: clsx("text-4xl font-bold leading-tight tracking-tight"),
   unit: clsx("text-lg font-medium"),
-  shortcut: clsx("min-h-11 rounded-xl bg-on-primary px-2.5 text-sm font-bold text-primary"),
+  shortcut: clsx("relative z-10 min-h-11 rounded-xl bg-primary px-2.5 text-sm font-bold text-on-primary"),
   change: clsx("text-xs font-medium tabular-nums"),
-  trend: clsx("flex min-h-11 items-center justify-end border-t border-current/20 text-sm font-semibold"),
+  trend: clsx(
+    "flex min-h-8 items-start justify-between text-xs after:absolute after:inset-0 after:rounded-2xl focus-visible:after:outline-2",
+  ),
   panel: clsx("rounded-2xl border border-rule bg-ground-raised px-4 py-3 text-sm"),
   heading: clsx("text-base font-bold"),
   week: clsx("mt-2 grid grid-cols-7 gap-1"),

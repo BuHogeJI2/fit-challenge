@@ -2,7 +2,7 @@ import clsx from "clsx";
 
 export const trendClasses = {
   plot: clsx("block w-full [touch-action:pan-y_pinch-zoom] rounded-lg text-muted"),
-  mini: clsx("min-w-20 flex-1 max-w-36 self-end text-on-primary"),
+  mini: clsx("block w-full text-current"),
   line: clsx("fill-none stroke-accent [stroke-linejoin:round]"),
   miniLine: clsx("fill-none stroke-current"),
   dot: clsx("fill-muted/60"),

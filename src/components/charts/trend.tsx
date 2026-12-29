@@ -44,7 +44,7 @@ export function Trend({
   const current = points[position];
   const span = differenceInDays(end, start);
   const width = compact ? 300 : 248;
-  const height = compact ? 96 : 144;
+  const height = compact ? 56 : 144;
   let low = goal ?? points[0].value;
   let high = low;
   for (const point of points) {
@@ -92,7 +92,7 @@ export function Trend({
   return (
     <>
       <svg
-        viewBox={compact ? "-4 -6 308 108" : "-5 -12 309 190"}
+        viewBox={compact ? "-4 -6 308 68" : "-5 -12 309 190"}
         className={compact ? c.mini : c.plot}
         role={compact ? "img" : "slider"}
         aria-label={metric + " (" + unit + ")"}
@@ -124,7 +124,7 @@ export function Trend({
             </g>
           ))}
         {!compact && goal != null && <line className={c.goal} x2={width} y1={y(goal)} y2={y(goal)} />}
-        {!bars && <path d={path} className={compact ? c.miniLine : c.line} strokeWidth={compact ? 4 : 2} />}
+        {!bars && <path d={path} className={compact ? c.miniLine : c.line} strokeWidth={compact ? 2.5 : 2} />}
         {coords.map(({ x, raw }, i) => {
           if (compact)
             return i === coords.length - 1 ? (

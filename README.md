@@ -12,7 +12,8 @@ browser.
 
 Today opens the journal with your latest measurement and the last 30 days.
 Train contains history, the exercise library, the round timer and one resumable
-workout. Food shows one local day. Progress opens weight, exercise and
+workout. Pin a session exercise for a named shortcut on Today. It logs
+a separate visit and offers Undo. Food shows one local day. Progress opens weight, exercise and
 nutrition trends plus weekly and monthly comparisons. Use Log from any tab
 for a quick entry. The gear opens appearance, goals and data management.
 
