@@ -8,7 +8,8 @@ import { journalOn, removePortion, restorePortion } from "../../lib/db/food.repo
 import { dailyNutrition, displayAmount, sumPortions } from "../../lib/nutrition/nutrients";
 import { sections, startPortion } from "../../lib/nutrition/entry";
 import type { TFoodEntry } from "../../lib/nutrition/food.types";
-import { Button, useToast } from "../ui";
+import { FoodLibrary } from "../food-library";
+import { Button, SegmentedControl, useToast } from "../ui";
 import { FoodLog } from "./food-log";
 import { foodJournalClasses as c } from "./food-journal.styles";
 import type { IFoodSummaryProps } from "./food-journal.types";
@@ -130,6 +131,7 @@ export function FoodJournal() {
   const [section, choose] = useState("Breakfast");
   const toast = useToast();
   if (!rows || generation === undefined) return <p>Loading food…</p>;
+  const library = params.has("library");
   const change = (date: string) => {
     if (parseDateKey(date) && date <= today) navigateApp(appHref("/food", { date }), { replace: true });
   };
@@ -158,116 +160,132 @@ export function FoodJournal() {
   const groups = new Set([...sections, ...ordered.map((row) => row.section)]);
   return (
     <section className={c.stack}>
-      <div className={c.dateBar}>
-        <Button variant="quiet" aria-label="Previous day" onClick={() => change(addDays(date, -1))}>
-          ‹
-        </Button>
-        <label className={c.date}>
-          {date === today ? "Today" : formatDateInContext(date, today)}
-          {" ▾"}
-          <input
-            aria-label="Journal date"
-            className={c.dateInput}
-            type="date"
-            onClick={(event) => {
-              try {
-                event.currentTarget.showPicker?.();
-              } catch {
-                event.currentTarget.focus();
-              }
-            }}
-            max={today}
-            value={date}
-            onChange={(event) => change(event.target.value)}
-          />
-        </label>
-        <Button
-          variant="quiet"
-          disabled={date >= today}
-          aria-label="Next day"
-          onClick={() => change(addDays(date, 1))}
-        >
-          ›
-        </Button>
-      </div>
-      {date !== today && (
-        <Button variant="quiet" onClick={() => change(today)}>
-          Go to today
-        </Button>
-      )}
-      <FoodSummary date={date} log={() => open("Breakfast")} />
-      <div className={c.row}>
-        <h2 className={c.title}>{date === today ? "Meals today" : "Meals"}</h2>
-        <Button size="sm" variant="quiet" onClick={() => open("Breakfast")}>
-          + Add food
-        </Button>
-      </div>
-      <div className={c.panel}>
-        {[...groups].map((name) => {
-          const items = ordered.filter((row) => row.section === name);
-          return (
-            <section key={name}>
-              <div className={c.row}>
-                <button type="button" className={c.section} onClick={() => open(name)}>
-                  {name} ＋
-                </button>
-                {items.length > 0 && <span>{displayAmount(sumPortions(items).kcal)} kcal</span>}
-              </div>
-              {items.map((row) => {
-                const meal = row.batch ? items.filter((item) => item.batch === row.batch) : [];
-                return (
-                  <div className={c.log} key={row.id}>
-                    <button className={c.line} onClick={() => open(name, [row])}>
-                      <span>
-                        {row.name} · {servingText(row)}
-                      </span>
-                      <span>{displayAmount(sumPortions([row]).kcal)} kcal ›</span>
+      <SegmentedControl
+        label="Food views"
+        value={library ? "Library" : "Journal"}
+        options={["Journal", "Library"].map((value) => ({ value, label: value }))}
+        onChange={(value) => {
+          setPicked(null);
+          navigateApp(appHref("/food", { date, library: value === "Library" ? "1" : null }));
+        }}
+      />
+      {library ? (
+        <FoodLibrary
+          open={(food) =>
+            navigateApp(appHref("/food", { date, library: "1", log: "manage", source: food?.id ?? null }), {
+              state: { journal: true },
+            })
+          }
+        />
+      ) : (
+        <>
+          <div className={c.dateBar}>
+            <Button variant="quiet" aria-label="Previous day" onClick={() => change(addDays(date, -1))}>
+              ‹
+            </Button>
+            <label className={c.date}>
+              {date === today ? "Today" : formatDateInContext(date, today)}
+              {" ▾"}
+              <input
+                aria-label="Journal date"
+                className={c.dateInput}
+                type="date"
+                onClick={(event) => {
+                  try {
+                    event.currentTarget.showPicker?.();
+                  } catch {
+                    event.currentTarget.focus();
+                  }
+                }}
+                max={today}
+                value={date}
+                onChange={(event) => change(event.target.value)}
+              />
+            </label>
+            <Button
+              variant="quiet"
+              disabled={date >= today}
+              aria-label="Next day"
+              onClick={() => change(addDays(date, 1))}
+            >
+              ›
+            </Button>
+          </div>
+          {date !== today && (
+            <Button variant="quiet" onClick={() => change(today)}>
+              Go to today
+            </Button>
+          )}
+          <FoodSummary date={date} log={() => open("Breakfast")} />
+          <div className={c.row}>
+            <h2 className={c.title}>{date === today ? "Meals today" : "Meals"}</h2>
+            <Button size="sm" variant="quiet" onClick={() => open("Breakfast")}>
+              + Add food
+            </Button>
+          </div>
+          <div className={c.panel}>
+            {[...groups].map((name) => {
+              const items = ordered.filter((row) => row.section === name);
+              return (
+                <section key={name}>
+                  <div className={c.row}>
+                    <button type="button" className={c.section} onClick={() => open(name)}>
+                      {name} ＋
                     </button>
-                    <Button
-                      variant="quiet"
-                      size="sm"
-                      onClick={() => open(name, startPortion([row], today, name))}
-                    >
-                      Repeat
-                    </Button>
-                    {meal.length > 1 && meal[0].id === row.id && (
-                      <Button
-                        variant="quiet"
-                        size="sm"
-                        onClick={() => open(name, startPortion(meal, today, name))}
-                      >
-                        Repeat meal
-                      </Button>
-                    )}
-                    <Button variant="quiet" size="sm" onClick={() => void remove(row)}>
-                      Delete
-                    </Button>
+                    {items.length > 0 && <span>{displayAmount(sumPortions(items).kcal)} kcal</span>}
                   </div>
-                );
-              })}
-            </section>
-          );
-        })}
-      </div>
-      <Button
-        variant="outline"
-        onClick={() =>
-          navigateApp(appHref("/food", { date, log: "food", library: "1" }), { state: { journal: true } })
-        }
-      >
-        Browse library
-      </Button>
-      {params.get("log") === "food" && (
+                  {items.map((row) => {
+                    const meal = row.batch ? items.filter((item) => item.batch === row.batch) : [];
+                    return (
+                      <div className={c.log} key={row.id}>
+                        <button className={c.line} onClick={() => open(name, [row])}>
+                          <span>
+                            {row.name} · {servingText(row)}
+                          </span>
+                          <span>{displayAmount(sumPortions([row]).kcal)} kcal ›</span>
+                        </button>
+                        <Button
+                          variant="quiet"
+                          size="sm"
+                          onClick={() => open(name, startPortion([row], today, name))}
+                        >
+                          Repeat
+                        </Button>
+                        {meal.length > 1 && meal[0].id === row.id && (
+                          <Button
+                            variant="quiet"
+                            size="sm"
+                            onClick={() => open(name, startPortion(meal, today, name))}
+                          >
+                            Repeat meal
+                          </Button>
+                        )}
+                        <Button variant="quiet" size="sm" onClick={() => void remove(row)}>
+                          Delete
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </section>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {((params.get("log") === "food" && !library) || params.get("log") === "manage") && (
         <FoodLog
           key={date}
           today={today}
           date={date}
           section={section}
           initial={picked}
-          library={params.has("library")}
+          library={params.get("log") === "manage"}
+          source={params.get("source") ?? undefined}
           close={() => {
             setPicked(null);
-            closeJournal(() => change(date));
+            closeJournal(() =>
+              navigateApp(appHref("/food", { date, library: library ? "1" : null }), { replace: true }),
+            );
           }}
         />
       )}

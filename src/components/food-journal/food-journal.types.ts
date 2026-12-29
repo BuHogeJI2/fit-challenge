@@ -12,6 +12,7 @@ export interface IFoodLogProps {
   section?: string;
   initial?: TFoodEntry[] | null;
   library?: boolean;
+  source?: string;
   close: () => void;
 }
 

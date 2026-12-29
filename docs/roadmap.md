@@ -124,6 +124,10 @@ totals and best sets available. Weighted volume uses kg × reps.
 
 ### Food and comparisons
 
+Food opens the journal or a searchable Library. Favorites lead each sort.
+Usage counts surviving journal entries and counts each identified template
+application once. Archiving keeps historical entries intact.
+
 Products use labels per 100 g or 100 ml. Dishes use known nutrition or
 ingredient totals divided by measured cooked yield. A saved meal provides
 individually adjustable portions. Piece counts keep their original conversion.

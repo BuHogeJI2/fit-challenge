@@ -291,8 +291,8 @@ test("piece portions retain their conversion when the source changes", async ({ 
   await button(page, "Save food").click();
   const sheet = page.getByRole("dialog");
   await expect(sheet).toHaveCount(0);
-  await button(page, "Browse library").click();
-  await sheet.getByRole("button", { name: /Milk/ }).click();
+  await button(page, "Library").click();
+  await page.getByRole("button", { name: /^Milk/ }).click();
   await button(page, "Edit details").click();
   await input(page, "Name").fill("Whole milk");
   await input(page, "Volume per piece").fill("200");
@@ -327,11 +327,8 @@ test("review skips unknown recipes, retries a failed correction and undoes after
   );
   const details = async () => {
     await page.goto("/#/food");
-    await button(page, "Browse library").click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: /Cheese Farm/ })
-      .click();
+    await button(page, "Library").click();
+    await page.getByRole("button", { name: /^Cheese Farm/ }).click();
   };
   await details();
   await button(page, "Edit nutrition").click();
@@ -364,7 +361,8 @@ test("review skips unknown recipes, retries a failed correction and undoes after
 
 test("dish methods keep unfinished input and cancelling a copy leaves no new logs", async ({ page }) => {
   await page.goto("/#/food");
-  await button(page, "Browse library").click();
+  await button(page, "Library").click();
+  await button(page, "Create food").click();
   await button(page, "+ Dish").click();
   await input(page, "Name").fill("Soup");
   await input(page, "Calories").fill("83");
@@ -418,12 +416,9 @@ test("reviewed calorie edits and undo refresh every period and preserve macro sh
     await page.goto("/#/progress/nutrition?range=1W&until=2026-12-10");
     await expect(page.getByText("Average " + prior + " kcal · 1 known days")).toBeVisible();
     await page.goto("/#/food");
-    await button(page, "Browse library").click();
+    await button(page, "Library").click();
     await button(page, "Dishes").click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: /label Farm/ })
-      .click();
+    await page.getByRole("button", { name: /^label Farm/ }).click();
   };
   await check("1,288", "320");
   await button(page, "Edit nutrition").click();
@@ -437,4 +432,37 @@ test("reviewed calorie edits and undo refresh every period and preserve macro sh
   await expect(page.getByText("Previous values restored.")).toBeVisible();
   await button(page, "Close").click();
   await check("1,288", "320");
+});
+
+test("library search covers later pages and preserves the filter after returning", async ({ page }) => {
+  await page.evaluate(
+    async (paths) => {
+      const { db } = await import(paths.db);
+      const { legacyFoodJournal } = await import(paths.fixture);
+      const product = legacyFoodJournal().data.foods[0];
+      await db.foods.bulkAdd(
+        Array.from({ length: 150 }, (_, i) => ({
+          ...product,
+          id: "p" + i,
+          name: "Long product with an extended name " + i,
+        })),
+      );
+    },
+    { db: "/src/lib/db/index.ts", fixture: "/src/test/legacy-food-fixture.ts" },
+  );
+  await page.goto("/#/food?library=1");
+  await button(page, "Products").click();
+  await button(page, "Show more").click();
+  await input(page, "Search all foods").fill("Farm 149");
+  const star = page.getByRole("button", { name: /^Favorite Long/ });
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "false");
+  await input(page, "Sort foods").selectOption("Alphabetical");
+  await page.getByRole("button", { name: /^Long product/ }).click();
+  await button(page, "‹ Back").click();
+  await expect(input(page, "Search all foods")).toHaveValue("Farm 149");
+  expect((await snapshot(page)).foodLog).toEqual([]);
 });

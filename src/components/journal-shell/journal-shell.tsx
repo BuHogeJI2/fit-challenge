@@ -101,9 +101,10 @@ function JournalActions() {
 export function Header() {
   const [path] = useAppLocation();
   const today = useToday();
+  const foodParams = new URLSearchParams(useAppSearch());
   const title =
     path === "/food"
-      ? "Food journal"
+      ? "Food"
       : path === "/today"
         ? "Today"
         : path === "/weight" || path.startsWith("/progress/")
@@ -127,7 +128,21 @@ export function Header() {
       {title && (
         <div className={c.titles}>
           {path === "/today" && <p className={c.date}>{formatLongDate(today)}</p>}
-          <h1 className={c.title}>{title}</h1>
+          <div className={c.row}>
+            <h1 className={c.title}>{title}</h1>
+            {path === "/food" && foodParams.has("library") && (
+              <Button
+                variant="quiet"
+                aria-label="Create food"
+                onClick={() => {
+                  foodParams.set("log", "manage");
+                  navigateApp("/food?" + foodParams, { state: { journal: true } });
+                }}
+              >
+                ＋
+              </Button>
+            )}
+          </div>
           {title === "Progress" && (
             <nav aria-label="Progress views" className={c.tabs}>
               <Link

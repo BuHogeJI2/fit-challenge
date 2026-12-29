@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { rankFoods } from "../../lib/nutrition/library";
 import { Ingredient } from "./ingredient";
 import { usualIngredient } from "../../lib/nutrition/serving";
 import { measure } from "../../lib/nutrition/units";
@@ -19,7 +20,10 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
   const pieces = form.usualUnit === "pc";
   const existing = food.revision > 0;
   const [methodParts, remember] = useState(food.ingredients);
-  const candidates = items.filter((row) => row.kind !== "meal" && (!recipe || row.kind === "product"));
+  const candidates = [
+    ...rankFoods(items, [], "", recipe ? "Products" : "All").filter((f) => f.kind !== "meal"),
+    ...items.filter((f) => f.archived && form.ingredients.some((i) => i.ref === f.id)),
+  ];
   const value = (key: string, fallback: number | null) => text[key] ?? fallback?.toString() ?? "";
   const number = (key: string, fallback: number | null) => {
     const amount = value(key, fallback);

@@ -21,6 +21,7 @@ export function FoodLog({
   today,
   section = "Breakfast",
   initial,
+  source,
   library = false,
   close,
 }: IFoodLogProps) {
@@ -30,7 +31,7 @@ export function FoodLog({
   const toast = useToast();
   const [query, search] = useState("");
   const [tab, select] = useState<(typeof tabs)[number]>(library ? "Products" : "Recent");
-  const [detail, details] = useState<string>();
+  const [detail, details] = useState<string | undefined>(source);
   const [edit, setEdit] = useState<TFood | null>(null);
   const [rows, setRows] = useState(initial ?? null);
   const [busy, wait] = useState(false);
@@ -90,7 +91,7 @@ export function FoodLog({
       : selected && !rows
         ? foodTitle(selected) + " details"
         : library && !rows
-          ? "My library"
+          ? "Create food"
           : "Add food";
   return (
     <Sheet open dirty={dirty} title={title} onClose={dismiss}>
@@ -163,7 +164,8 @@ export function FoodLog({
             edit={setEdit}
             add={add}
             back={() => {
-              details(undefined);
+              if (library) close();
+              else details(undefined);
               mark(false);
             }}
             settled={() => mark(false)}
@@ -182,26 +184,30 @@ export function FoodLog({
           />
         ) : (
           <>
-            <Field
-              label="Search foods"
-              type="search"
-              autoComplete="off"
-              value={query}
-              onChange={(event) => search(event.target.value)}
-            />
-            <div className={c.choices}>
-              {tabs.map((name) => (
-                <Button
-                  size="sm"
-                  key={name}
-                  variant={tab === name ? "filled" : "quiet"}
-                  aria-pressed={tab === name}
-                  onClick={() => select(name)}
-                >
-                  {name}
-                </Button>
-              ))}
-            </div>
+            {!library && (
+              <>
+                <Field
+                  label="Search foods"
+                  type="search"
+                  autoComplete="off"
+                  value={query}
+                  onChange={(event) => search(event.target.value)}
+                />
+                <div className={c.choices}>
+                  {tabs.map((name) => (
+                    <Button
+                      size="sm"
+                      key={name}
+                      variant={tab === name ? "filled" : "quiet"}
+                      aria-pressed={tab === name}
+                      onClick={() => select(name)}
+                    >
+                      {name}
+                    </Button>
+                  ))}
+                </div>
+              </>
+            )}
             <div className={c.choices}>
               <Button size="sm" variant="outline" onClick={() => setEdit(blankFood("product", query))}>
                 + Product
@@ -213,55 +219,56 @@ export function FoodLog({
                 + Saved meal
               </Button>
             </div>
-            {!visible.length && (
+            {!library && !visible.length && (
               <p className={c.small}>
                 {tab === "Recent" && !query ? "Search or create your first item." : "No results."}
               </p>
             )}
-            {visible.map((item) => (
-              <div key={item.id} className={c.row}>
-                <button
-                  type="button"
-                  className={c.pick}
-                  disabled={busy}
-                  onClick={() => (library || item.archived ? details(item.id) : add(item))}
-                >
-                  <span>
-                    <strong>{item.name}</strong> {item.brand}
-                    <span className={c.detail}>
-                      {item.kind === "meal"
-                        ? item.ingredients.length + " items"
-                        : displayAmount(item.nutrients.kcal) +
-                          " kcal · " +
-                          displayAmount(item.nutrients.protein) +
-                          " g protein / 100 " +
-                          (item.basis ?? "g")}
-                      {item.usual && " · " + item.usual + " " + (item.basis ?? "g")}
+            {!library &&
+              visible.map((item) => (
+                <div key={item.id} className={c.row}>
+                  <button
+                    type="button"
+                    className={c.pick}
+                    disabled={busy}
+                    onClick={() => (library || item.archived ? details(item.id) : add(item))}
+                  >
+                    <span>
+                      <strong>{item.name}</strong> {item.brand}
+                      <span className={c.detail}>
+                        {item.kind === "meal"
+                          ? item.ingredients.length + " items"
+                          : displayAmount(item.nutrients.kcal) +
+                            " kcal · " +
+                            displayAmount(item.nutrients.protein) +
+                            " g protein / 100 " +
+                            (item.basis ?? "g")}
+                        {item.usual && " · " + item.usual + " " + (item.basis ?? "g")}
+                      </span>
                     </span>
-                  </span>
-                  {!library && !item.archived && <span>＋</span>}
-                </button>
-                {!library && !item.archived && (
+                    {!library && !item.archived && <span>＋</span>}
+                  </button>
+                  {!library && !item.archived && (
+                    <Button
+                      variant="quiet"
+                      size="sm"
+                      onClick={() => {
+                        details(item.id);
+                      }}
+                    >
+                      Details
+                    </Button>
+                  )}
                   <Button
                     variant="quiet"
+                    disabled={busy}
                     size="sm"
-                    onClick={() => {
-                      details(item.id);
-                    }}
+                    onClick={() => void archive(foods.find((f) => f.id === item.id) ?? item)}
                   >
-                    Details
+                    {item.archived ? "Restore" : "Archive"}
                   </Button>
-                )}
-                <Button
-                  variant="quiet"
-                  disabled={busy}
-                  size="sm"
-                  onClick={() => void archive(foods.find((f) => f.id === item.id) ?? item)}
-                >
-                  {item.archived ? "Restore" : "Archive"}
-                </Button>
-              </div>
-            ))}
+                </div>
+              ))}
           </>
         )}
       </div>

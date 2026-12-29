@@ -10,7 +10,7 @@ async function assertGeneration(generation: number) {
 
 export const listFoods = () => db.foods.toArray();
 export const journalOn = (date: string) => db.foodLog.where("date").equals(date).toArray();
-export const recentFoods = () => db.foodLog.orderBy("createdAt").reverse().limit(100).toArray();
+export const recentFoods = () => db.foodLog.orderBy("createdAt").reverse().toArray();
 
 export const saveFood = (food: TFood, generation: number) =>
   db.transaction("rw", db.foods, db.foodVersions, db.meta, async () => {
