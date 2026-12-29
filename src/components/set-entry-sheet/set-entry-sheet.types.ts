@@ -1,5 +1,9 @@
 import type { TExercise, TSet, TSetValues, TTraining, TTrainingTarget } from "../../lib/db";
 
+import type { TDraftTarget } from "../../lib/db/workout.repo";
+
+export type TDestination = TTrainingTarget | TDraftTarget;
+
 export type TReadResult = { ok: true; values: TSetValues } | { ok: false; error: string };
 
 export type TSetSheetState =
@@ -8,6 +12,7 @@ export type TSetSheetState =
   | null;
 
 export interface ISetEntryFormProps {
+  ready: boolean;
   chooseActivity?: () => void;
   exercise: TExercise;
   set: TSet | null;
@@ -17,15 +22,17 @@ export interface ISetEntryFormProps {
   onDateChange: (date: string) => void;
   trainings: TTraining[];
   exercises: TExercise[];
-  target?: TTrainingTarget;
-  onTargetChange: (target: TTrainingTarget) => void;
+  active?: TDraftTarget;
+  onDraftSaved: () => void;
+  target?: TDestination;
+  onTargetChange: (target: TDestination) => void;
   fixedTraining: boolean;
   values?: TSetValues;
   onSaved: (set: TSet) => void;
   onDelete?: (set: TSet) => Promise<void>;
 }
 
-export interface ISetEntryBodyProps extends Omit<ISetEntrySheetProps, "onClose"> {
+export interface ISetEntryBodyProps extends ISetEntrySheetProps {
   trainings: TTraining[];
   onExerciseChange: (exerciseId: string) => void;
   exercise?: TExercise;

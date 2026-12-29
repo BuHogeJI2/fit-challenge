@@ -1,3 +1,4 @@
+import { readWorkout } from "../../lib/db/workout.repo";
 import { ExerciseProgress } from "../exercise-progress";
 import { useRef, useState } from "react";
 import { useSavedEntry } from "../../lib/motion";
@@ -97,6 +98,7 @@ function SetChip({ exercise, set, isBest, onEdit }: ISetChipProps) {
 }
 
 export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps) {
+  const workout = useLiveQuery(readWorkout, []);
   const repeating = useRef(false);
   const [advanced, setAdvanced] = useState(false);
   const todayKey = useToday();
@@ -177,6 +179,10 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
   };
 
   const handleRepeat = async (values: TSetValues, date: string, trainingId?: string) => {
+    if (exercise.metric !== "session" && (!workout || workout.draft?.date === date)) {
+      setSetSheet({ mode: "new", exerciseId: exercise.id, date, values });
+      return;
+    }
     if (!trainingId && (trainings ?? []).filter((training) => training.date === date).length > 0) {
       setSetSheet({ mode: "new", exerciseId: exercise.id, date, values });
       return;
@@ -467,9 +473,11 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
 
       {!isArchived ? (
         <p className={classes.subline}>
-          {trainings.some((training) => training.date === todayKey)
-            ? "Choose an existing training or start a new one."
-            : "Your first entry today starts a new training."}
+          {workout?.draft?.date === todayKey && !isSession
+            ? "Add to the active workout or choose another training."
+            : trainings.some((training) => training.date === todayKey)
+              ? "Choose an existing training or start a new one."
+              : "Your first entry today starts a new training."}
         </p>
       ) : null}
 

@@ -203,3 +203,8 @@ the page.
 
 The manifest uses the name "Fit", `start_url: "/#/today"`, the neutral ground
 color for theme and background, and the icons in [public](../public).
+
+A set logged from Progress, Repeat or Train can target the active workout
+on the selected date. A confirmed draft row uses the current workout ID,
+revision and generation. Only Finish writes it into saved training history.
+A standalone activity remains separate.

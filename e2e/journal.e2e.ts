@@ -233,3 +233,44 @@ test("a failed weight write preserves the form, retry updates the same record", 
     note: "After walking",
   });
 });
+
+test("Progress adds the fourth set to the draft without absorbing Boxing", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 29, 12));
+  await page.reload();
+  await button(page, "Log activity").click();
+  await button(page, "Change activity").click();
+  await button(page, "Boxing").click();
+  await button(page, "Save activity").click();
+  await button(page, "Start workout").click();
+  await button(page, "+ Add exercise").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Bench press/ })
+    .first()
+    .click();
+  for (let i = 1; i <= 3; i++) {
+    if (i > 1) await button(page, "+ Add set").click();
+    await button(page, "Done set " + i).click();
+  }
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await page.goto("/#/exercises/x0");
+  await page
+    .getByRole("button", { name: /^Repeat / })
+    .last()
+    .click();
+  await button(page, "Add to active workout").click();
+  await expect(page.getByText("Added to active workout.")).toBeVisible();
+  const pending = await snapshot(page);
+  expect(pending.drafts?.[0].blocks[0].rows).toHaveLength(4);
+  expect(pending.trainings).toHaveLength(66);
+  await page.goto("/#/workout");
+  await page.reload();
+  await button(page, "Finish").click();
+  await button(page, "Save workout").click();
+  await expect(page).toHaveURL(/trainings\//);
+  const result = await snapshot(page);
+  const rows = result.sets.filter((s) => s.date === "2026-12-29");
+  expect(rows.filter((s) => s.exerciseId === "x3")).toHaveLength(1);
+  expect(rows.filter((s) => s.exerciseId === "x0")).toHaveLength(4);
+  expect(new Set(rows.map((s) => s.trainingId)).size).toBe(2);
+});

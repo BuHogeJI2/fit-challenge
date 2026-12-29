@@ -1,6 +1,8 @@
 import { beforeEach, expect, it } from "vitest";
 import { createExercise, db, getDataGeneration, archiveExercise, unarchiveExercise } from "../lib/db";
 import {
+  appendWorkoutSet,
+  undoWorkoutSet,
   startWorkout,
   readWorkout,
   finishWorkout,
@@ -90,4 +92,34 @@ it("retains a draft when a later block fails and invalidates autosave on wipe", 
   await startWorkout(day);
   await expect(discardWorkout(draft, generation)).rejects.toThrow();
   await expect(finishWorkout(draft, generation)).rejects.toThrow();
+});
+
+it("appends only to the last matching block and guards undo and stale targets", async () => {
+  const draft = await prepare();
+  const generation = await getDataGeneration();
+  const exercise = (await db.exercises.get(draft.blocks[0].exerciseId))!;
+  const append = () =>
+    appendWorkoutSet(
+      { draft, generation },
+      exercise,
+      { seconds: 75, reps: null, weightKg: null },
+      day,
+      "fourth",
+      "extra",
+    );
+  const change = await append();
+  expect(change.updated.blocks.at(-1)?.rows.at(-1)).toMatchObject({
+    id: "extra",
+    minutes: "1",
+    seconds: "15",
+    completed: true,
+  });
+  expect(change.updated.blocks[0]).toEqual(draft.blocks[0]);
+  expect(await db.trainings.count()).toBe(0);
+  await expect(append()).rejects.toThrow();
+  await undoWorkoutSet(change);
+  expect((await readWorkout()).draft?.blocks).toEqual(draft.blocks);
+  await expect(undoWorkoutSet(change)).rejects.toThrow();
+  await discardWorkout((await readWorkout()).draft!, generation);
+  await expect(append()).rejects.toThrow();
 });

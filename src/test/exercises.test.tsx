@@ -207,7 +207,7 @@ describe("Exercises mode", () => {
 
     await user.click(await screen.findByRole("button", { name: "Edit set: 20 reps" }));
     let sheet = screen.getByRole("dialog", { name: "Edit set" });
-    await user.clear(within(sheet).getByLabelText("Reps"));
+    await user.clear(await within(sheet).findByLabelText("Reps"));
     await user.type(within(sheet).getByLabelText("Reps"), "22");
     await user.click(within(sheet).getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("button", { name: "Edit set: 22 reps" })).toBeInTheDocument();

@@ -69,7 +69,7 @@ describe("choosing a training", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Repeat 12" }));
     const sheet = screen.getByRole("dialog", { name: "Log set" });
-    expect(within(sheet).getByLabelText("Reps")).toHaveValue("12");
+    expect(await within(sheet).findByLabelText("Reps")).toHaveValue("12");
     expect(await db.sets.count()).toBe(1);
     await user.click(within(sheet).getByRole("button", { name: "Evening" }));
     await user.click(within(sheet).getByRole("button", { name: "Log set" }));

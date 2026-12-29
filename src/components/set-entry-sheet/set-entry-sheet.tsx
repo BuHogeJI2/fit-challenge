@@ -1,18 +1,12 @@
+import { appendWorkoutSet, readWorkout, undoWorkoutSet } from "../../lib/db/workout.repo";
+import { useToast } from "../ui";
 import { ExerciseFilters } from "../exercise-filters";
 import { filterExercises } from "../../lib/stats/library";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { formatDateInContext } from "../../lib/dates";
-import {
-  addSet,
-  isRepositoryError,
-  listTrainings,
-  updateSet,
-  type TExercise,
-  type TSet,
-  type TTrainingTarget,
-} from "../../lib/db";
+import { addSet, isRepositoryError, listTrainings, updateSet, type TExercise, type TSet } from "../../lib/db";
 import { formatDuration, formatLoadValue, parseDecimal } from "../../lib/numbers";
 import { formatSetValues, getEntryNoun, getLatestSet, getTrainingTitle } from "../../lib/stats";
 import { Button, Field, Sheet, Stepper } from "../ui";
@@ -21,6 +15,7 @@ import type {
   ISetEntryFormProps,
   ISetEntryBodyProps,
   ISetEntrySheetProps,
+  TDestination,
   TReadResult,
 } from "./set-entry-sheet.types";
 
@@ -46,6 +41,7 @@ const parseWholeNumber = (text: string) => {
 };
 
 function SetEntryForm({
+  ready,
   chooseActivity,
   exercise,
   set,
@@ -55,6 +51,8 @@ function SetEntryForm({
   onDateChange,
   trainings,
   exercises,
+  active,
+  onDraftSaved,
   target,
   onTargetChange,
   fixedTraining,
@@ -62,6 +60,7 @@ function SetEntryForm({
   onSaved,
   onDelete,
 }: ISetEntryFormProps) {
+  const toast = useToast();
   const [operationId] = useState(() => crypto.randomUUID());
   const lastSet = set ?? getLatestSet(sets.filter((item) => item.exerciseId === exercise.id));
   const initial = set ?? values ?? lastSet;
@@ -82,8 +81,15 @@ function SetEntryForm({
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const dayTrainings = trainings.filter((training) => training.date === date);
+  const matching =
+    !set && !fixedTraining && !chooseActivity && active?.draft.date === date ? active : undefined;
+  const completed = matching?.draft.blocks
+    .filter((b) => b.exerciseId === exercise.id)
+    .flatMap((b) => b.rows)
+    .filter((row) => row.completed).length;
   const resolvedTarget =
     target ??
+    matching ??
     (!dayTrainings.length || isSession || dayTrainings.length === 1
       ? { newTraining: true as const }
       : undefined);
@@ -144,7 +150,7 @@ function SetEntryForm({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (isSaving) return;
+    if (isSaving || !ready) return;
     if (!date || date > todayKey) {
       setError("Pick today or an earlier date.");
       return;
@@ -164,6 +170,24 @@ function SetEntryForm({
     setIsSaving(true);
     setError(null);
     try {
+      if ("draft" in resolvedTarget) {
+        const undo = await appendWorkoutSet(resolvedTarget, exercise, result.values, date, note, operationId);
+        onDraftSaved();
+        toast.show({
+          message: "Added to active workout.",
+          action: {
+            label: "Undo",
+            onAction: async () => {
+              try {
+                await undoWorkoutSet(undo);
+              } catch {
+                toast.show({ message: "Workout changed. Undo is no longer available." });
+              }
+            },
+          },
+        });
+        return;
+      }
       const saved = set
         ? await updateSet(set.id, { date, note, target: resolvedTarget, ...result.values })
         : await addSet({
@@ -176,7 +200,12 @@ function SetEntryForm({
           });
       onSaved(saved);
     } catch (saveError) {
-      setError(isRepositoryError(saveError) ? saveError.message : "Could not save. Nothing was changed.");
+      setError(
+        isRepositoryError(saveError) ||
+          (resolvedTarget && "draft" in resolvedTarget && saveError instanceof Error)
+          ? saveError.message
+          : "Could not save. Nothing was changed.",
+      );
     } finally {
       setIsSaving(false);
     }
@@ -286,8 +315,22 @@ function SetEntryForm({
         <legend className={setEntrySheetClasses.trainingLabel}>
           {set ? "Move to training" : "Training"}
         </legend>
-        {dayTrainings.length ? (
+        {matching || dayTrainings.length ? (
           <div className={setEntrySheetClasses.trainingOptions}>
+            {matching && (
+              <button
+                type="button"
+                aria-pressed={!!resolvedTarget && "draft" in resolvedTarget}
+                className={
+                  resolvedTarget && "draft" in resolvedTarget
+                    ? setEntrySheetClasses.chipActive
+                    : setEntrySheetClasses.chip
+                }
+                onClick={() => onTargetChange(matching)}
+              >
+                Active workout · {completed} completed
+              </button>
+            )}
             {dayTrainings.map((training) => {
               const title = getTrainingTitle(training, sets, exercises);
               const matching = dayTrainings.filter(
@@ -346,8 +389,14 @@ function SetEntryForm({
       ) : null}
 
       <div className={setEntrySheetClasses.actions}>
-        <Button type="submit" disabled={isSaving}>
-          {set ? "Save" : chooseActivity ? "Save activity" : `Log ${noun}`}
+        <Button type="submit" disabled={isSaving || !ready}>
+          {resolvedTarget && "draft" in resolvedTarget
+            ? "Add to active workout"
+            : set
+              ? "Save"
+              : chooseActivity
+                ? "Save activity"
+                : `Log ${noun}`}
         </Button>
         {set && onDelete ? (
           <Button variant="quiet" onClick={handleDelete} disabled={isSaving}>
@@ -360,6 +409,7 @@ function SetEntryForm({
 }
 
 function SetEntryBody({
+  onClose,
   chooseActivity,
   state,
   exercises,
@@ -372,6 +422,26 @@ function SetEntryBody({
   onSaved,
   onDelete,
 }: ISetEntryBodyProps) {
+  const [initialActive, setInitialActive] = useState<import("../../lib/db/workout.repo").TDraftTarget>();
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    if (loaded) return;
+    let live = true;
+    readWorkout()
+      .then(({ draft, generation }) => {
+        if (!live) return;
+        if (draft) setInitialActive({ draft, generation });
+        setLoaded(true);
+      })
+      .catch(() => {
+        if (live) setLoadError(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [loaded]);
   const [query, search] = useState("");
   const [group, filter] = useState("");
   const matches = filterExercises(recentExercises, query, group);
@@ -401,7 +471,7 @@ function SetEntryBody({
   const [date, setDate] = useState(
     editedSet?.date ?? fixedTraining?.date ?? (state?.mode === "new" ? state.date : undefined) ?? todayKey,
   );
-  const [target, setTarget] = useState<TTrainingTarget | undefined>(
+  const [target, setTarget] = useState<TDestination | undefined>(
     fixedTrainingId || editedSet ? { trainingId: fixedTrainingId ?? editedSet!.trainingId } : undefined,
   );
 
@@ -409,6 +479,7 @@ function SetEntryBody({
 
   return (
     <>
+      {loadError && <p role="alert">Could not load active workout. Reopen this form.</p>}
       {!fixedId && recentExercises.length > 1 ? (
         <>
           {recentExercises.length > 6 && (
@@ -456,6 +527,9 @@ function SetEntryBody({
       ) : null}
       {exercise && (fixedId || matches.some((item) => item.id === exercise.id)) ? (
         <SetEntryForm
+          ready={loaded}
+          active={initialActive}
+          onDraftSaved={onClose}
           chooseActivity={chooseActivity}
           key={`${exercise.id}-${editedSet?.id ?? "new"}`}
           exercise={exercise}
@@ -487,6 +561,7 @@ function SetEntryBody({
 
 export function SetEntrySheet(props: ISetEntrySheetProps) {
   const trainings = useLiveQuery(listTrainings, []);
+
   const [pickedExerciseId, setPickedExerciseId] = useState<string | null>(null);
   const fixedExerciseId = props.state?.mode === "edit" ? props.state.set.exerciseId : props.state?.exerciseId;
   const recentExercises = props.exercises
@@ -518,6 +593,7 @@ export function SetEntrySheet(props: ISetEntrySheetProps) {
       {props.state && trainings ? (
         <SetEntryBody
           {...props}
+
           trainings={trainings}
           exercise={exercise}
           recentExercises={recentExercises}

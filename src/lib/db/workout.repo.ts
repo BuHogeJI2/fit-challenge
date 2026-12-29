@@ -1,7 +1,10 @@
 import { db } from "./db";
 import { getDataGeneration } from "./data-generation";
 import { now, normalizeNote, assertDateKey } from "./record-fields";
-import { emptyDraft, readConfirmed, validDraft } from "../workout/draft";
+import { createId } from "./record-fields";
+import { normalizeSetValues, type TSetValues } from "./set-values";
+import type { TExercise } from "./db.types";
+import { copyRow, emptyDraft, readConfirmed, validDraft } from "../workout/draft";
 import type { TDraft } from "../workout/workout.types";
 import type { TSet, TTraining } from "./db.types";
 
@@ -104,3 +107,58 @@ export const finishWorkout = (draft: TDraft, generation: number) =>
     await db.drafts.delete("active");
     return training;
   });
+
+export type TDraftTarget = { draft: TDraft; generation: number };
+
+export function appendWorkoutSet(
+  target: TDraftTarget,
+  exercise: TExercise,
+  values: TSetValues,
+  date: string,
+  note: string,
+  operationId: string,
+) {
+  return db.transaction("rw", db.drafts, db.meta, db.exercises, async () => {
+    const { draft, generation } = target;
+    await checkDraft(draft, generation);
+    const saved = await db.drafts.get("active");
+    const current = await db.exercises.get(exercise.id);
+    if (!saved || saved.date !== date || !current || current.archivedAt || current.metric !== exercise.metric)
+      throw Error("Workout or exercise changed. Reopen this form.");
+
+    const normalized = normalizeSetValues(current.metric, values);
+    const time = normalized.seconds ?? normalized.durationSeconds;
+    const row = {
+      ...copyRow(),
+      id: operationId,
+      completed: true,
+      note,
+      reps: normalized.reps?.toString() ?? "",
+      load: normalized.weightKg?.toString() ?? "",
+      minutes: time ? String(Math.floor(time / 60)) : "",
+      seconds: time ? String(time % 60) : "",
+    };
+
+    const next = structuredClone(saved);
+    const block = [...next.blocks]
+      .reverse()
+      .find((item) => item.exerciseId === current.id && item.metric === current.metric);
+    if (block) block.rows.push(row);
+    else
+      next.blocks.push({
+        id: createId(),
+        exerciseId: current.id,
+        name: current.name,
+        metric: current.metric,
+        rows: [row],
+      });
+
+    const updated = await saveWorkout(next, generation);
+    return { previous: saved, updated, generation };
+  });
+}
+
+export async function undoWorkoutSet(change: Awaited<ReturnType<typeof appendWorkoutSet>>) {
+  const { previous, updated, generation } = change;
+  await saveWorkout({ ...previous, revision: updated.revision }, generation);
+}
