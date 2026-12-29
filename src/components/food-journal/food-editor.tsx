@@ -334,7 +334,7 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
       )}
       <div className={c.footer}>
         <Button type="submit" disabled={busy}>
-          Save {meal ? "meal" : recipe || manual ? "dish" : "product"}
+          Save {meal ? "template" : recipe || manual ? "dish" : "product"}
         </Button>
         <Button variant="quiet" onClick={cancel} disabled={busy}>
           Cancel

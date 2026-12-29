@@ -35,7 +35,11 @@ export const saveFood = (food: TFood, generation: number) =>
       });
       next.nutrients = recipeValues(food.ingredients, items, food.yieldGrams ?? 0);
     }
-    if (next.kind === "meal") next.nutrients = emptyNutrients();
+    if (next.kind === "meal") {
+      if (changed && next.ingredients.some((p) => !items.some((item) => item.id === p.ref && !item.archived)))
+        throw Error("Review archived meal items before saving.");
+      next.nutrients = emptyNutrients();
+    }
     if (!validFoodData([...items.filter((row) => row.id !== next.id), next], []))
       throw Error("Check the name, nutrients, ingredients and portions.");
     await db.foodVersions.add(next);
@@ -68,6 +72,12 @@ export const savePortions = (rows: TFoodEntry[], generation: number) =>
     if (existing.some((old, i) => (old?.revision ?? 0) !== rows[i].revision))
       throw Error("This entry changed. Reopen it.");
     for (const row of rows) {
+      if (
+        row.templateId &&
+        !row.revision &&
+        definitions.some((f) => f.archived && (f.id === row.templateId || f.id === row.ref))
+      )
+        throw Error("A template item is archived. Review the template.");
       if (row.unresolved) throw Error("This source is unavailable.");
       if (row.sourceVersion !== undefined) {
         const version = await db.foodVersions.get([row.ref, row.sourceVersion]);
@@ -77,7 +87,13 @@ export const savePortions = (rows: TFoodEntry[], generation: number) =>
     }
     const next = rows.map((row, i) => {
       const old = existing[i];
-      if (old && (old.batch !== row.batch || old.createdAt !== row.createdAt))
+      if (
+        old &&
+        (old.ref !== row.ref ||
+          old.templateId !== row.templateId ||
+          old.batch !== row.batch ||
+          old.createdAt !== row.createdAt)
+      )
         throw Error("Entry identity changed.");
       if (old && old.ref === row.ref && JSON.stringify(old.snapshot) !== JSON.stringify(row.snapshot)) {
         throw Error("Keep the saved nutrients when editing a portion.");

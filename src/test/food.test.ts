@@ -1,3 +1,6 @@
+import { mealTemplate, startPortion } from "../lib/nutrition/entry";
+import { usualRows } from "../lib/nutrition/serving";
+import { undoFoodAdd } from "../lib/db/food.repo";
 import Dexie from "dexie";
 import { beforeEach, expect, it, vi } from "vitest";
 import { getDataGeneration, db } from "../lib/db";
@@ -99,4 +102,44 @@ it("validates a whole file and rolls back an interrupted meal", async () => {
   await savePortions(meal, generation);
   expect(await table.count()).toBe(3);
   expect(await listFoods()).toHaveLength(2);
+});
+
+it("applies independent breakfast templates and refuses partial or stale undo", async () => {
+  const foods = await Promise.all(
+    [
+      [420, 37.5],
+      [120, 12],
+      [46, 0.6],
+    ].map(([kcal, protein], i) =>
+      saveFood({ ...product, id: "f" + i, nutrients: { ...product.nutrients, kcal, protein } }, 0),
+    ),
+  );
+  const date = "2026-12-20";
+  const rows = startPortion(
+    foods.map((f) => snapshotPortion(f, 100)),
+    date,
+    "Breakfast",
+  );
+  const meal = await saveFood(mealTemplate(rows, "Breakfast"), 0);
+  const apply = () => startPortion(usualRows(meal, foods), date, "Breakfast", meal.id);
+  const first = apply(),
+    second = apply();
+  expect(sumPortions(first)).toMatchObject({ kcal: 586, protein: 50.1 });
+  expect(first[0].batch).not.toBe(second[0].batch);
+  await savePortions(first, 0);
+  await savePortions(first, 0);
+  await savePortions(second, 0);
+  expect(await db.foodLog.count()).toBe(6);
+  const stored = await db.foodLog.get(first[0].id);
+  await savePortions([{ ...stored!, section: "Snack" }], 0);
+  expect(await undoFoodAdd(first, 0)).toBe(false);
+  expect(await undoFoodAdd(second, 0)).toBe(true);
+  expect(await db.foodLog.count()).toBe(3);
+  const parsed = parseBackup(serializeBackup(await exportData()));
+  if (!parsed.ok) throw Error(parsed.errors.join());
+  await restoreBackup(parsed.data);
+  expect((await db.foodLog.toArray()).every((x) => x.templateId === meal.id)).toBe(true);
+  expect(startPortion(rows.slice(0, 1), date, "Snack", meal.id)[0].batch).toBeTruthy();
+  await saveFood({ ...foods[0], archived: true }, await getDataGeneration());
+  await expect(savePortions(apply(), await getDataGeneration())).rejects.toThrow("archived");
 });

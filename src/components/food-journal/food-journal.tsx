@@ -8,6 +8,7 @@ import { journalOn, removePortion, restorePortion } from "../../lib/db/food.repo
 import { dailyNutrition, displayAmount, sumPortions } from "../../lib/nutrition/nutrients";
 import { sections, startPortion } from "../../lib/nutrition/entry";
 import type { TFoodEntry } from "../../lib/nutrition/food.types";
+import { MealTemplate } from "../meal-template";
 import { FoodLibrary } from "../food-library";
 import { Button, SegmentedControl, useToast } from "../ui";
 import { FoodLog } from "./food-log";
@@ -142,6 +143,12 @@ export function FoodJournal() {
       { state: { journal: true } },
     );
   };
+  const close = () => {
+    setPicked(null);
+    closeJournal(() =>
+      navigateApp(appHref("/food", { date, library: library ? "1" : null }), { replace: true }),
+    );
+  };
   const remove = async (row: TFoodEntry) => {
     try {
       const undo = await removePortion(row, generation);
@@ -231,7 +238,28 @@ export function FoodJournal() {
               return (
                 <section key={name} className={items.length ? c.panel : c.stack}>
                   <div className={c.row}>
-                    <h3 className={c.section}>{name}</h3>
+                    <h3 className={c.title}>{name}</h3>
+                    {items.length > 0 && (
+                      <details>
+                        <summary className={c.actions} aria-label={name + " actions"}>
+                          •••
+                        </summary>
+                        <Button
+                          variant="quiet"
+                          onClick={() => {
+                            setPicked(items);
+                            navigateApp(appHref("/food", { date, log: "template" }), {
+                              state: { journal: true },
+                            });
+                          }}
+                        >
+                          Save as template
+                        </Button>
+                        <Button variant="quiet" onClick={() => open(name, startPortion(items, today, name))}>
+                          Repeat {name}
+                        </Button>
+                      </details>
+                    )}
                     {items.length > 0 && (
                       <strong>
                         {displayAmount(sumPortions(items).kcal, 0)} kcal{" "}
@@ -290,6 +318,9 @@ export function FoodJournal() {
           </div>
         </>
       )}
+      {params.get("log") === "template" && picked?.length ? (
+        <MealTemplate items={picked} generation={generation} close={close} />
+      ) : null}
       {(params.get("log") === "food" || params.get("log") === "manage") && (
         <FoodLog
           key={date}
@@ -299,12 +330,7 @@ export function FoodJournal() {
           initial={params.has("entries") ? picked : null}
           library={params.get("log") === "manage"}
           source={params.get("source") ?? undefined}
-          close={() => {
-            setPicked(null);
-            closeJournal(() =>
-              navigateApp(appHref("/food", { date, library: library ? "1" : null }), { replace: true }),
-            );
-          }}
+          close={close}
         />
       )}
     </section>

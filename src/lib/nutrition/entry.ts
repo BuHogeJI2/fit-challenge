@@ -30,12 +30,14 @@ export function startPortion(
   rows: Pick<TFoodEntry, "ref" | "name" | "snapshot" | "grams" | "sourceVersion" | "measurement">[],
   date: string,
   section: string,
+  templateId?: string,
 ) {
-  const batch = rows.length > 1 ? createId() : null;
+  const batch = rows.length > 1 || templateId ? createId() : null;
   const stamp = now();
   return rows.map(({ ref, name, snapshot, grams, sourceVersion, measurement }) => ({
     ...(sourceVersion === undefined ? {} : { sourceVersion }),
     ...(measurement ? { measurement } : {}),
+    ...(templateId ? { templateId } : {}),
     id: createId(),
     batch,
     ref,
@@ -49,12 +51,13 @@ export function startPortion(
   }));
 }
 
-export function uniqueRecent(rows: TFoodEntry[], foods: TFood[]) {
-  const library = new Map(foods.map((row) => [row.id, row]));
-  const recent = new Map<string, TFood>();
-  for (const log of rows) {
-    const item = library.get(log.ref);
-    if (item && !item.archived && !recent.has(log.ref)) recent.set(log.ref, { ...item, usual: log.grams });
-  }
-  return [...recent.values()];
+export function mealTemplate(rows: TFoodEntry[], name: string): TFood {
+  return {
+    ...blankFood("meal", name),
+    ingredients: rows.map(({ ref, grams, measurement }) => ({
+      ref,
+      grams,
+      ...(measurement ? { measurement } : {}),
+    })),
+  };
 }

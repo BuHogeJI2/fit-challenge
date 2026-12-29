@@ -223,3 +223,9 @@ ingredients. A legacy portion with no reliable recipe stays unchanged.
 Correction history retains prior values for Undo after reload. Changes to
 the affected records invalidate Undo. Ordinary portion edits preserve
 the stored nutrient snapshot.
+
+A meal template stores food references and measured amounts. Applying one
+assigns an application ID in `batch` even for one member and a distinct
+`templateId`. Each member keeps its own ID and snapshot. Repeat copies
+portions without inferring template identity. Group Undo verifies every
+saved member and the data generation before a single transactional delete.

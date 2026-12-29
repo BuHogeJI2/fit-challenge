@@ -1,3 +1,4 @@
+import { navigateApp, appHref } from "../../lib/navigation";
 import { FoodDetails } from "../food-details";
 import { foodTitle, usualRows } from "../../lib/nutrition/serving";
 import { FoodPicker } from "../food-picker";
@@ -101,14 +102,20 @@ export function FoodLog({
     try {
       const key = JSON.stringify([food.id, food.revision, date, meal]);
       const items =
-        retry.current?.key === key ? retry.current.food : startPortion(usualRows(food, foods), date, meal);
+        retry.current?.key === key
+          ? retry.current.food
+          : startPortion(usualRows(food, foods), date, meal, food.kind === "meal" ? food.id : undefined);
       setError("");
-      if (quick && meal && food.usual && food.kind !== "meal") {
+      if (quick && meal && (food.usual || food.kind === "meal")) {
         retry.current = { key, food: items };
         void run(() => record(items, true));
       } else setRows(items);
     } catch {
-      setError("A meal item was archived. Update the meal to log it.");
+      const missing = food.ingredients.filter((part) => !foods.some((f) => f.id === part.ref && !f.archived));
+      setError(
+        "Review unavailable items in Library: " +
+          missing.map((p) => foods.find((f) => f.id === p.ref)?.name ?? "Unknown item").join(", "),
+      );
     }
   };
   const archive = (food: TFood) =>
@@ -260,8 +267,12 @@ export function FoodLog({
               <Button size="sm" variant="outline" onClick={() => setEdit(blankFood("manual", query))}>
                 + Dish
               </Button>
-              <Button size="sm" variant="outline" onClick={() => setEdit(blankFood("meal", query))}>
-                + Saved meal
+              <p className={c.small}>To create a template, save a meal from the journal.</p>
+              <Button
+                variant="quiet"
+                onClick={() => navigateApp(appHref("/food", { date }), { replace: true })}
+              >
+                Go to journal
               </Button>
             </div>
           </>
