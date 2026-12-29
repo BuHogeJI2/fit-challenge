@@ -1,3 +1,4 @@
+import type { TBasis, TMeasure, TUnit } from "./units";
 export type TNutrients = {
   kcal: number | null;
   protein: number | null;
@@ -5,7 +6,7 @@ export type TNutrients = {
   fat: number | null;
 };
 
-export type TIngredient = { ref: string; grams: number };
+export type TIngredient = { ref: string; grams: number; measurement?: TMeasure; sourceVersion?: number };
 
 export type TFood = {
   id: string;
@@ -20,6 +21,9 @@ export type TFood = {
   yieldGrams: number | null;
   archived: boolean;
   revision: number;
+  basis?: TBasis;
+  usualUnit?: TUnit;
+  pinned?: boolean;
 };
 
 export type TFoodEntry = {
@@ -33,4 +37,18 @@ export type TFoodEntry = {
   snapshot: TNutrients;
   createdAt: string;
   revision: number;
+  sourceVersion?: number;
+  measurement?: TMeasure;
+  templateId?: string;
+  unresolved?: true;
+};
+
+export type TFoodState = { foods: TFood[]; foodLog: TFoodEntry[]; foodVersions: TFood[] };
+export type TCorrection = {
+  id: string;
+  source: string;
+  createdAt: string;
+  before: TFoodState;
+  after: TFoodState;
+  undone: boolean;
 };

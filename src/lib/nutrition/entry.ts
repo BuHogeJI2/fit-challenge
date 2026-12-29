@@ -27,13 +27,15 @@ export function gramValue(text: string) {
 }
 
 export function startPortion(
-  rows: Pick<TFoodEntry, "ref" | "name" | "snapshot" | "grams">[],
+  rows: Pick<TFoodEntry, "ref" | "name" | "snapshot" | "grams" | "sourceVersion" | "measurement">[],
   date: string,
   section: string,
 ) {
   const batch = rows.length > 1 ? createId() : null;
   const stamp = now();
-  return rows.map(({ ref, name, snapshot, grams }) => ({
+  return rows.map(({ ref, name, snapshot, grams, sourceVersion, measurement }) => ({
+    ...(sourceVersion === undefined ? {} : { sourceVersion }),
+    ...(measurement ? { measurement } : {}),
     id: createId(),
     batch,
     ref,

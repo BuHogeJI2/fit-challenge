@@ -13,7 +13,7 @@ export const journalOn = (date: string) => db.foodLog.where("date").equals(date)
 export const recentFoods = () => db.foodLog.orderBy("createdAt").reverse().limit(100).toArray();
 
 export const saveFood = (food: TFood, generation: number) =>
-  db.transaction("rw", db.foods, db.meta, async () => {
+  db.transaction("rw", db.foods, db.foodVersions, db.meta, async () => {
     await assertGeneration(generation);
     const previous = await db.foods.get(food.id);
     if ((previous?.revision ?? 0) !== food.revision || (previous && food.kind !== previous.kind)) {
@@ -21,18 +21,30 @@ export const saveFood = (food: TFood, generation: number) =>
     }
     const items = await db.foods.toArray();
     const next = { ...food, name: food.name.trim(), revision: food.revision + 1 };
-    if (next.kind === "recipe" && (!previous || !next.archived)) {
+    if (previous && (previous.basis ?? "g") !== (food.basis ?? "g"))
+      throw Error("Duplicate the product to use a different label basis.");
+    const changed =
+      !previous ||
+      JSON.stringify(previous.ingredients) !== JSON.stringify(next.ingredients) ||
+      previous.yieldGrams !== next.yieldGrams;
+    if (next.kind === "recipe" && changed) {
+      next.ingredients = next.ingredients.map((p) => {
+        const source = items.find((f) => f.id === p.ref);
+        if (!source || source.archived) throw Error("Review ingredients before saving.");
+        return { ...p, sourceVersion: source.revision };
+      });
       next.nutrients = recipeValues(food.ingredients, items, food.yieldGrams ?? 0);
     }
     if (next.kind === "meal") next.nutrients = emptyNutrients();
     if (!validFoodData([...items.filter((row) => row.id !== next.id), next], []))
       throw Error("Check the name, nutrients, ingredients and portions.");
+    await db.foodVersions.add(next);
     await db.foods.put(next);
     return next;
   });
 
 export const savePortions = (rows: TFoodEntry[], generation: number) =>
-  db.transaction("rw", db.foods, db.foodLog, db.meta, async () => {
+  db.transaction("rw", [db.foods, db.foodLog, db.foodVersions, db.meta], async () => {
     await assertGeneration(generation);
     const definitions = await db.foods.toArray();
     if (
@@ -55,6 +67,14 @@ export const savePortions = (rows: TFoodEntry[], generation: number) =>
       return;
     if (existing.some((old, i) => (old?.revision ?? 0) !== rows[i].revision))
       throw Error("This entry changed. Reopen it.");
+    for (const row of rows) {
+      if (row.unresolved) throw Error("This source is unavailable.");
+      if (row.sourceVersion !== undefined) {
+        const version = await db.foodVersions.get([row.ref, row.sourceVersion]);
+        if (!version || JSON.stringify(version.nutrients) !== JSON.stringify(row.snapshot))
+          throw Error("Nutrition changed. Reopen this entry.");
+      }
+    }
     const next = rows.map((row, i) => {
       const old = existing[i];
       if (old && (old.batch !== row.batch || old.createdAt !== row.createdAt))

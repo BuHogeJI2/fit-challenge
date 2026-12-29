@@ -177,7 +177,7 @@ describe("training migration", () => {
     const { name, rows } = await createLegacyDatabase(2);
     const current = await openCurrent(name);
     try {
-      expect(current.verno).toBe(7);
+      expect(current.verno).toBe(8);
       await expectMigrated(current, rows);
       expect(await current.exercises.toArray()).toEqual(sortById(rows.exercises));
     } finally {
@@ -246,7 +246,7 @@ describe("training migration", () => {
     names.push(name);
     const current = await openCurrent(name);
     try {
-      expect(current.verno).toBe(7);
+      expect(current.verno).toBe(8);
       expect(await current.trainings.count()).toBe(0);
     } finally {
       current.close();

@@ -208,3 +208,11 @@ A set logged from Progress, Repeat or Train can target the active workout
 on the selected date. A confirmed draft row uses the current workout ID,
 revision and generation. Only Finish writes it into saved training history.
 A standalone activity remains separate.
+
+Dexie 8 preserves current food definitions in `foodVersions` keyed by
+source ID and revision. JSON 9 includes versions and the correction log.
+Readers validate v1–8 against their original formats. Older portions keep
+their grams and snapshot without guessing recipe versions. New portions
+can carry the entered quantity, unit, conversion and resolved label amount.
+The legacy numeric field `grams` holds the resolved amount in the specified
+basis (grams by default). A disconnected local snapshot is marked for review.

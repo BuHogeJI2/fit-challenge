@@ -50,7 +50,13 @@ export function recipeValues(parts: TIngredient[], foods: TFood[], yieldGrams: n
 export const snapshotPortion = (food: TFood, grams: number) => {
   if (food.kind === "meal" || food.archived || !validGrams(grams))
     throw Error("Select a current food and enter grams.");
-  return { ref: food.id, name: food.name, snapshot: { ...food.nutrients }, grams };
+  return {
+    ref: food.id,
+    name: food.name,
+    snapshot: { ...food.nutrients },
+    grams,
+    sourceVersion: food.revision,
+  };
 };
 
 export function portionRows(food: TFood, foods: TFood[], grams: number) {

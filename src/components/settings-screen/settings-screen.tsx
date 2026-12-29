@@ -295,11 +295,13 @@ export function SettingsScreen() {
               {plural(importState.counts.foods ?? 0, "food")},{" "}
               {plural(importState.counts.foodLog ?? 0, "food entry", "food entries")},{" "}
               {plural(importState.counts.drafts ?? 0, "workout draft")},{" "}
-              {plural(importState.counts.settings, "setting")}.
+              {plural(importState.counts.settings, "setting")}.{" "}
+              {plural(importState.counts.foodVersions ?? 0, "food version")},{" "}
+              {plural(importState.counts.corrections ?? 0, "correction")}.
             </p>
             <p className={classes.warning}>
               Restoring replaces everything on this device with this file. Any active workout, food library,
-              logged meals and newer records missing from the file will be removed.
+              correction history, logged meals and newer records missing from the file will be removed.
             </p>
             <div className={classes.buttons}>
               <Button variant="outline" onClick={() => void handleExport()} disabled={isBusy}>

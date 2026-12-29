@@ -1,6 +1,7 @@
+import type { TFood, TFoodEntry, TNutrients, TFoodState } from "./food.types";
+import { validGrams, nutrientKeys, sumPortions } from "./nutrients";
 import { parseDateKey } from "../dates";
-import type { TNutrients, TFood, TFoodEntry } from "./food.types";
-import { nutrientKeys, validGrams, sumPortions } from "./nutrients";
+import { measure } from "./units";
 
 export const exact = (object: unknown, keys: string): object is Record<string, unknown> =>
   Boolean(object) &&
@@ -8,26 +9,51 @@ export const exact = (object: unknown, keys: string): object is Record<string, u
   !Array.isArray(object) &&
   Object.keys(object!).sort().join(" ") === keys;
 
-const name = (value: unknown): value is string => typeof value === "string" && Boolean(value.trim());
+const fields = (
+  value: unknown,
+  keys: string,
+  optional: string,
+  legacy = false,
+): value is Record<string, unknown> => {
+  if (!value || typeof value !== "object") return false;
+  const present = legacy ? [] : optional.split(" ").filter((key) => Object.hasOwn(value, key));
+  return exact(value, [...keys.split(" "), ...present].sort().join(" "));
+};
+const name = (value: unknown): value is string => typeof value === "string" && !!value.trim();
 const revision = (v: unknown) => Number.isSafeInteger(v) && Number(v) > 0;
-const nutrients = (value: unknown): value is TNutrients =>
-  exact(value, "carbs fat kcal protein") &&
-  nutrientKeys.every((key) => {
-    const amount = value[key];
-    return (
-      amount === null ||
-      (typeof amount === "number" &&
-        Number.isFinite(amount) &&
-        amount >= 0 &&
-        amount <= Number.MAX_SAFE_INTEGER)
-    );
-  });
+const nutrients = (n: unknown): n is TNutrients =>
+  exact(n, "carbs fat kcal protein") &&
+  nutrientKeys.every((k) => n[k] === null || n[k] === 0 || validGrams(n[k]));
+const time = (v: unknown) =>
+  typeof v === "string" && Number.isFinite(Date.parse(v)) && new Date(v).toISOString() === v;
 
-export function validFood(input: unknown): input is TFood {
+function quantity(row: Record<string, unknown>) {
+  const m = row.measurement;
+  if (!validGrams(row.grams) || ("sourceVersion" in row && !revision(row.sourceVersion))) return false;
+  if (!("measurement" in row)) return true;
   if (
-    !exact(
+    !exact(m, "amount basis factor resolved unit") ||
+    !(m.basis === "g" || m.basis === "ml") ||
+    !(m.unit === m.basis || m.unit === "pc") ||
+    !validGrams(m.amount) ||
+    !validGrams(m.factor)
+  )
+    return false;
+  try {
+    const actual = measure(m.amount, m.unit === "pc" ? "pc" : m.basis, m.basis, m.factor);
+    return m.resolved === row.grams && actual.resolved === m.resolved && actual.factor === m.factor;
+  } catch {
+    return false;
+  }
+}
+
+export function validFood(input: unknown, legacy = false): input is TFood {
+  if (
+    !fields(
       input,
       "archived brand gramsPerUnit id ingredients kind name nutrients revision unit usual yieldGrams",
+      "basis pinned usualUnit",
+      legacy,
     ) ||
     !name(input.name) ||
     !name(input.id) ||
@@ -38,10 +64,22 @@ export function validFood(input: unknown): input is TFood {
     !(input.usual === null || validGrams(input.usual)) ||
     !nutrients(input.nutrients) ||
     !Array.isArray(input.ingredients) ||
-    !input.ingredients.every((part) => exact(part, "grams ref") && name(part.ref) && validGrams(part.grams))
+    !input.ingredients.every(
+      (part) =>
+        fields(part, "grams ref", "measurement sourceVersion", legacy) && name(part.ref) && quantity(part),
+    )
   )
     return false;
   if (input.unit.trim() ? !validGrams(input.gramsPerUnit) : input.gramsPerUnit !== null) return false;
+  if ("pinned" in input && typeof input.pinned !== "boolean") return false;
+  if ("basis" in input && input.basis !== "g" && !(input.kind === "product" && input.basis === "ml"))
+    return false;
+  if (
+    "usualUnit" in input &&
+    input.usualUnit !== (input.basis ?? "g") &&
+    !(input.usualUnit === "pc" && validGrams(input.gramsPerUnit))
+  )
+    return false;
   const calculated = input.kind === "recipe";
   if (calculated ? !validGrams(input.yieldGrams) : input.yieldGrams !== null) return false;
   if (input.kind === "meal")
@@ -51,9 +89,14 @@ export function validFood(input: unknown): input is TFood {
     : (input.kind === "manual" || input.kind === "product") && input.ingredients.length === 0;
 }
 
-export function validFoodEntry(input: unknown): input is TFoodEntry {
+export function validFoodEntry(input: unknown, legacy = false): input is TFoodEntry {
   if (
-    !exact(input, "batch createdAt date grams id name ref revision section snapshot") ||
+    !fields(
+      input,
+      "batch createdAt date grams id name ref revision section snapshot",
+      "measurement sourceVersion templateId unresolved",
+      legacy,
+    ) ||
     !name(input.id) ||
     !name(input.name) ||
     !name(input.ref) ||
@@ -62,11 +105,11 @@ export function validFoodEntry(input: unknown): input is TFoodEntry {
     !revision(input.revision) ||
     typeof input.date !== "string" ||
     !parseDateKey(input.date) ||
-    typeof input.createdAt !== "string" ||
-    !Number.isFinite(Date.parse(input.createdAt)) ||
-    new Date(input.createdAt).toISOString() !== input.createdAt ||
-    !validGrams(input.grams) ||
-    !nutrients(input.snapshot)
+    !time(input.createdAt) ||
+    !quantity(input) ||
+    !nutrients(input.snapshot) ||
+    ("templateId" in input && (!name(input.templateId) || !input.batch)) ||
+    ("unresolved" in input && (input.unresolved !== true || "sourceVersion" in input))
   )
     return false;
   try {
@@ -77,20 +120,95 @@ export function validFoodEntry(input: unknown): input is TFoodEntry {
   }
 }
 
-export function validFoodData(foods: unknown, logs: unknown[]) {
-  if (!Array.isArray(foods) || !foods.every(validFood) || !logs.every(validFoodEntry)) return false;
-  const definitions = new Map(foods.map((row) => [row.id, row]));
-  const ids = new Set(logs.map((row) => row.id));
-  if (definitions.size !== foods.length || ids.size !== logs.length) return false;
-  for (const food of foods) {
-    for (const part of food.ingredients) {
-      const target = definitions.get(part.ref);
-      if (!target || target.kind === "meal" || (food.kind === "recipe" && target.kind !== "product"))
-        return false;
-    }
-  }
-  return logs.every((row) => {
-    const definition = definitions.get(row.ref);
-    return definition && definition.kind !== "meal";
+function links(food: TFood, definitions: Map<string, TFood>) {
+  return food.ingredients.every((part) => {
+    const target = definitions.get(part.ref);
+    return (
+      target &&
+      target.kind !== "meal" &&
+      (food.kind !== "recipe" || target.kind === "product") &&
+      (part.measurement?.basis ?? "g") === (target.basis ?? "g")
+    );
   });
+}
+
+export function validFoodData(foods: unknown, logs: unknown[], legacy = false): foods is TFood[] {
+  if (
+    !Array.isArray(foods) ||
+    !foods.every((f): f is TFood => validFood(f, legacy)) ||
+    !logs.every((r): r is TFoodEntry => validFoodEntry(r, legacy))
+  )
+    return false;
+  const definitions = new Map(foods.map((row) => [row.id, row]));
+  if (
+    definitions.size !== foods.length ||
+    new Set(logs.map((row) => row.id)).size !== logs.length ||
+    !foods.every((f) => links(f, definitions))
+  )
+    return false;
+  return logs.every((row) => {
+    const item = definitions.get(row.ref);
+    if (row.templateId && definitions.get(row.templateId)?.kind !== "meal") return false;
+    return row.unresolved
+      ? !item
+      : !!item && item.kind !== "meal" && (row.measurement?.basis ?? "g") === (item.basis ?? "g");
+  });
+}
+
+export const versionKey = (id: string, v: number) => JSON.stringify([id, v]);
+
+function stateShape(s: unknown): s is TFoodState {
+  if (
+    !exact(s, "foodLog foodVersions foods") ||
+    !Array.isArray(s.foods) ||
+    !Array.isArray(s.foodVersions) ||
+    !Array.isArray(s.foodLog)
+  )
+    return false;
+  return (
+    s.foods.every((f) => validFood(f)) &&
+    s.foodVersions.every((f) => validFood(f)) &&
+    s.foodLog.every((r) => validFoodEntry(r)) &&
+    new Set(s.foods.map((f) => f.id)).size === s.foods.length &&
+    new Set(s.foodLog.map((r) => r.id)).size === s.foodLog.length &&
+    new Set(s.foodVersions.map((f) => versionKey(f.id, f.revision))).size === s.foodVersions.length
+  );
+}
+
+export function validHistory(foods: TFood[], entries: unknown[], versions: unknown, corrections: unknown) {
+  const logs = entries as TFoodEntry[];
+  if (
+    !Array.isArray(versions) ||
+    !versions.every((f): f is TFood => validFood(f)) ||
+    !Array.isArray(corrections)
+  )
+    return false;
+  const defs = new Map(foods.map((f) => [f.id, f]));
+  const index = new Map(versions.map((f) => [versionKey(f.id, f.revision), f]));
+  const resolves = (p: { ref: string; sourceVersion?: number }) =>
+    p.sourceVersion === undefined || index.has(versionKey(p.ref, p.sourceVersion));
+  if (
+    index.size !== versions.length ||
+    foods.some((f) => !index.has(versionKey(f.id, f.revision))) ||
+    versions.some(
+      (f) => defs.get(f.id)?.kind !== f.kind || !links(f, defs) || !f.ingredients.every(resolves),
+    ) ||
+    logs.some((r) => !resolves(r))
+  )
+    return false;
+  return (
+    corrections.every(
+      (c) =>
+        exact(c, "after before createdAt id source undone") &&
+        name(c.id) &&
+        name(c.source) &&
+        defs.has(c.source) &&
+        time(c.createdAt) &&
+        typeof c.undone === "boolean" &&
+        stateShape(c.before) &&
+        stateShape(c.after) &&
+        c.before.foods.some((f) => f.id === c.source) &&
+        c.after.foods.some((f) => f.id === c.source),
+    ) && new Set(corrections.map((c) => c.id)).size === corrections.length
+  );
 }

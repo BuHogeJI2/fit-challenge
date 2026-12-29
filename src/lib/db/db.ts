@@ -1,4 +1,4 @@
-import type { TFood, TFoodEntry } from "../nutrition/food.types";
+import type { TCorrection, TFood, TFoodEntry } from "../nutrition/food.types";
 import type { TDraft } from "../workout/workout.types";
 import Dexie, { type EntityTable, type Transaction } from "dexie";
 import type {
@@ -48,6 +48,8 @@ export class FitDatabase extends Dexie {
   settings!: EntityTable<TSettingRecord, "key">;
   foods!: EntityTable<TFood, "id">;
   foodLog!: EntityTable<TFoodEntry, "id">;
+  foodVersions!: Dexie.Table<TFood, [string, number]>;
+  corrections!: EntityTable<TCorrection, "id">;
   drafts!: EntityTable<TDraft, "key">;
   meta!: EntityTable<TMetaRecord, "key">;
 
@@ -82,6 +84,23 @@ export class FitDatabase extends Dexie {
     this.version(5).stores({ drafts: "key" });
     this.version(6).stores({ foods: "id", foodLog: "id, date, createdAt, batch" });
     this.version(7).stores({});
+    this.version(8)
+      .stores({
+        foodVersions: "[id+revision], id",
+        corrections: "id, source",
+        foodLog: "id, date, createdAt, batch, ref, templateId",
+      })
+      .upgrade(async (tx) => {
+        const foods = await tx.table("foods").toArray();
+        await tx.table("foodVersions").bulkAdd(foods);
+        const ids = new Set(foods.map((row) => row.id));
+        await tx
+          .table("foodLog")
+          .toCollection()
+          .modify((row) => {
+            if (!ids.has(row.ref)) row.unresolved = true;
+          });
+      });
   }
 }
 
