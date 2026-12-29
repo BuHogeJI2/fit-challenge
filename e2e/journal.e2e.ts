@@ -166,12 +166,13 @@ test("a cooked portion retains its nutrient snapshot across reload", async ({ pa
   await button(page, "Save food").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await button(page, "+ Add food").first().click();
-  await button(page, "+ Recipe").click();
+  await button(page, "+ Dish").click();
+  await button(page, "Ingredients").click();
   await input(page, "Name").fill("Casserole");
   await button(page, "+ Add ingredient").click();
   await input(page, "Grams 1").fill("200");
   await input(page, "Cooked yield").fill("150");
-  await button(page, "Save recipe").click();
+  await button(page, "Save dish").click();
   await input(page, "Portion").fill("75");
   await button(page, "Save food").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -273,4 +274,167 @@ test("Progress adds the fourth set to the draft without absorbing Boxing", async
   expect(rows.filter((s) => s.exerciseId === "x3")).toHaveLength(1);
   expect(rows.filter((s) => s.exerciseId === "x0")).toHaveLength(4);
   expect(new Set(rows.map((s) => s.trainingId)).size).toBe(2);
+});
+
+test("piece portions retain their conversion when the source changes", async ({ page }) => {
+  await page.goto("/#/food");
+  await button(page, "+ Add food").first().click();
+  await button(page, "+ Product").click();
+  await input(page, "Name").fill("Milk");
+  await button(page, "Per 100 ml").click();
+  await input(page, "Calories").fill("40");
+  await button(page, "Pieces").click();
+  await input(page, "Volume per piece").fill("250");
+  await input(page, "Usual portion").fill("2");
+  await button(page, "Save product").click();
+  await expect(input(page, "Portion")).toHaveValue("2");
+  await button(page, "Save food").click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toHaveCount(0);
+  await button(page, "Browse library").click();
+  await sheet.getByRole("button", { name: /Milk/ }).click();
+  await button(page, "Edit details").click();
+  await input(page, "Name").fill("Whole milk");
+  await input(page, "Volume per piece").fill("200");
+  await button(page, "Save product").click();
+  await expect(sheet.getByText("Whole milk", { exact: true })).toBeVisible();
+  await button(page, "Duplicate").click();
+  await button(page, "Save product").click();
+  await expect(sheet.getByText("Whole milk copy", { exact: true })).toBeVisible();
+  const data = await snapshot(page);
+  expect(data.foods).toHaveLength(2);
+  expect(data.foods?.map((f) => f.usual)).toEqual([400, 400]);
+  expect(data.foodLog).toHaveLength(1);
+  expect(data.foodLog?.[0]).toMatchObject({
+    name: "Milk",
+    grams: 500,
+    measurement: { unit: "pc", basis: "ml", factor: 250, amount: 2 },
+  });
+});
+
+test("review skips unknown recipes, retries a failed correction and undoes after reload", async ({
+  page,
+}) => {
+  await page.evaluate(
+    async (paths) => {
+      const { legacyFoodJournal } = await import(paths.fixture);
+      const { parseBackup, restoreBackup } = await import(paths.backup);
+      const parsed = parseBackup(JSON.stringify(legacyFoodJournal()));
+      if (!parsed.ok) throw Error(parsed.errors.join());
+      await restoreBackup(parsed.data);
+    },
+    { fixture: "/src/test/legacy-food-fixture.ts", backup: "/src/lib/backup/index.ts" },
+  );
+  const details = async () => {
+    await page.goto("/#/food");
+    await button(page, "Browse library").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Cheese Farm/ })
+      .click();
+  };
+  await details();
+  await button(page, "Edit nutrition").click();
+  await input(page, "Calories").fill("180");
+  await button(page, "Review changes").click();
+  await expect(page.getByText(/Original recipe unavailable/)).toBeVisible();
+  await page.evaluate(async (path) => {
+    const { db } = await import(path);
+    const stop = () => {
+      db.corrections.hook("creating").unsubscribe(stop);
+      throw Error("Storage full");
+    };
+    db.corrections.hook("creating", stop);
+  }, "/src/lib/db/index.ts");
+  await button(page, "Save and update all").click();
+  await expect(page.getByRole("alert")).toContainText("Storage full");
+  const calories = async () => (await snapshot(page)).foodLog?.map((row) => row.snapshot.kcal);
+  expect(await calories()).toEqual([160, 168, 168]);
+  await button(page, "Review changes").click();
+  await button(page, "Save and update all").click();
+  await expect(page.getByText("1 entry updated.")).toBeVisible();
+  expect(await calories()).toEqual([160, 180, 168]);
+  await button(page, "Close").click();
+  await page.reload();
+  await details();
+  await button(page, "Undo").click();
+  await expect(page.getByText("Previous values restored.")).toBeVisible();
+  expect(await calories()).toEqual([160, 168, 168]);
+});
+
+test("dish methods keep unfinished input and cancelling a copy leaves no new logs", async ({ page }) => {
+  await page.goto("/#/food");
+  await button(page, "Browse library").click();
+  await button(page, "+ Dish").click();
+  await input(page, "Name").fill("Soup");
+  await input(page, "Calories").fill("83");
+  await button(page, "Ingredients").click();
+  await input(page, "Cooked yield").fill("300");
+  await button(page, "Known nutrition").click();
+  await expect(input(page, "Calories")).toHaveValue("83");
+  await button(page, "Ingredients").click();
+  await expect(input(page, "Cooked yield")).toHaveValue("300");
+  await button(page, "Known nutrition").click();
+  await button(page, "Save dish").click();
+  await button(page, "Duplicate").click();
+  await button(page, "Cancel").click();
+  await button(page, "Archive").click();
+  await button(page, "Restore").click();
+  await expect(button(page, "Add to meal")).toBeVisible();
+  const data = await snapshot(page);
+  expect(data.foods).toMatchObject([
+    { name: "Soup", kind: "manual", archived: false, nutrients: { kcal: 83 } },
+  ]);
+  expect(data.foodLog).toEqual([]);
+});
+
+test("reviewed calorie edits and undo refresh every period and preserve macro shares", async ({ page }) => {
+  await page.evaluate(
+    async (paths) => {
+      const { db } = await import(paths.db);
+      const { correctionFixture } = await import(paths.fixture);
+      const state = correctionFixture();
+      for (const f of [...state.foods, ...state.foodVersions]) {
+        f.name = f.id;
+        f.archived = false;
+      }
+      for (const row of state.foodLog) if (row.date === "2026-12-20") row.date = "2026-12-27";
+      await db.foods.bulkAdd(state.foods);
+      await db.foodVersions.bulkAdd(state.foodVersions);
+      await db.foodLog.bulkAdd(state.foodLog);
+      await db.settings.put({ key: "proteinGoal", value: 120 });
+    },
+    { db: "/src/lib/db/index.ts", fixture: "/src/test/correction-fixture.ts" },
+  );
+  const check = async (current: string, prior: string) => {
+    for (const destination of ["today", "food"]) {
+      await page.goto("/#/" + destination);
+      await expect(page.getByText(current + " kcal", { exact: true }).first()).toBeVisible();
+      await expect(page.getByText("108.6 / 120 g")).toBeVisible();
+    }
+    await expect(page.getByText("Protein 40.2%")).toBeVisible();
+    await page.goto("/#/progress/weekly");
+    await expect(page.getByText(current + " kcal", { exact: true })).toBeVisible();
+    await page.goto("/#/progress/nutrition?range=1W&until=2026-12-10");
+    await expect(page.getByText("Average " + prior + " kcal · 1 known days")).toBeVisible();
+    await page.goto("/#/food");
+    await button(page, "Browse library").click();
+    await button(page, "Dishes").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /label Farm/ })
+      .click();
+  };
+  await check("1,288", "320");
+  await button(page, "Edit nutrition").click();
+  await input(page, "Calories").fill("180");
+  await button(page, "Review changes").click();
+  await button(page, "Save and update all").click();
+  await expect(page.getByText("3 entries updated.")).toBeVisible();
+  await button(page, "Close").click();
+  await check("1,336", "360");
+  await button(page, "Undo").click();
+  await expect(page.getByText("Previous values restored.")).toBeVisible();
+  await button(page, "Close").click();
+  await check("1,288", "320");
 });

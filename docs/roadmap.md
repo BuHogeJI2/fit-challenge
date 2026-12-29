@@ -124,11 +124,14 @@ totals and best sets available. Weighted volume uses kg × reps.
 
 ### Food and comparisons
 
-Products carry owner-entered label values per 100 g. Recipes can use manual
-labels or ingredient totals divided by measured cooked yield. A saved meal
-provides individually adjustable portions. Past logs retain their names,
-grams and nutrients when library items change. Blank nutrients are unknown.
-A protein goal is optional.
+Products use labels per 100 g or 100 ml. Dishes use known nutrition or
+ingredient totals divided by measured cooked yield. A saved meal provides
+individually adjustable portions. Piece counts keep their original conversion.
+Changing a name or usual portion leaves the journal untouched. Edit nutrition
+previews linked changes and skipped entries before saving. Undo is available
+from the source history while the affected records still match. Duplicate
+creates a separate definition without journal entries. Blank nutrients are
+unknown. A protein goal is optional.
 
 Progress displays label calories separately from 4/4/9 macro energy shares.
 The weekly overview compares adjacent weeks or months with counts, units and

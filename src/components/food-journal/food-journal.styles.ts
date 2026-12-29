@@ -1,7 +1,7 @@
 import clsx from "clsx";
 
 export const foodJournalClasses = {
-  stack: clsx("flex min-w-0 flex-col gap-3"),
+  stack: clsx("flex min-w-0 flex-col gap-3 [&_input]:scroll-mb-36 [&_select]:scroll-mb-36"),
   panel: clsx("flex min-w-0 flex-col gap-2 rounded-2xl border border-rule bg-ground-raised p-3.5 text-sm"),
   row: clsx("flex flex-wrap items-center justify-between gap-2"),
   value: clsx("block text-[1.875rem] font-bold leading-tight tracking-tight"),

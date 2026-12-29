@@ -1,9 +1,11 @@
+import { FoodDetails } from "../food-details";
+import { foodTitle, usualRows } from "../../lib/nutrition/serving";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getDataGeneration } from "../../lib/db";
 import { listFoods, recentFoods, saveFood, savePortions } from "../../lib/db/food.repo";
 import { blankFood, uniqueRecent, startPortion } from "../../lib/nutrition/entry";
-import { displayAmount, findFoods, portionRows } from "../../lib/nutrition/nutrients";
+import { displayAmount, findFoods } from "../../lib/nutrition/nutrients";
 import type { TFood } from "../../lib/nutrition/food.types";
 import { Button, Field, Sheet, useToast } from "../ui";
 import { FoodEditor } from "./food-editor";
@@ -11,8 +13,8 @@ import { Portions } from "./portions";
 import { foodJournalClasses as c } from "./food-journal.styles";
 import type { IFoodLogProps } from "./food-journal.types";
 
-const tabs = ["Recent", "Products", "Recipes", "Meals", "Archived"] as const;
-const types = { product: "Products", manual: "Recipes", recipe: "Recipes", meal: "Meals" };
+const tabs = ["Recent", "Products", "Dishes", "Templates", "Archived"] as const;
+const types = { product: "Products", manual: "Dishes", recipe: "Dishes", meal: "Templates" };
 
 export function FoodLog({
   date,
@@ -28,12 +30,14 @@ export function FoodLog({
   const toast = useToast();
   const [query, search] = useState("");
   const [tab, select] = useState<(typeof tabs)[number]>(library ? "Products" : "Recent");
+  const [detail, details] = useState<string>();
   const [edit, setEdit] = useState<TFood | null>(null);
   const [rows, setRows] = useState(initial ?? null);
   const [busy, wait] = useState(false);
   const [error, setError] = useState("");
   const [dirty, mark] = useState(false);
   if (!foods || !recent || generation === undefined) return null;
+  const selected = foods.find((f) => f.id === detail);
   const dismiss = () => {
     if (!busy) close();
   };
@@ -58,15 +62,9 @@ export function FoodLog({
   };
   const add = (food: TFood) => {
     try {
-      const data = portionRows(food, foods, food.usual ?? 100);
+      const data = usualRows(food, foods);
       setError("");
-      if (initial?.[0]?.revision) {
-        if (data.length !== 1 || data[0].ref === initial[0].ref) {
-          setRows(initial);
-          return;
-        }
-        setRows([{ ...initial[0], ...data[0] }]);
-      } else setRows(startPortion(data, date, section));
+      setRows(startPortion(data, date, section));
     } catch {
       setError("A meal item was archived. Update the meal to log it.");
     }
@@ -86,12 +84,14 @@ export function FoodLog({
       toast.show({ message: food.archived ? "Food restored." : "Food archived." });
     });
   const title = edit
-    ? (edit.revision ? "Edit " : "New ") + (edit.kind === "manual" ? "manual recipe" : edit.kind)
+    ? (edit.revision ? "Edit " : "New ") + foodTitle(edit).toLowerCase()
     : rows?.[0]?.revision
       ? "Edit portion"
-      : library && !rows
-        ? "My library"
-        : "Add food";
+      : selected && !rows
+        ? foodTitle(selected) + " details"
+        : library && !rows
+          ? "My library"
+          : "Add food";
   return (
     <Sheet open dirty={dirty} title={title} onClose={dismiss}>
       {error && (
@@ -102,11 +102,11 @@ export function FoodLog({
       <div
         className={c.stack}
         onChange={() => {
-          if (rows || edit) mark(true);
+          if (rows || edit || selected) mark(true);
         }}
         onClickCapture={(event) => {
           if (
-            (rows || edit) &&
+            (rows || edit || selected) &&
             event.target instanceof Element &&
             event.target.closest("button[aria-label^=Increase],button[aria-label^=Decrease]")
           )
@@ -127,11 +127,19 @@ export function FoodLog({
                 search("");
                 select(types[draft.kind] as (typeof tabs)[number]);
                 if (!library && !draft.revision) add(saved);
+                else details(saved.id);
               })
             }
           />
         ) : rows ? (
           <Portions
+            onSource={(id) => {
+              if (!dirty || confirm("Discard portion edits?")) {
+                mark(false);
+                setRows(null);
+                details(id);
+              }
+            }}
             rows={rows}
             foods={foods}
             today={today}
@@ -145,6 +153,32 @@ export function FoodLog({
                 close();
               })
             }
+          />
+        ) : selected ? (
+          <FoodDetails
+            key={selected.id}
+            food={selected}
+            foods={foods}
+            generation={generation}
+            edit={setEdit}
+            add={add}
+            back={() => {
+              details(undefined);
+              mark(false);
+            }}
+            settled={() => mark(false)}
+            archive={(f) => void archive(f)}
+            duplicate={(f) => {
+              setEdit({
+                ...f,
+                id: crypto.randomUUID(),
+                revision: 0,
+                pinned: false,
+                archived: false,
+                name: f.name + " copy",
+              });
+              mark(false);
+            }}
           />
         ) : (
           <>
@@ -173,10 +207,7 @@ export function FoodLog({
                 + Product
               </Button>
               <Button size="sm" variant="outline" onClick={() => setEdit(blankFood("manual", query))}>
-                + Manual recipe
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setEdit(blankFood("recipe", query))}>
-                + Recipe
+                + Dish
               </Button>
               <Button size="sm" variant="outline" onClick={() => setEdit(blankFood("meal", query))}>
                 + Saved meal
@@ -192,8 +223,8 @@ export function FoodLog({
                 <button
                   type="button"
                   className={c.pick}
-                  disabled={busy || item.archived || Boolean(initial?.[0]?.revision && item.kind === "meal")}
-                  onClick={() => add(item)}
+                  disabled={busy}
+                  onClick={() => (library || item.archived ? details(item.id) : add(item))}
                 >
                   <span>
                     <strong>{item.name}</strong> {item.brand}
@@ -203,21 +234,22 @@ export function FoodLog({
                         : displayAmount(item.nutrients.kcal) +
                           " kcal · " +
                           displayAmount(item.nutrients.protein) +
-                          " g protein / 100 g"}
-                      {item.usual && " · " + item.usual + " g"}
+                          " g protein / 100 " +
+                          (item.basis ?? "g")}
+                      {item.usual && " · " + item.usual + " " + (item.basis ?? "g")}
                     </span>
                   </span>
-                  {!item.archived && <span>＋</span>}
+                  {!library && !item.archived && <span>＋</span>}
                 </button>
-                {!item.archived && (
+                {!library && !item.archived && (
                   <Button
                     variant="quiet"
                     size="sm"
                     onClick={() => {
-                      setEdit(foods.find((f) => f.id === item.id) ?? item);
+                      details(item.id);
                     }}
                   >
-                    Edit
+                    Details
                   </Button>
                 )}
                 <Button

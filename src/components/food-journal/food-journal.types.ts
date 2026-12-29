@@ -1,4 +1,4 @@
-import type { TFood, TFoodEntry } from "../../lib/nutrition/food.types";
+import type { TFood, TFoodEntry, TIngredient } from "../../lib/nutrition/food.types";
 
 export interface IFoodSummaryProps {
   date: string;
@@ -23,7 +23,17 @@ export interface IFoodEditorProps {
   busy: boolean;
 }
 
+export interface IIngredientProps {
+  part: TIngredient;
+  index: number;
+  candidates: TFood[];
+  text?: string;
+  update: (part: TIngredient, value: string) => void;
+  remove: () => void;
+}
+
 export interface IPortionsProps {
+  onSource: (id: string) => void;
   rows: TFoodEntry[];
   foods: TFood[];
   today: string;

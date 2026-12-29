@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { measure } from "../../lib/nutrition/units";
+import { servingText } from "../../lib/nutrition/serving";
 import { parseDecimal } from "../../lib/numbers";
 import { displayAmount, sumPortions, validGrams } from "../../lib/nutrition/nutrients";
 import { sections } from "../../lib/nutrition/entry";
@@ -6,21 +8,36 @@ import { Button, Field, Stepper } from "../ui";
 import { foodJournalClasses as c } from "./food-journal.styles";
 import type { IPortionsProps } from "./food-journal.types";
 
-export function Portions({ rows, foods, today, save, cancel, busy }: IPortionsProps) {
+export function Portions({ onSource, rows, foods, today, save, cancel, busy }: IPortionsProps) {
   const [date, setDate] = useState(rows[0].date);
   const [section, choose] = useState(rows[0].section);
   const [custom, setCustom] = useState(sections.includes(section) ? "" : section);
-  const [portions, setPortions] = useState(rows.map((row) => String(row.grams)));
-  const [units, setUnits] = useState(rows.map(() => false));
+  const [portions, setPortions] = useState(rows.map((row) => String(row.measurement?.amount ?? row.grams)));
+  const [units, setUnits] = useState(rows.map((row) => row.measurement?.unit === "pc"));
   const [omitted, exclude] = useState(new Set<string>());
-  const [confirm, setConfirm] = useState(false);
+  const factor = (index: number) => {
+    const row = rows[index];
+    return row.measurement?.unit === "pc"
+      ? row.measurement.factor
+      : foods.find((f) => f.id === row.ref)?.gramsPerUnit;
+  };
   const chosen = sections.includes(section) ? section : custom.trim();
   const result = rows.map((row, i) => {
     const food = foods.find((item) => item.id === row.ref);
-    const text = portions[i];
-    const raw = parseDecimal(text);
-    const unit = units[i] ? (food?.gramsPerUnit ?? null) : 1;
-    return { ...row, grams: raw !== null && unit !== null ? raw * unit : 0, date, section: chosen };
+    const raw = parseDecimal(portions[i]);
+    const basis = row.measurement?.basis ?? food?.basis ?? "g";
+    if (
+      row.grams > 0 &&
+      raw === (row.measurement?.amount ?? row.grams) &&
+      units[i] === (row.measurement?.unit === "pc")
+    )
+      return { ...row, date, section: chosen };
+    try {
+      const measurement = measure(raw ?? 0, units[i] ? "pc" : basis, basis, factor(i));
+      return { ...row, grams: measurement.resolved, measurement, date, section: chosen };
+    } catch {
+      return { ...row, grams: 0, date, section: chosen };
+    }
   });
   const selected = result.filter((row) => !omitted.has(row.id));
   const valid = selected.length > 0 && selected.every((row) => validGrams(row.grams));
@@ -62,6 +79,8 @@ export function Portions({ rows, foods, today, save, cancel, busy }: IPortionsPr
       )}
       {rows.map((row, index) => {
         const food = foods.find((item) => item.id === row.ref);
+        const basis = row.measurement?.basis ?? food?.basis ?? "g";
+        const conversion = factor(index);
         const change = (value: string) => setPortions(portions.map((v, i) => (i === index ? value : v)));
         return (
           <div key={row.id} className={c.stack}>
@@ -90,10 +109,15 @@ export function Portions({ rows, foods, today, save, cancel, busy }: IPortionsPr
                   value={portions[index]}
                   precision={3}
                   min={0.01}
-                  unit={units[index] ? food?.unit : "g"}
+                  unit={units[index] ? food?.unit || "pc" : basis}
                   step={units[index] ? 0.5 : 5}
                   onValue={change}
                 />
+                {units[index] && result[index].grams > 0 && (
+                  <p className={c.small}>
+                    {servingText(result[index])} · 1 piece = {conversion} {basis}
+                  </p>
+                )}
                 <div className={c.choices}>
                   {[...new Set([row.grams, 100, 150, 200, food?.usual])].map((g) =>
                     g ? (
@@ -101,26 +125,24 @@ export function Portions({ rows, foods, today, save, cancel, busy }: IPortionsPr
                         key={g}
                         size="sm"
                         variant="soft"
-                        onClick={() => change(String(g / (units[index] ? food!.gramsPerUnit! : 1)))}
+                        onClick={() => change(String(g / (units[index] && conversion ? conversion : 1)))}
                       >
-                        {displayAmount(g, 2)} g
+                        {displayAmount(g, 2)} {basis}
                       </Button>
                     ) : null,
                   )}
-                  {food?.gramsPerUnit && !edit && (
+                  {conversion && (
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => {
                         const amount = parseDecimal(portions[index]);
                         if (amount && amount > 0)
-                          change(
-                            String(units[index] ? amount * food.gramsPerUnit! : amount / food.gramsPerUnit!),
-                          );
+                          change(String(units[index] ? amount * conversion : amount / conversion));
                         setUnits(units.map((flag, i) => (i === index ? !flag : flag)));
                       }}
                     >
-                      Use {units[index] ? "grams" : food.unit}
+                      Use {units[index] ? basis : food?.unit || "pieces"}
                     </Button>
                   )}
                 </div>
@@ -143,16 +165,15 @@ export function Portions({ rows, foods, today, save, cancel, busy }: IPortionsPr
         <Button disabled={!valid || !chosen || busy || date > today} type="submit">
           {edit ? "Save changes" : "Save food"}
         </Button>
-        <Button
-          variant="quiet"
-          disabled={busy}
-          onClick={() => {
-            if (!confirm && edit) setConfirm(true);
-            else cancel();
-          }}
-        >
-          {edit ? (confirm ? "Select replacement" : "Replace food…") : "Change selection"}
-        </Button>
+        {edit ? (
+          <Button variant="quiet" disabled={busy || rows[0].unresolved} onClick={() => onSource(rows[0].ref)}>
+            Edit source
+          </Button>
+        ) : (
+          <Button variant="quiet" disabled={busy} onClick={cancel}>
+            Change selection
+          </Button>
+        )}
       </div>
     </form>
   );

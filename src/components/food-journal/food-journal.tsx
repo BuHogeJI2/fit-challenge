@@ -1,3 +1,4 @@
+import { servingText } from "../../lib/nutrition/serving";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { addDays, formatDateInContext, useToday, parseDateKey } from "../../lib/dates";
@@ -218,7 +219,7 @@ export function FoodJournal() {
                   <div className={c.log} key={row.id}>
                     <button className={c.line} onClick={() => open(name, [row])}>
                       <span>
-                        {row.name} · {displayAmount(row.grams, 2)} g
+                        {row.name} · {servingText(row)}
                       </span>
                       <span>{displayAmount(sumPortions([row]).kcal)} kcal ›</span>
                     </button>
