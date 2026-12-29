@@ -29,9 +29,23 @@ function JournalActions() {
     [],
   );
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = appearance ?? "system";
+    const root = document.documentElement;
+    const scheme = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const color = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const sync = () => {
+      root.dataset.theme = appearance ?? "system";
+      const ground = getComputedStyle(root).getPropertyValue("--color-ground").trim();
+      if (color && ground) color.content = ground;
+    };
+    sync();
+    scheme?.addEventListener?.("change", sync);
+    window.addEventListener("pageshow", sync);
+    document.addEventListener("visibilitychange", sync);
     return () => {
-      delete document.documentElement.dataset.theme;
+      scheme?.removeEventListener?.("change", sync);
+      window.removeEventListener("pageshow", sync);
+      document.removeEventListener("visibilitychange", sync);
+      delete root.dataset.theme;
     };
   }, [appearance]);
 

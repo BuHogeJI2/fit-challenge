@@ -2,6 +2,7 @@ export interface IStepperProps {
   label: string;
   value: string;
   onValue: (text: string) => void;
+  onCommit?: (text: string) => void;
   unit?: string;
   hint?: string;
   error?: string | null;

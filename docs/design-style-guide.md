@@ -25,3 +25,8 @@ in the calendar pager. Keep the axes legible in both themes and on narrow screen
 Display local dates as DD.MM.YYYY and compact labels as DD.MM.
 Show both years across a year boundary. Native date controls keep ISO
 values for browser validation and expose a day-first label.
+
+The document and browser theme color follow Appearance on resume and
+system changes. Navigation reserves the bottom inset plus space below
+its labels. Verify the status bar and home indicator in an installed iOS
+build before release. Browser emulation cannot confirm system chrome.

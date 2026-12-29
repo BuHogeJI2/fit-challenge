@@ -1,13 +1,13 @@
 import clsx from "clsx";
 
 const dialog = clsx(
-  "m-0 mt-auto max-h-[92dvh] w-full max-w-none bg-transparent p-0 text-ink",
+  "m-0 mt-auto max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)))] w-full max-w-none bg-transparent p-0 text-ink",
   "sm:mx-auto sm:max-w-lg",
   "backdrop:bg-overlay",
 );
 
 const panel = clsx(
-  "flex flex-col gap-5 rounded-t-2xl bg-ground-raised px-4 pt-3 pb-[max(1.75rem,env(safe-area-inset-bottom))]",
+  "flex flex-col gap-5 rounded-t-2xl bg-ground-raised pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]",
 );
 
 const header = clsx("flex items-center justify-between gap-4");

@@ -1,6 +1,6 @@
 import { formatFullDate } from "../../lib/dates";
 import { useEffect, useId, useRef, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
+import type { ChangeEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   exportData,
@@ -97,9 +97,9 @@ export function SettingsScreen() {
       toast.show({ message: `Saved ${fileName}.` });
     }, "Could not export. Nothing was changed.");
 
-  const handleGoalSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = goalValue.trim();
+  const saveGoal = async (text: string) => {
+    if (isBusy) return;
+    const trimmed = text.trim();
     const goalWeightKg = trimmed ? parseDecimal(trimmed) : null;
 
     if (trimmed && (goalWeightKg === null || goalWeightKg <= 0)) {
@@ -206,9 +206,9 @@ export function SettingsScreen() {
       </section>
       <section className={classes.section} aria-labelledby="settings-goal">
         <h2 id="settings-goal" className={classes.heading}>
-          Goal
+          Goals
         </h2>
-        <form className={classes.goalForm} onSubmit={handleGoalSubmit} noValidate>
+        <div className={classes.goalForm}>
           <Stepper
             label="Goal weight, kg"
             step={0.1}
@@ -217,26 +217,19 @@ export function SettingsScreen() {
             placeholder="80.0"
             value={goalValue}
             error={goalError}
-            hint="Shown as a line on the weight chart. Leave empty for no goal."
+            disabled={isBusy}
+            onCommit={(text) => void saveGoal(text)}
             onValue={setGoalText}
           />
-          <Button type="submit" size="sm" variant="outline" disabled={isBusy}>
-            Save goal
-          </Button>
-        </form>
-      </section>
-
-      <section className={classes.section}>
-        <h2 className={classes.heading}>Nutrition</h2>
-        <ProteinGoal goal={settings.proteinGoal} />
+          <ProteinGoal goal={settings.proteinGoal} />
+          <span className={classes.meta}>Clear a goal to remove it.</span>
+        </div>
       </section>
       <section className={classes.section} aria-labelledby="settings-backup">
         <h2 id="settings-backup" className={classes.heading}>
-          Backup
+          Data & storage
         </h2>
-        <p className={classes.text}>
-          Your data lives only in this browser. Export a backup file now and then, and keep it somewhere safe.
-        </p>
+        <p className={classes.meta}>Stored on this device only. Keep a backup.</p>
         <p className={classes.meta}>{lastExport ? `Last export: ${lastExport}` : "No backup exported yet"}</p>
         <div className={classes.buttons}>
           <Button onClick={() => void handleExport()} disabled={isBusy}>

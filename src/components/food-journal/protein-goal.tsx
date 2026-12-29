@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { setProteinGoal } from "../../lib/db";
 import { parseDecimal } from "../../lib/numbers";
-import { Button, Stepper, useToast } from "../ui";
+import { Stepper, useToast } from "../ui";
 import { foodJournalClasses as c } from "./food-journal.styles";
 
 export function ProteinGoal({ goal }: { goal: number | null }) {
@@ -9,8 +9,9 @@ export function ProteinGoal({ goal }: { goal: number | null }) {
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
   const toast = useToast();
-  const save = async () => {
-    const value = (text ?? "").trim();
+  const save = async (raw: string) => {
+    if (busy) return;
+    const value = raw.trim();
     if (value && !(Number(parseDecimal(value)) > 0)) {
       fail("Enter positive grams or leave blank.");
       return;
@@ -36,13 +37,11 @@ export function ProteinGoal({ goal }: { goal: number | null }) {
         step={5}
         min={0.1}
         value={text ?? goal?.toString() ?? ""}
-        hint="Optional. Clear to remove."
+        disabled={busy}
+        onCommit={(raw) => void save(raw)}
         error={error}
         onValue={change}
       />
-      <Button size="sm" disabled={busy || text === null} variant="outline" onClick={() => void save()}>
-        Save protein goal
-      </Button>
     </div>
   );
 }

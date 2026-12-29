@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { getSettings, setGoalWeight, setLastExportAt } from "../lib/db";
+import { getSettings, setAppearance, setProteinGoal, setGoalWeight, setLastExportAt } from "../lib/db";
 import { resetDatabase } from "./db-test-utils";
 
 describe("settings repository", () => {
   beforeEach(resetDatabase);
+
+  it("preserves appearance when a protein goal is invalid", async () => {
+    await setAppearance("dark");
+    await expect(setProteinGoal(-1)).rejects.toThrow();
+    expect(await getSettings()).toMatchObject({ appearance:"dark", proteinGoal:null });
+  });
 
   it("returns defaults when nothing is stored", async () => {
     expect(await getSettings()).toEqual({ presets:[],proteinGoal:null,appearance:"system", goalWeightKg: null, lastExportAt: null });

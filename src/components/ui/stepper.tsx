@@ -7,6 +7,7 @@ export function Stepper({
   label,
   value,
   onValue,
+  onCommit,
   unit,
   hint,
   error,
@@ -21,7 +22,9 @@ export function Stepper({
   const adjust = (direction: number) => {
     const current = parseDecimal(value);
     const next = current === null ? min : current + direction * step;
-    onValue(String(Number(Math.min(max, Math.max(min, next)).toFixed(precision))));
+    const text = String(Number(Math.min(max, Math.max(min, next)).toFixed(precision)));
+    onValue(text);
+    onCommit?.(text);
   };
   return (
     <div className={c.row}>
@@ -48,6 +51,15 @@ export function Stepper({
           disabled={disabled}
           aria-invalid={Boolean(error)}
           aria-describedby={error || hint ? id + "-hint" : undefined}
+          onBlur={(e) => {
+            if (!e.currentTarget.parentElement?.contains(e.relatedTarget)) onCommit?.(e.currentTarget.value);
+          }}
+          onKeyDown={(e) => {
+            if (onCommit && e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
           onFocus={(event) => event.currentTarget.select()}
           onChange={(event) => onValue(event.target.value)}
         />

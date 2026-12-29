@@ -41,14 +41,27 @@ describe("Settings", () => {
 
     const goal = await screen.findByLabelText("Goal weight, kg");
     await user.type(goal, "79,5");
-    await user.click(screen.getByRole("button", { name: "Save goal" }));
+    await user.keyboard("{Enter}");
     expect(await screen.findByText("Goal saved.")).toBeInTheDocument();
     expect((await getSettings()).goalWeightKg).toBe(79.5);
 
     await user.clear(goal);
-    await user.click(screen.getByRole("button", { name: "Save goal" }));
+    await user.keyboard("{Enter}");
     expect(await screen.findByText("Goal cleared.")).toBeInTheDocument();
     expect((await getSettings()).goalWeightKg).toBeNull();
+  });
+
+  it("saves protein on blur and clears it on Enter",async()=>{
+    const user = userEvent.setup();
+    renderAt("#/settings");
+    const goal = await screen.findByLabelText("Daily protein");
+    await user.type(goal, "130");
+    await user.click(screen.getByText("Goals"));
+    await screen.findByText("Protein goal saved.");
+    expect((await getSettings()).proteinGoal).toBe(130);
+    await user.clear(goal);
+    await user.keyboard("{Enter}");
+    await vi.waitFor(async()=>expect((await getSettings()).proteinGoal).toBeNull());
   });
 
   it("rejects an invalid goal", async () => {
@@ -56,7 +69,7 @@ describe("Settings", () => {
     renderAt("#/settings");
 
     await user.type(await screen.findByLabelText("Goal weight, kg"), "abc");
-    await user.click(screen.getByRole("button", { name: "Save goal" }));
+    await user.keyboard("{Enter}");
 
     expect(screen.getByText("Enter a weight like 80 or 79.5, or leave it empty.")).toBeInTheDocument();
     expect((await getSettings()).goalWeightKg).toBeNull();

@@ -25,7 +25,7 @@
 
 :root {
   color-scheme: light;
-  --nav-height: calc(4.5rem + env(safe-area-inset-bottom));
+  --nav-height: calc(4.875rem + env(safe-area-inset-bottom));
 }
 
 @custom-variant night (&:where([data-theme=dark], [data-theme=dark] *));
@@ -157,7 +157,7 @@ dialog[open]::backdrop {
     min-height: 100%;
     background-color: var(--color-ground);
     /* Keeps focused rows clear of the sticky app header (pt-3 + min-h-11). */
-    scroll-padding-top: 3.5rem;
+    scroll-padding-top: calc(3.5rem + env(safe-area-inset-top));
   }
 
   body {
@@ -189,5 +189,6 @@ dialog[open]::backdrop {
   input, select, textarea { min-width: 0; max-width: 100%; }
   button, a, h1, h2, h3 { overflow-wrap: anywhere; }
   dialog { overscroll-behavior: contain; }
+  #root { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   button:disabled { cursor: not-allowed; }
 }

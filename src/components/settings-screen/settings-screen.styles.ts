@@ -1,6 +1,6 @@
 import clsx from "clsx";
 
-const screen = clsx("motion-screen flex flex-col pt-6");
+const screen = clsx("motion-screen flex flex-col pt-2");
 
 const title = clsx("m-0 text-3xl leading-tight font-bold tracking-tight");
 
@@ -8,7 +8,7 @@ const section = clsx(
   "mt-4 flex flex-col items-start gap-3 rounded-2xl border border-rule bg-ground-raised p-4",
 );
 
-const heading = clsx("m-0 text-lg font-medium");
+const heading = clsx("m-0 text-base font-semibold");
 
 const text = clsx("m-0 text-[0.9375rem] text-ink-soft");
 
@@ -16,7 +16,7 @@ const meta = clsx("m-0 text-sm text-muted");
 
 const warning = clsx("m-0 text-[0.9375rem] font-medium");
 
-const goalForm = clsx("flex w-full flex-col items-start gap-3");
+const goalForm = clsx("flex w-full flex-col gap-3 [&_input]:w-14");
 
 const buttons = clsx("flex w-full flex-col gap-2");
 
