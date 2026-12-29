@@ -515,7 +515,7 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
       )}
 
       {progress && (
-        <Link className={classes.overview} href="/progress/weekly">
+        <Link className={classes.overview} href={appHref("/progress/weekly", { from: getAppPath() })}>
           Weekly overview ›
         </Link>
       )}

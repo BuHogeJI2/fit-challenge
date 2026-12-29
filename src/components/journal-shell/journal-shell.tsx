@@ -4,6 +4,8 @@ import { Link } from "wouter";
 import { formatFullDate, useToday } from "../../lib/dates";
 import { getSettings, listWeightEntries, restoreWeightEntry, deleteWeightEntry } from "../../lib/db";
 import {
+  appHref,
+  getAppPath,
   closeJournal,
   getSectionPath,
   navigateApp,
@@ -183,7 +185,7 @@ export function Header() {
             </nav>
           )}
           {title === "Progress" && path !== "/progress/weekly" && path !== "/progress/exercises" && (
-            <Link className={c.overview} href="/progress/weekly">
+            <Link className={c.overview} href={appHref("/progress/weekly", { from: getAppPath() })}>
               Weekly overview ›
             </Link>
           )}

@@ -65,3 +65,33 @@ it("uses independent coverage for measured values, visits, days, and entries", (
     expect.objectContaining({ value: 1070, unit: "kg × reps" }),
   );
 });
+
+it("matches weekdays and counts sessions separately from training days",()=>{
+  const today="2026-12-29";
+  expect(calendarBounds(today,today,"week")).toMatchObject({start:"2026-12-28",end:today,length:2});
+  const prior=calendarBounds(today,today,"week",-1);
+  expect(prior).toMatchObject({start:"2026-12-21",end:"2026-12-22",length:2});
+  const sessions=syntheticJournal().data.sets.slice(0,3).map((row,i)=>({...row,date:i===2?"2026-12-23":"2026-12-22"}));
+  expect(periodOverview([],[],sessions,prior.start,prior.end,null)).toMatchObject({
+    active:1,sessions:2,training:[{date:"2026-12-22",value:2}],
+  });
+});
+
+it("clips both elapsed months to leap February and leaves completed months whole",()=>{
+  const today="2024-03-30";
+  expect(calendarBounds(today,today,"month").end).toBe("2024-03-29");
+  expect(calendarBounds(today,today,"month",-1).end).toBe("2024-02-29");
+  expect(calendarBounds(today,"2024-04-01","month").length).toBe(31);
+  expect(calendarBounds("2025-01-01","2025-01-01","week",-1).end).toBe("2024-12-25");
+  expect(calendarBounds(end,end,"4w",-1)).toMatchObject({length:28,end:"2026-11-29"});
+});
+
+it("distinguishes known zero from missing amounts in six logged days",()=>{
+  const rows=[21,22,23,24,25,27].map(d=>food(10,"2026-12-"+d));
+  rows[0].snapshot={kcal:0,carbs:null,protein:0,fat:0};
+  rows[1].snapshot.protein=null;
+  const result=nutritionPeriod(rows,null,start,end);
+  expect(result).toMatchObject({energyDays:6,carbDays:5,fatDays:6,coverage:7,meanProtein:8,shares:null});
+  expect(result.energy[0].value).toBe(0);
+  expect(result.energy.some(row=>row.date==="2026-12-26")).toBe(false);
+});

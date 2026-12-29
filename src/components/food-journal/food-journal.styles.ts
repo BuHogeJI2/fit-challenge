@@ -9,6 +9,7 @@ export const foodJournalClasses = {
   portion: clsx(
     "flex min-h-14 min-w-0 flex-1 items-center justify-between gap-2 text-left text-sm wrap-anywhere",
   ),
+  info: clsx("cursor-pointer py-3 text-sm font-medium text-accent"),
   stack: clsx("flex min-w-0 flex-col gap-3 [&_input]:scroll-mb-36 [&_select]:scroll-mb-36"),
   panel: clsx("flex min-w-0 flex-col gap-2 rounded-2xl border border-rule bg-ground-raised p-3.5 text-sm"),
   row: clsx("flex flex-wrap items-center justify-between gap-2"),

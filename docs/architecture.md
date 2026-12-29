@@ -229,3 +229,10 @@ assigns an application ID in `batch` even for one member and a distinct
 `templateId`. Each member keeps its own ID and snapshot. Repeat copies
 portions without inferring template identity. Group Undo verifies every
 saved member and the data generation before a single transactional delete.
+
+Progress compares elapsed weekdays and elapsed month days, capped at
+the shorter month. Completed calendar periods keep their full lengths.
+Four weeks means 28 days ending on the chosen date versus the preceding
+28 days. Each nutrient mean uses only days with a known total. Label
+energy is independent of macro energy. The shared day cursor has a single
+calendar axis, independent scales and no values across missing days.

@@ -5,3 +5,19 @@ export interface ICompareProps {
   unit: string;
   detail: string;
 }
+
+export interface IDailyPlotProps {
+  start: string;
+  end: string;
+  selected: string;
+  onSelect: (date: string) => void;
+  series: {
+    name: string;
+    unit: string;
+    points: { date: string; value: number }[];
+    markers?: boolean;
+    bars?: boolean;
+    goal?: number | null;
+    energy?: boolean;
+  }[];
+}

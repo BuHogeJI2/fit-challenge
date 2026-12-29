@@ -417,9 +417,13 @@ test("reviewed calorie edits and undo refresh every period and preserve macro sh
     }
     await expect(page.getByText("Protein 40.2%")).toBeVisible();
     await page.goto("/#/progress/weekly");
-    await expect(page.getByText(current + " kcal", { exact: true })).toBeVisible();
+    await expect(page.getByText(current + " kcal", { exact: true })).toHaveCount(2);
+    await expect(page.getByRole("slider")).toHaveAttribute(
+      "aria-valuetext",
+      new RegExp("Energy " + current + " kcal"),
+    );
     await page.goto("/#/progress/nutrition?range=1W&until=2026-12-10");
-    await expect(page.getByText("Average " + prior + " kcal · 1 known days")).toBeVisible();
+    await expect(page.getByText("Average " + prior + " kcal · 1 known day")).toBeVisible();
     await page.goto("/#/food");
     await button(page, "Library").click();
     await button(page, "Dishes").click();
@@ -554,4 +558,18 @@ test("weight inspection follows every raw observation and resets with the range"
   await button(page, "Previous period").click();
   await expect(input(page, "End of period")).toHaveValue("2026-12-20");
   await expect(plot).toHaveAttribute("aria-valuetext", /20.12.2026/);
+});
+
+test("compares the same day across four scales and returns to the original range", async ({ page }) => {
+  await page.goto("/#/weight?range=3M");
+  await page.getByRole("link", { name: /Weekly overview/ }).click();
+  await button(page, "4 weeks").click();
+  const plot = page.getByRole("slider", { name: /Weight, Energy/ });
+  await expect(plot).toHaveAttribute("aria-valuemax", "28");
+  await plot.press("Home");
+  await expect(plot).toHaveAttribute("aria-valuetext", /30.11.2026 .*Energy — .*Protein —/);
+  await plot.press("End");
+  await expect(plot).toHaveAttribute("aria-valuetext", /27.12.2026 .*Weight 85.4 kg .*Training 2 sessions/);
+  await page.getByRole("link", { name: "‹ Weight" }).click();
+  await expect(page).toHaveURL(/weight\?range=3M$/);
 });

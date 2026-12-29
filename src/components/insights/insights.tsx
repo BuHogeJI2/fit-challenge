@@ -1,10 +1,17 @@
-import { DateInput } from "../ui/date-input";
+import { DailyPlot } from "./daily-plot";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "wouter";
 import { getSettings, listTrainings, listSets, listExercises, listWeightEntries, db } from "../../lib/db";
 import { addDays, formatDateRange, formatShortDate, parseDateKey, useToday } from "../../lib/dates";
-import { appHref, navigateApp, useAppSearch, getAppPath } from "../../lib/navigation";
-import { displayAmount } from "../../lib/nutrition/nutrients";
+import {
+  getReturnPath,
+  useRestoreView,
+  appHref,
+  navigateApp,
+  useAppSearch,
+  getAppPath,
+} from "../../lib/navigation";
+import { macroEnergy, displayAmount } from "../../lib/nutrition/nutrients";
 import {
   calendarBounds,
   compareKnown,
@@ -12,10 +19,10 @@ import {
   periodOverview,
   breakdown,
 } from "../../lib/stats/overview";
-import { startOfPeriod, readPeriod } from "../../lib/stats/trend";
+import { periods, startOfPeriod, readPeriod } from "../../lib/stats/trend";
 import { MacroShares } from "../food-journal";
 import { Button } from "../ui";
-import { Range, Trend } from "../charts/trend";
+import { Range, PeriodNav } from "../charts/trend";
 import { insightsClasses as c } from "./insights.styles";
 import type { ICompareProps } from "./insights.types";
 
@@ -25,9 +32,16 @@ const usePeriodSearch = () => {
   const raw = params.get("until");
   const end = raw && parseDateKey(raw) && raw <= today ? raw : today;
   const set = (key: string, value: string | null) =>
-    navigateApp(appHref(getAppPath().split("?")[0], { ...Object.fromEntries(params), [key]: value }), {
-      replace: true,
-    });
+    navigateApp(
+      appHref(getAppPath().split("?")[0], {
+        ...Object.fromEntries(params),
+        ...(key === "until" || key === "range" || key === "period" ? { selected: null } : {}),
+        [key]: value,
+      }),
+      {
+        replace: true,
+      },
+    );
   return { end, params, today, set };
 };
 
@@ -36,76 +50,103 @@ export function NutritionProgress() {
   const period = readPeriod(params.get("range"));
   const logs = useLiveQuery(() => db.foodLog.orderBy("date").toArray(), []);
   const settings = useLiveQuery(getSettings, []);
+  useRestoreView(getAppPath(), !!logs && !!settings);
   if (!logs || !settings) return <p>Loading food…</p>;
   const start = startOfPeriod(period, end, logs[0]?.date ?? end);
   const target = settings.proteinGoal;
-  const { points, days, energyDays, meanKcal, meanProtein, totals, shares, reached, coverage } =
-    nutritionPeriod(logs, target, start, end);
+  const {
+    totals,
+    shares,
+    points,
+    energy,
+    days,
+    energyDays,
+    carbDays,
+    fatDays,
+    meanKcal,
+    meanProtein,
+    reached,
+    coverage,
+  } = nutritionPeriod(logs, target, start, end);
+  const span = periods[period];
+  const selected = selectedDay(params, start, end, days.at(-1)?.date ?? end);
+  const day = days.find((d) => d.date === selected);
+  const inspect = { start, end, selected, onSelect: (date: string) => set("selected", date) };
   return (
     <section className={c.stack}>
       <Range value={period} onChange={(value) => set("range", value)} />
-      <div className={c.row}>
-        <strong>{formatDateRange(start, end, today)}</strong>
-        <DateInput
-          type="date"
-          aria-label="Period end"
-          className={c.control}
-          max={today}
-          value={end}
-          onChange={(e) => set("until", e.target.value)}
-        />
-      </div>
+      <PeriodNav
+        label="Period end"
+        start={start}
+        end={end}
+        today={today}
+        previous={span ? addDays(start, -1) : undefined}
+        next={span ? addDays(end, span) : undefined}
+        onEnd={(date) => set("until", date)}
+      />
       <p className={c.small}>
-        {days.length} of {coverage} days logged · coverage reflects records only
+        {days.length} of {coverage} days logged · {coverage - days.length} unlogged
       </p>
       {days.length ? (
         <>
           <div className={c.panel}>
-            <h2 className={c.title}>Macro energy</h2>
-            {!shares && <strong className={c.stat}>{displayAmount(totals.kcal)} kcal</strong>}
-            <MacroShares ring shares={shares} kcal={totals.kcal} />
-            <p>
-              {displayAmount(totals.protein)} g protein · {displayAmount(totals.carbs)} g carbs ·{" "}
-              {displayAmount(totals.fat)} g fat
-            </p>
+            <div className={c.row}>
+              <h2 className={c.title}>Protein</h2>
+              <strong className={c.selected}>{displayAmount(meanProtein)} g avg</strong>
+            </div>
+            {target !== null && (
+              <p className={c.small}>
+                Goal {target} g · {reached} of {points.length} known days at goal
+              </p>
+            )}
+            <DailyPlot
+              {...inspect}
+              series={[{ name: "Protein", unit: "g", points, goal: target, bars: true }]}
+            />
             <p className={c.small}>
-              Average {displayAmount(meanKcal)} kcal · {energyDays} known days
+              {points.length} known · {days.length - points.length} incomplete
             </p>
           </div>
           <div className={c.panel}>
-            <h2 className={c.title}>Logged protein</h2>
-            <strong className={c.stat}>{displayAmount(meanProtein)} g average</strong>
-            <p className={c.small}>
-              {points.length} known days · {days.length - points.length} partial
-            </p>
-            <Trend
-              points={points}
-              start={start}
-              end={end}
-              metric="Recorded protein"
-              unit="g"
-              goal={target}
-              gapDays
-              bars
-              onInspect={(date) => set("selected", date)}
+            <h2 className={c.title}>Calories · label energy</h2>
+            <strong className={c.selected}>
+              Average {displayAmount(meanKcal)} kcal · {energyDays} known {energyDays === 1 ? "day" : "days"}
+            </strong>
+            <DailyPlot
+              {...inspect}
+              series={[{ name: "Label energy", unit: "kcal", points: energy, bars: true, energy: true }]}
             />
-            {target !== null && (
+          </div>
+          <div className={c.panel}>
+            <div className={c.row}>
+              <h2 className={c.title}>Macro energy</h2>
+              <strong>{formatShortDate(selected)}</strong>
+            </div>
+            {day ? (
+              <>
+                <MacroShares shares={macroEnergy(day)} kcal={day.kcal} />
+                <p>
+                  {displayAmount(day.protein)} g protein · {displayAmount(day.carbs)} g carbs ·{" "}
+                  {displayAmount(day.fat)} g fat
+                </p>
+              </>
+            ) : (
+              <p>No food logged this day.</p>
+            )}
+            <p className={c.small}>
+              Known days in period · Protein {points.length} · Carbs {carbDays} · Fat {fatDays}
+            </p>
+            <details>
+              <summary className={c.summary}>Period totals and shares</summary>
               <p>
-                Current goal {target} g ·{" "}
-                {points.length ? reached + " of " + points.length + " known days at goal" : "No known days"}
+                {displayAmount(totals.kcal)} kcal · {displayAmount(totals.protein)} g protein ·{" "}
+                {displayAmount(totals.carbs)} g carbs · {displayAmount(totals.fat)} g fat
               </p>
-            )}
-            {points.length > 0 && (
-              <Link
-                className={c.link}
-                href={
-                  "/food?date=" +
-                  (points.find((row) => row.date === params.get("selected")) ?? points.at(-1))!.date
-                }
-              >
-                Review day ›
-              </Link>
-            )}
+              <MacroShares ring shares={shares} kcal={totals.kcal} />
+            </details>
+            <Link className={c.link} href={"/food?date=" + selected}>
+              Review day ›
+            </Link>
           </div>
         </>
       ) : (
@@ -115,6 +156,11 @@ export function NutritionProgress() {
       )}
     </section>
   );
+}
+
+function selectedDay(params: URLSearchParams, start: string, end: string, fallback: string) {
+  const day = params.get("selected");
+  return day && parseDateKey(day) && day >= start && day <= end ? day : fallback;
 }
 
 function Comparison({ name, value, previous, unit, detail }: ICompareProps) {
@@ -130,8 +176,8 @@ function Comparison({ name, value, previous, unit, detail }: ICompareProps) {
           {displayAmount(value)} {unit}
         </strong>
         <p className={c.small}>
-          Prior {displayAmount(previous)} {unit}
-          {change !== null && " · " + (change > 0 ? "+" : "") + displayAmount(change)}
+          {previous === null ? "No prior log" : "Prior " + displayAmount(previous) + " " + unit}
+          {change !== null && " · " + (change > 0 ? "+" : "") + displayAmount(change) + " " + unit}
         </p>
       </div>
     </div>
@@ -146,8 +192,16 @@ export function Overview() {
   const exercises = useLiveQuery(listExercises, []);
   const trainings = useLiveQuery(listTrainings, []);
   const settings = useLiveQuery(getSettings, []);
+  useRestoreView(getAppPath(), !!(weights && sets && logs && settings && trainings && exercises));
   if (!weights || !sets || !logs || !settings || !trainings || !exercises) return <p>Loading periods…</p>;
-  const unit = params.get("period") === "month" ? "month" : "week";
+  const choice = params.get("period");
+  const unit = choice === "month" || choice === "4w" ? choice : "week";
+  const from = getReturnPath(params.toString(), "/progress/exercises");
+  const origin = from.startsWith("/weight")
+    ? "Weight"
+    : from.startsWith("/progress/nutrition")
+      ? "Nutrition"
+      : "Exercises";
   const current = calendarBounds(end, today, unit);
   const previous = calendarBounds(end, today, unit, -1);
   const range = (bounds: typeof current) => formatDateRange(bounds.start, bounds.end, today);
@@ -164,55 +218,42 @@ export function Overview() {
   const items = breakdown(sets, exercises, current.start, current.end, grouped);
   return (
     <section className={c.stack}>
-      <Link href="/progress/exercises" className={c.link}>
-        ‹ Exercise progress
+      <Link href={from} className={c.link}>
+        ‹ {origin}
       </Link>
       <h2 className={c.heading}>Weekly overview</h2>
       <div className={c.grid}>
-        {(["week", "month"] as const).map((mode) => (
+        {(["week", "4w", "month"] as const).map((mode) => (
           <Button
+            size="sm"
             key={mode}
             variant={mode === unit ? "filled" : "outline"}
             aria-pressed={mode === unit}
             onClick={() => set("period", mode)}
           >
-            {mode === "week" ? "Week" : "Month"}
+            {mode === "week" ? "Week" : mode === "4w" ? "4 weeks" : "Month"}
           </Button>
         ))}
       </div>
-      <div className={c.row}>
-        <Button variant="outline" aria-label="Previous period" onClick={() => set("until", previous.start)}>
-          ‹
-        </Button>
-        <DateInput
-          className={c.control}
-          type="date"
-          aria-label="Compare period"
-          max={today}
-          value={end}
-          onChange={(e) => set("until", e.target.value)}
-        />
-        <Button
-          variant="outline"
-          aria-label="Next period"
-          disabled={current.end >= today}
-          onClick={() => set("until", addDays(current.end, 1))}
-        >
-          ›
-        </Button>
-      </div>
+      <PeriodNav
+        start={current.start}
+        end={current.end}
+        today={today}
+        previous={previous.end}
+        next={current.pending ? undefined : addDays(current.end, unit === "4w" ? 28 : 1)}
+        label="Compare period"
+        onEnd={(date) => set("until", date)}
+      />
       <div className={c.panel}>
-        <h3 className={c.title}>
-          {range(current)}
-          {current.pending && " · partial"}
-        </h3>
-        <p className={c.small}>Compared with {range(previous)}</p>
+        <p className={c.small}>
+          {current.pending && "Partial period · "}Compared with {range(previous)}
+        </p>
         <Comparison
           name="Mean weight"
           value={a.meanKg}
           previous={b.meanKg}
           unit="kg"
-          detail={a.measured + " weigh-ins · prior " + b.measured}
+          detail={a.measured + "/" + current.length + " days · prior " + b.measured + "/" + previous.length}
         />
         <Comparison
           name="Label energy"
@@ -232,9 +273,26 @@ export function Overview() {
           unit="sessions"
           value={a.sessions}
           previous={b.sessions}
-          detail={a.active + " active days · prior " + b.active}
+          detail={
+            a.active + "/" + current.length + " active days · prior " + b.active + "/" + previous.length
+          }
         />
         <p className={c.small}>Averages include only recorded values. Coverage describes your log.</p>
+      </div>
+      <div className={c.panel}>
+        <h2 className={c.title}>Compare trends</h2>
+        <DailyPlot
+          start={current.start}
+          end={current.end}
+          selected={selectedDay(params, current.start, current.end, current.end)}
+          onSelect={(date) => set("selected", date)}
+          series={[
+            { name: "Weight", unit: "kg", points: a.weight },
+            { name: "Energy", unit: "kcal", points: a.food.energy, energy: true },
+            { name: "Protein", unit: "g", points: a.food.points },
+            { name: "Training", unit: "sessions", points: a.training, markers: true },
+          ]}
+        />
       </div>
       <div className={c.panel}>
         <div className={c.row}>

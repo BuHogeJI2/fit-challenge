@@ -125,12 +125,11 @@ export function MacroShares({
         <span className={c.carbsLabel}>Carbs {displayAmount(shares.carbs)}%</span>
         <span className={c.fatLabel}>Fat {displayAmount(shares.fat)}%</span>
       </div>
-      {kcal !== null && Math.abs(shares.energy - kcal) > 0.01 && (
-        <p className={c.small}>
-          Label {displayAmount(kcal)} kcal · Macros {displayAmount(shares.energy)} kcal using 4/4/9 kcal per
-          gram.
-        </p>
-      )}
+      <details className={c.small}>
+        <summary className={c.info}>How macro energy is calculated</summary>
+        Protein and carbs supply 4 kcal/g each, fat 9 kcal/g. Shares use these values (
+        {displayAmount(shares.energy)} kcal). Totals use label energy ({displayAmount(kcal)} kcal).
+      </details>
     </div>
   );
 }

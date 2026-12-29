@@ -1,6 +1,16 @@
 import clsx from "clsx";
 
 export const insightsClasses = {
+  plot: clsx(
+    "flex flex-col gap-2 rounded-lg text-sm [touch-action:pan-y_pinch-zoom] focus-visible:outline-2 focus-visible:outline-focus",
+  ),
+  bars: clsx("block w-full text-accent"),
+  energy: clsx("block w-full text-carbs"),
+  guide: clsx("stroke-muted/60 [stroke-dasharray:3_3]"),
+  goal: clsx("stroke-fat"),
+  axis: clsx("fill-muted text-[11px]"),
+  summary: clsx("cursor-pointer py-3 text-sm font-medium text-accent"),
+  selected: clsx("font-semibold text-accent"),
   stack: clsx("flex flex-col gap-3"),
   row: clsx("flex flex-wrap items-center justify-between gap-2"),
   panel: clsx("flex min-w-0 flex-col gap-3 rounded-2xl border border-rule bg-ground-raised p-3.5 text-sm"),
@@ -10,7 +20,7 @@ export const insightsClasses = {
   title: clsx("text-base font-semibold"),
   heading: clsx("text-2xl font-bold"),
   measure: clsx("flex flex-wrap items-center justify-between gap-2 border-t border-rule py-2"),
-  right: clsx("text-right"),
-  grid: clsx("grid grid-cols-2 gap-2"),
+  right: clsx("ml-auto text-right"),
+  grid: clsx("grid grid-cols-3 gap-2 [&>button]:px-1"),
   control: clsx("min-h-11 max-w-full rounded-xl border border-rule bg-ground-raised px-2 text-sm"),
 };

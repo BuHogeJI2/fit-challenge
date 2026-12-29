@@ -3,15 +3,30 @@ import type { TSet, TExercise, TWeightEntry } from "../db";
 import type { TFoodEntry } from "../nutrition/food.types";
 import { sumPortions, macroEnergy } from "../nutrition/nutrients";
 
-export function calendarBounds(anchor: string, today: string, unit: "week" | "month", offset = 0) {
+type TInterval = "week" | "month" | "4w";
+
+function calendarWindow(anchor: string, unit: TInterval, offset: number) {
+  if (unit === "month") return getMonthRange(shiftMonth(getMonthKey(anchor), offset));
+  if (unit === "4w") {
+    const end = addDays(anchor, offset * 28);
+    return { start: addDays(end, -27), end };
+  }
   const start = addDays(getWeekStart(anchor), offset * 7);
-  const window =
-    unit === "week"
-      ? { start, end: addDays(start, 6) }
-      : getMonthRange(shiftMonth(getMonthKey(anchor), offset));
-  const pending = window.end > today;
-  const end = pending ? today : window.end;
-  return { start: window.start, end, pending, length: differenceInDays(end, window.start) + 1 };
+  return { start, end: addDays(start, 6) };
+}
+
+export function calendarBounds(anchor: string, today: string, unit: TInterval, offset = 0) {
+  const current = calendarWindow(anchor, unit, 0);
+  const target = calendarWindow(anchor, unit, offset);
+  const pending = current.end > today;
+  if (!pending) return { ...target, pending, length: differenceInDays(target.end, target.start) + 1 };
+  const prior = calendarWindow(anchor, unit, -1);
+  const elapsed = Math.min(
+    differenceInDays(today, current.start),
+    differenceInDays(prior.end, prior.start),
+    differenceInDays(target.end, target.start),
+  );
+  return { start: target.start, end: addDays(target.start, elapsed), pending, length: elapsed + 1 };
 }
 
 export function nutritionPeriod(rows: TFoodEntry[], goal: number | null, start: string, end: string) {
@@ -28,7 +43,7 @@ export function nutritionPeriod(rows: TFoodEntry[], goal: number | null, start: 
   const points = days.flatMap((day) =>
     day.protein === null ? [] : [{ date: day.date, value: day.protein }],
   );
-  const kcal = days.flatMap((day) => (day.kcal === null ? [] : [day.kcal]));
+  const energy = days.flatMap((day) => (day.kcal === null ? [] : [{ date: day.date, value: day.kcal }]));
   const mean = (data: number[]) => (data.length ? data.reduce((a, b) => a + b, 0) / data.length : null);
   const totals = sumPortions(recorded);
   return {
@@ -36,9 +51,12 @@ export function nutritionPeriod(rows: TFoodEntry[], goal: number | null, start: 
     shares: macroEnergy(totals),
     points,
     days,
-    energyDays: kcal.length,
+    energy,
+    energyDays: energy.length,
+    carbDays: days.filter((day) => day.carbs !== null).length,
+    fatDays: days.filter((day) => day.fat !== null).length,
     coverage: differenceInDays(end, start) + 1,
-    meanKcal: mean(kcal),
+    meanKcal: mean(energy.map((p) => p.value)),
     meanProtein: mean(points.map((point) => point.value)),
     reached: goal === null ? null : points.filter((point) => point.value >= goal).length,
   };
@@ -55,15 +73,25 @@ export function periodOverview(
   const inRange = (row: { date: string }) => row.date >= start && row.date <= end;
   const measured = weights.filter(inRange);
   const sessions = sets.filter(inRange);
+  const markers = new Map<string, Set<string>>();
+  for (const set of sessions) {
+    const ids = markers.get(set.date) ?? new Set<string>();
+    ids.add(set.trainingId);
+    markers.set(set.date, ids);
+  }
   const meanKg = measured.length
     ? measured.reduce((sum, row) => sum + Math.round(row.weightKg * 10), 0) / 10 / measured.length
     : null;
   return {
+    weight: measured
+      .map((row) => ({ date: row.date, value: row.weightKg }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+    training: [...markers].map(([date, ids]) => ({ date, value: ids.size })),
     meanKg,
     measured: measured.length,
     food: nutritionPeriod(logs, goal, start, end),
     sessions: new Set(sessions.map((s) => s.trainingId)).size,
-    active: new Set(sessions.map((s) => s.date)).size,
+    active: markers.size,
   };
 }
 
