@@ -156,7 +156,7 @@ test("a cooked portion retains its nutrient snapshot across reload", async ({ pa
   await expect(input(page, "Journal date")).toHaveValue("2026-12-26");
   await page.getByRole("button", { name: "Next day" }).tap();
   await expect(input(page, "Journal date")).toHaveValue("2026-12-27");
-  await button(page, "+ Add food").first().click();
+  await button(page, "Add to Breakfast").click();
   await button(page, "+ Product").click();
   await input(page, "Name").fill("Cottage cheese");
   await input(page, "Calories").fill("150");
@@ -165,7 +165,7 @@ test("a cooked portion retains its nutrient snapshot across reload", async ({ pa
   await input(page, "Portion").fill("200");
   await button(page, "Save food").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await button(page, "+ Add food").first().click();
+  await button(page, "Add to Breakfast").click();
   await button(page, "+ Dish").click();
   await button(page, "Ingredients").click();
   await input(page, "Name").fill("Casserole");
@@ -278,7 +278,7 @@ test("Progress adds the fourth set to the draft without absorbing Boxing", async
 
 test("piece portions retain their conversion when the source changes", async ({ page }) => {
   await page.goto("/#/food");
-  await button(page, "+ Add food").first().click();
+  await button(page, "Add to Breakfast").click();
   await button(page, "+ Product").click();
   await input(page, "Name").fill("Milk");
   await button(page, "Per 100 ml").click();
@@ -465,4 +465,40 @@ test("library search covers later pages and preserves the filter after returning
   await button(page, "‹ Back").click();
   await expect(input(page, "Search all foods")).toHaveValue("Farm 149");
   expect((await snapshot(page)).foodLog).toEqual([]);
+});
+
+test("quick add targets a backdated Snack and undoes only the saved portion", async ({ page }) => {
+  await page.evaluate(
+    async (paths) => {
+      const { db } = await import(paths.db);
+      const { legacyFoodJournal } = await import(paths.fixture);
+      const item = legacyFoodJournal().data.foods[0];
+      await db.foods.add({
+        ...item,
+        name: "Eggs",
+        usualUnit: "pc",
+        gramsPerUnit: 55,
+        unit: "pc",
+        usual: 110,
+        nutrients: { ...item.nutrients, kcal: 140, protein: 12 },
+      });
+      await db.foodVersions.add(await db.foods.get(item.id));
+    },
+    { db: "/src/lib/db/index.ts", fixture: "/src/test/legacy-food-fixture.ts" },
+  );
+  await page.goto("/#/food?date=2026-12-20");
+  await button(page, "Add to Snack").click();
+  await button(page, "Add Eggs usual portion").click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText(/Eggs added/)).toBeVisible();
+  expect((await snapshot(page)).foodLog).toMatchObject([
+    { date: "2026-12-20", section: "Snack", grams: 110 },
+  ]);
+  await sheet.getByRole("button", { name: "Undo" }).click();
+  await expect(sheet.getByText("Addition undone.")).toBeVisible();
+  expect((await snapshot(page)).foodLog).toEqual([]);
+  await sheet.getByRole("button", { name: /^Eggs Farm/ }).click();
+  await input(page, "Portion").fill("1");
+  await expect(sheet.getByText("77 kcal")).toBeVisible();
+  await expect(sheet.getByText(/6.6 g protein/)).toBeVisible();
 });

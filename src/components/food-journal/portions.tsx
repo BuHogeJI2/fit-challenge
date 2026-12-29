@@ -64,9 +64,12 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
           Meal
           <select
             className={c.selector}
-            value={sections.includes(section) ? section : "Custom"}
+            value={!section ? "" : sections.includes(section) ? section : "Custom"}
             onChange={(e) => choose(e.target.value)}
           >
+            <option value="" disabled>
+              Choose meal
+            </option>
             {sections.map((name) => (
               <option key={name}>{name}</option>
             ))}
@@ -74,7 +77,7 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
           </select>
         </label>
       </div>
-      {!sections.includes(section) && (
+      {section && !sections.includes(section) && (
         <Field label="Meal name" value={custom} required onChange={(e) => setCustom(e.target.value)} />
       )}
       {rows.map((row, index) => {

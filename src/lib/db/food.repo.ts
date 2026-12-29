@@ -102,3 +102,20 @@ export const restorePortion = ({ record, generation }: { record: TFoodEntry; gen
     await db.foodLog.add(record);
     return true;
   });
+
+export function undoFoodAdd(rows: TFoodEntry[], generation: number) {
+  return db.transaction("rw", db.foodLog, db.meta, async () => {
+    if (!rows.length || generation !== (await getDataGeneration()) || rows.some((row) => row.revision !== 0))
+      return false;
+    const ids = rows.map((r) => r.id);
+    const current = await db.foodLog.bulkGet(ids);
+    if (
+      current.some(
+        (entry, i) => !entry || JSON.stringify(entry) !== JSON.stringify({ ...rows[i], revision: 1 }),
+      )
+    )
+      return false;
+    await db.foodLog.bulkDelete(ids);
+    return true;
+  });
+}

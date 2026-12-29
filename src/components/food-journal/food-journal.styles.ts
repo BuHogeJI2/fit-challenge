@@ -1,6 +1,14 @@
 import clsx from "clsx";
 
 export const foodJournalClasses = {
+  feedback: clsx(
+    "sticky top-0 z-10 flex items-center justify-between rounded-xl bg-tint px-3 text-sm text-accent",
+  ),
+  actions: clsx("min-h-11 min-w-11 cursor-pointer list-none text-center leading-[2.75rem] text-muted"),
+  meal: clsx("flex items-center justify-between gap-2 border-t border-rule"),
+  portion: clsx(
+    "flex min-h-14 min-w-0 flex-1 items-center justify-between gap-2 text-left text-sm wrap-anywhere",
+  ),
   stack: clsx("flex min-w-0 flex-col gap-3 [&_input]:scroll-mb-36 [&_select]:scroll-mb-36"),
   panel: clsx("flex min-w-0 flex-col gap-2 rounded-2xl border border-rule bg-ground-raised p-3.5 text-sm"),
   row: clsx("flex flex-wrap items-center justify-between gap-2"),
@@ -37,7 +45,7 @@ export const foodJournalClasses = {
   choices: clsx("flex flex-wrap gap-2"),
   detail: clsx("block text-xs text-muted"),
   pick: clsx(
-    "flex min-h-14 min-w-32 flex-1 items-center justify-between gap-2 border-b border-rule py-2 text-left text-sm",
+    "flex min-h-14 min-w-32 flex-1 wrap-anywhere items-center justify-between gap-2 border-b border-rule py-2 text-left text-sm",
   ),
   hint: clsx("text-xs text-muted"),
   error: clsx("text-sm text-danger"),

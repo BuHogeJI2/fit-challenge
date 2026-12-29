@@ -1,25 +1,23 @@
 import { FoodDetails } from "../food-details";
 import { foodTitle, usualRows } from "../../lib/nutrition/serving";
-import { useState } from "react";
+import { FoodPicker } from "../food-picker";
+import { FoodLibrary } from "../food-library";
+import { useState, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getDataGeneration } from "../../lib/db";
-import { listFoods, recentFoods, saveFood, savePortions } from "../../lib/db/food.repo";
-import { blankFood, uniqueRecent, startPortion } from "../../lib/nutrition/entry";
-import { displayAmount, findFoods } from "../../lib/nutrition/nutrients";
-import type { TFood } from "../../lib/nutrition/food.types";
-import { Button, Field, Sheet, useToast } from "../ui";
+import { listFoods, undoFoodAdd, recentFoods, saveFood, savePortions } from "../../lib/db/food.repo";
+import { blankFood, startPortion } from "../../lib/nutrition/entry";
+import type { TFood, TFoodEntry } from "../../lib/nutrition/food.types";
+import { Button, Sheet, useToast, type TToast } from "../ui";
 import { FoodEditor } from "./food-editor";
 import { Portions } from "./portions";
 import { foodJournalClasses as c } from "./food-journal.styles";
 import type { IFoodLogProps } from "./food-journal.types";
 
-const tabs = ["Recent", "Products", "Dishes", "Templates", "Archived"] as const;
-const types = { product: "Products", manual: "Dishes", recipe: "Dishes", meal: "Templates" };
-
 export function FoodLog({
   date,
   today,
-  section = "Breakfast",
+  section = "",
   initial,
   source,
   library = false,
@@ -30,7 +28,11 @@ export function FoodLog({
   const generation = useLiveQuery(getDataGeneration, []);
   const toast = useToast();
   const [query, search] = useState("");
-  const [tab, select] = useState<(typeof tabs)[number]>(library ? "Products" : "Recent");
+  const [meal, choose] = useState(section);
+  const [browse, setBrowse] = useState(false);
+  const [feedback, notify] = useState<TToast>();
+  const retry = useRef<{ food: TFoodEntry[]; key: string } | null>(null);
+  const pending = useRef(false);
   const [detail, details] = useState<string | undefined>(source);
   const [edit, setEdit] = useState<TFood | null>(null);
   const [rows, setRows] = useState(initial ?? null);
@@ -40,7 +42,10 @@ export function FoodLog({
   if (!foods || !recent || generation === undefined) return null;
   const selected = foods.find((f) => f.id === detail);
   const dismiss = () => {
-    if (!busy) close();
+    if (!busy) {
+      if (feedback) toast.show(feedback);
+      close();
+    }
   };
   const cancel = () => {
     if (dirty && !confirm("Discard unsaved food changes?")) return;
@@ -50,7 +55,8 @@ export function FoodLog({
     setError("");
   };
   const run = async (action: () => Promise<void>) => {
-    if (busy) return;
+    if (pending.current) return;
+    pending.current = true;
     setError("");
     wait(true);
     try {
@@ -58,27 +64,53 @@ export function FoodLog({
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save. Try again.");
     } finally {
+      pending.current = false;
       wait(false);
     }
   };
-  const add = (food: TFood) => {
+  const record = async (items: TFoodEntry[], quick = false) => {
+    await savePortions(items, generation);
+    retry.current = null;
+    const notice: TToast = {
+      message: items[0].revision
+        ? "Portion updated."
+        : (items.length > 1 ? "Meal" : items[0].name) +
+          " added to " +
+          items[0].section +
+          " · " +
+          items[0].date,
+    };
+    if (!items[0].revision)
+      notice.action = {
+        label: "Undo",
+        onAction: async () => {
+          const done = await undoFoodAdd(items, generation);
+          const result = { message: done ? "Addition undone." : "Entry changed. Undo unavailable." };
+          notify(result);
+          if (!document.querySelector("dialog[open]")) toast.show(result);
+        },
+      };
+    mark(false);
+    if (quick) notify(notice);
+    else {
+      toast.show(notice);
+      close();
+    }
+  };
+  const add = (food: TFood, quick = false) => {
     try {
-      const data = usualRows(food, foods);
+      const key = JSON.stringify([food.id, food.revision, date, meal]);
+      const items =
+        retry.current?.key === key ? retry.current.food : startPortion(usualRows(food, foods), date, meal);
       setError("");
-      setRows(startPortion(data, date, section));
+      if (quick && meal && food.usual && food.kind !== "meal") {
+        retry.current = { key, food: items };
+        void run(() => record(items, true));
+      } else setRows(items);
     } catch {
       setError("A meal item was archived. Update the meal to log it.");
     }
   };
-  const visible =
-    tab === "Archived"
-      ? findFoods(
-          foods.filter((item) => item.archived).map((item) => ({ ...item, archived: false })),
-          query,
-        ).map((item) => ({ ...item, archived: true }))
-      : tab === "Recent" && !query
-        ? uniqueRecent(recent, foods)
-        : findFoods(foods, query).filter((item) => tab === "Recent" || types[item.kind] === tab);
   const archive = (food: TFood) =>
     run(async () => {
       await saveFood({ ...food, archived: !food.archived }, generation);
@@ -92,9 +124,33 @@ export function FoodLog({
         ? foodTitle(selected) + " details"
         : library && !rows
           ? "Create food"
-          : "Add food";
+          : rows
+            ? "Choose portion"
+            : browse
+              ? "Library"
+              : meal
+                ? "Add to " + meal
+                : "Add food";
   return (
     <Sheet open dirty={dirty} title={title} onClose={dismiss}>
+      {feedback && !edit && !rows && !selected && (
+        <div className={c.feedback} role="status">
+          {feedback.message}
+          {feedback.action && (
+            <Button
+              variant="quiet"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await feedback.action?.onAction();
+                })
+              }
+            >
+              Undo
+            </Button>
+          )}
+        </div>
+      )}
       {error && (
         <p role="alert" className={c.error}>
           {error}
@@ -126,7 +182,6 @@ export function FoodLog({
                 mark(false);
                 setEdit(null);
                 search("");
-                select(types[draft.kind] as (typeof tabs)[number]);
                 if (!library && !draft.revision) add(saved);
                 else details(saved.id);
               })
@@ -146,14 +201,7 @@ export function FoodLog({
             today={today}
             busy={busy}
             cancel={cancel}
-            save={(items) =>
-              run(async () => {
-                await savePortions(items, generation);
-                toast.show({ message: "Saved to " + items[0].section + " · " + items[0].date });
-                mark(false);
-                close();
-              })
-            }
+            save={(items) => run(() => record(items))}
           />
         ) : selected ? (
           <FoodDetails
@@ -184,30 +232,27 @@ export function FoodLog({
           />
         ) : (
           <>
-            {!library && (
-              <>
-                <Field
-                  label="Search foods"
-                  type="search"
-                  autoComplete="off"
-                  value={query}
-                  onChange={(event) => search(event.target.value)}
+            {!library &&
+              (browse ? (
+                <>
+                  <Button variant="quiet" onClick={() => setBrowse(false)}>
+                    ‹ Back to picker
+                  </Button>
+                  <FoodLibrary open={(food) => details(food?.id)} />
+                </>
+              ) : (
+                <FoodPicker
+                  foods={foods}
+                  logs={recent}
+                  busy={busy}
+                  query={query}
+                  search={search}
+                  meal={meal}
+                  choose={choose}
+                  select={add}
+                  browse={() => setBrowse(true)}
                 />
-                <div className={c.choices}>
-                  {tabs.map((name) => (
-                    <Button
-                      size="sm"
-                      key={name}
-                      variant={tab === name ? "filled" : "quiet"}
-                      aria-pressed={tab === name}
-                      onClick={() => select(name)}
-                    >
-                      {name}
-                    </Button>
-                  ))}
-                </div>
-              </>
-            )}
+              ))}
             <div className={c.choices}>
               <Button size="sm" variant="outline" onClick={() => setEdit(blankFood("product", query))}>
                 + Product
@@ -219,56 +264,6 @@ export function FoodLog({
                 + Saved meal
               </Button>
             </div>
-            {!library && !visible.length && (
-              <p className={c.small}>
-                {tab === "Recent" && !query ? "Search or create your first item." : "No results."}
-              </p>
-            )}
-            {!library &&
-              visible.map((item) => (
-                <div key={item.id} className={c.row}>
-                  <button
-                    type="button"
-                    className={c.pick}
-                    disabled={busy}
-                    onClick={() => (library || item.archived ? details(item.id) : add(item))}
-                  >
-                    <span>
-                      <strong>{item.name}</strong> {item.brand}
-                      <span className={c.detail}>
-                        {item.kind === "meal"
-                          ? item.ingredients.length + " items"
-                          : displayAmount(item.nutrients.kcal) +
-                            " kcal · " +
-                            displayAmount(item.nutrients.protein) +
-                            " g protein / 100 " +
-                            (item.basis ?? "g")}
-                        {item.usual && " · " + item.usual + " " + (item.basis ?? "g")}
-                      </span>
-                    </span>
-                    {!library && !item.archived && <span>＋</span>}
-                  </button>
-                  {!library && !item.archived && (
-                    <Button
-                      variant="quiet"
-                      size="sm"
-                      onClick={() => {
-                        details(item.id);
-                      }}
-                    >
-                      Details
-                    </Button>
-                  )}
-                  <Button
-                    variant="quiet"
-                    disabled={busy}
-                    size="sm"
-                    onClick={() => void archive(foods.find((f) => f.id === item.id) ?? item)}
-                  >
-                    {item.archived ? "Restore" : "Archive"}
-                  </Button>
-                </div>
-              ))}
           </>
         )}
       </div>

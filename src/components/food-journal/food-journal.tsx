@@ -128,7 +128,7 @@ export function FoodJournal() {
   const rows = useLiveQuery(() => journalOn(date), [date]);
   const generation = useLiveQuery(getDataGeneration, []);
   const [picked, setPicked] = useState<TFoodEntry[] | null>(null);
-  const [section, choose] = useState("Breakfast");
+  const section = params.get("meal") ?? "";
   const toast = useToast();
   if (!rows || generation === undefined) return <p>Loading food…</p>;
   const library = params.has("library");
@@ -136,9 +136,11 @@ export function FoodJournal() {
     if (parseDateKey(date) && date <= today) navigateApp(appHref("/food", { date }), { replace: true });
   };
   const open = (section: string, entries: TFoodEntry[] | null = null) => {
-    choose(section);
     setPicked(entries);
-    navigateApp(appHref("/food", { date, log: "food" }), { state: { journal: true } });
+    navigateApp(
+      appHref("/food", { date, log: "food", meal: section || null, entries: entries ? "1" : null }),
+      { state: { journal: true } },
+    );
   };
   const remove = async (row: TFoodEntry) => {
     try {
@@ -216,53 +218,69 @@ export function FoodJournal() {
               Go to today
             </Button>
           )}
-          <FoodSummary date={date} log={() => open("Breakfast")} />
+          <FoodSummary date={date} log={() => open("")} />
           <div className={c.row}>
             <h2 className={c.title}>{date === today ? "Meals today" : "Meals"}</h2>
-            <Button size="sm" variant="quiet" onClick={() => open("Breakfast")}>
+            <Button size="sm" variant="quiet" onClick={() => open("")}>
               + Add food
             </Button>
           </div>
-          <div className={c.panel}>
+          <div className={c.stack}>
             {[...groups].map((name) => {
               const items = ordered.filter((row) => row.section === name);
               return (
-                <section key={name}>
+                <section key={name} className={items.length ? c.panel : c.stack}>
                   <div className={c.row}>
-                    <button type="button" className={c.section} onClick={() => open(name)}>
-                      {name} ＋
-                    </button>
-                    {items.length > 0 && <span>{displayAmount(sumPortions(items).kcal)} kcal</span>}
+                    <h3 className={c.section}>{name}</h3>
+                    {items.length > 0 && (
+                      <strong>
+                        {displayAmount(sumPortions(items).kcal, 0)} kcal{" "}
+                        <span className={c.small}>
+                          · {displayAmount(sumPortions(items).protein)} g protein
+                        </span>
+                      </strong>
+                    )}
+                    <Button variant="quiet" aria-label={"Add to " + name} onClick={() => open(name)}>
+                      ＋
+                    </Button>
                   </div>
                   {items.map((row) => {
                     const meal = row.batch ? items.filter((item) => item.batch === row.batch) : [];
                     return (
-                      <div className={c.log} key={row.id}>
-                        <button className={c.line} onClick={() => open(name, [row])}>
+                      <div className={c.meal} key={row.id}>
+                        <button className={c.portion} onClick={() => open(name, [row])}>
                           <span>
-                            {row.name} · {servingText(row)}
+                            <strong>{row.name}</strong>
+                            <span className={c.detail}>
+                              {servingText(row)} · {displayAmount(sumPortions([row]).protein)} g protein
+                            </span>
                           </span>
                           <span>{displayAmount(sumPortions([row]).kcal)} kcal ›</span>
                         </button>
-                        <Button
-                          variant="quiet"
-                          size="sm"
-                          onClick={() => open(name, startPortion([row], today, name))}
-                        >
-                          Repeat
-                        </Button>
-                        {meal.length > 1 && meal[0].id === row.id && (
+                        <details>
+                          <summary aria-label={"Actions for " + row.name} className={c.actions}>
+                            •••
+                          </summary>
                           <Button
                             variant="quiet"
                             size="sm"
-                            onClick={() => open(name, startPortion(meal, today, name))}
+                            onClick={() => open(name, startPortion([row], today, name))}
                           >
-                            Repeat meal
+                            Repeat
                           </Button>
-                        )}
-                        <Button variant="quiet" size="sm" onClick={() => void remove(row)}>
-                          Delete
-                        </Button>
+                          {meal.length > 1 && meal[0].id === row.id && (
+                            <Button
+                              variant="quiet"
+                              size="sm"
+                              onClick={() => open(name, startPortion(meal, today, name))}
+                            >
+                              Repeat meal
+                            </Button>
+                          )}
+                          <Button variant="quiet" size="sm" onClick={() => void remove(row)}>
+                            Delete
+                          </Button>
+                        </details>
                       </div>
                     );
                   })}
@@ -272,13 +290,13 @@ export function FoodJournal() {
           </div>
         </>
       )}
-      {((params.get("log") === "food" && !library) || params.get("log") === "manage") && (
+      {(params.get("log") === "food" || params.get("log") === "manage") && (
         <FoodLog
           key={date}
           today={today}
           date={date}
           section={section}
-          initial={picked}
+          initial={params.has("entries") ? picked : null}
           library={params.get("log") === "manage"}
           source={params.get("source") ?? undefined}
           close={() => {
