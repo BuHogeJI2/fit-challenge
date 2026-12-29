@@ -18,3 +18,13 @@ export interface IRangeProps {
   value: TPeriod;
   onChange: (value: TPeriod) => void;
 }
+
+export interface IPeriodNavProps {
+  start: string;
+  end: string;
+  today: string;
+  previous?: string;
+  next?: string;
+  onEnd: (end: string) => void;
+  label?: string;
+}

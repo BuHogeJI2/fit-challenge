@@ -234,3 +234,9 @@ Exercises and in each exercise's details.
 Exercise stars pin individual shortcuts. Assign groups keeps the explicit
 selection across filters and names hidden selections. If any selected record
 has changed or been archived, the entire group change is rejected.
+
+Progress opens pinned exercises with the latest day and all-time best.
+Mini charts use up to 12 recent daily results or recorded weeks for visits.
+Browse all keeps filters and detail links. Weight and exercise ranges page
+by their own length. The date control sets the end independently of the
+latest result. Drag or use arrows, Home and End to inspect observations.

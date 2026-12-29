@@ -1,3 +1,4 @@
+import {dateTicks,trendTicks} from "../lib/stats/trend";
 import { describe, expect, it } from "vitest";
 import {
   buildLinePoints,
@@ -197,4 +198,13 @@ describe("value scale floor", () => {
     expect(scale(max)).toBe(0);
     expect(niceTicks(min, max).every((tick) => tick >= 0)).toBe(true);
   });
+});
+
+it("keeps sparse, single-day and integer chart ticks readable", () => {
+  expect(dateTicks("2026-01-02","2026-01-02")).toEqual([{ date:"2026-01-02", ratio:0.5 }]);
+  expect(dateTicks("2025-12-31","2026-01-06").map(t=>t.date)).toEqual([
+    "2025-12-31","2026-01-02","2026-01-03","2026-01-05","2026-01-06",
+  ]);
+  expect(trendTicks(0,1,true,0).ticks).toEqual([0,1]);
+  expect(trendTicks(65,65,false,0).ticks).toEqual([64,65,66]);
 });

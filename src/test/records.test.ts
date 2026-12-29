@@ -31,3 +31,17 @@ it("distinguishes all-load records from latest, exact load and volume", () => {
     points: [{ value: 2, ids: [base.trainingId] }],
   });
 });
+
+it("uses the highest reps to break load ties and keeps each exercise's own unit", () => {
+  const all = syntheticJournal().data.sets;
+  const records = (metric: Parameters<typeof exerciseRecords>[0], id: string) =>
+    exerciseRecords(metric, all.filter(row=>row.exerciseId===id), "2026-12-27", "2026-12-27");
+  expect(records("reps_weight","x0")).toMatchObject({best:{weightKg:74,reps:8},latest:{weightKg:70,reps:8}});
+  expect(records("reps","x1")).toMatchObject({unit:"reps",best:{reps:8}});
+  expect(records("time","x2")).toMatchObject({unit:"s",best:{seconds:65}});
+  const base=all[0];
+  const tie=exerciseRecords("reps_weight",[base,{...base,reps:9}],base.date,base.date);
+  expect(tie.latest?.reps).toBe(9);
+  expect(exerciseRecords("session",[base,{...base,durationSeconds:120}],base.date,base.date))
+    .toMatchObject({count:2,known:1,seconds:120,days:1});
+});

@@ -539,3 +539,19 @@ test("scrolling history restores older weeks and the selected visit", async ({ p
   await expect(page).toHaveURL(/weeks=8/);
   await expect(page.locator('a[href="' + href + '"]')).toBeFocused();
 });
+
+test("weight inspection follows every raw observation and resets with the range", async ({ page }) => {
+  await page.goto("/#/weight");
+  await button(page, "All").click();
+  const plot = page.getByRole("slider", { name: "Body weight (kg)" });
+  await expect(plot).toHaveAttribute("aria-valuemax", "91");
+  await plot.press("Home");
+  await expect(plot).toHaveAttribute("aria-valuetext", /01.09.2026 .*Trend/);
+  await plot.press("ArrowRight");
+  await expect(plot).toHaveAttribute("aria-valuenow", "2");
+  await button(page, "1W").click();
+  await expect(plot).toHaveAttribute("aria-valuetext", /27.12.2026 .*85.4 kg/);
+  await button(page, "Previous period").click();
+  await expect(input(page, "End of period")).toHaveValue("2026-12-20");
+  await expect(plot).toHaveAttribute("aria-valuetext", /20.12.2026/);
+});

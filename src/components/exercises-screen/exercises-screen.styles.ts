@@ -60,6 +60,12 @@ const breakdown = clsx(
 );
 
 export const exercisesScreenClasses = {
+  overview: clsx("flex min-h-11 items-center justify-center text-sm font-semibold text-accent"),
+  pinTrend: clsx(
+    "grid min-h-24 grid-cols-[minmax(0,1fr)_33%_auto] items-center gap-3 rounded-2xl border border-rule bg-ground-raised p-3 text-accent",
+  ),
+  latest: clsx("text-xl font-bold tracking-tight"),
+  manageLink: clsx("flex min-h-11 items-center text-sm font-semibold text-accent"),
   bulk: clsx("flex flex-col gap-2 rounded-xl border border-rule bg-ground-raised p-3"),
   select: clsx("min-h-11 rounded-xl border border-rule-strong px-2"),
   pin: clsx("size-11 shrink-0 text-xl text-accent"),

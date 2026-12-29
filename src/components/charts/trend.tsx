@@ -1,10 +1,49 @@
 import { formatDuration } from "../../lib/numbers";
 import { useState } from "react";
 import type { PointerEvent } from "react";
-import { differenceInDays, formatFullDate, formatShortDate } from "../../lib/dates";
-import { periods, type TPeriod } from "../../lib/stats/trend";
+import { DateInput } from "../ui/date-input";
+import { formatDateRange, differenceInDays, formatFullDate, formatShortDate } from "../../lib/dates";
+import { dateTicks, trendTicks, periods, type TPeriod } from "../../lib/stats/trend";
 import { trendClasses as c } from "./trend.styles";
-import type { IRangeProps, ITrendProps } from "./trend.types";
+import type { IPeriodNavProps, IRangeProps, ITrendProps } from "./trend.types";
+
+export function PeriodNav({
+  start,
+  end,
+  today,
+  previous,
+  next,
+  onEnd,
+  label = "End of period",
+}: IPeriodNavProps) {
+  return (
+    <div className={c.nav}>
+      {previous && (
+        <button className={c.arrow} aria-label="Previous period" onClick={() => onEnd(previous)}>
+          ‹
+        </button>
+      )}
+      <DateInput
+        className={c.date}
+        aria-label={label}
+        display={formatDateRange(start, end, today)}
+        max={today}
+        value={end}
+        onChange={(event) => onEnd(event.target.value || today)}
+      />
+      {next && (
+        <button
+          className={c.arrow}
+          aria-label="Next period"
+          disabled={end >= today}
+          onClick={() => onEnd(next > today ? today : next)}
+        >
+          ›
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function Range({ value, onChange }: IRangeProps) {
   return (
@@ -51,8 +90,7 @@ export function Trend({
     low = Math.min(low, point.value, point.mean ?? point.value);
     high = Math.max(high, point.value, point.mean ?? point.value);
   }
-  const min = bars ? 0 : Math.max(0, low - 0.4);
-  const max = high + (bars ? 0 : 0.4) || 1;
+  const { min, max, ticks } = trendTicks(low, high, !!bars, precision);
   const y = (v: number) => height - ((v - min) / (max - min)) * height;
   const coords = points.map((p) => ({
     x: span ? (width * differenceInDays(p.date, start)) / span : width / 2,
@@ -115,7 +153,7 @@ export function Trend({
         onPointerMove={inspect}
       >
         {!compact &&
-          [max, (min + max) / 2, min].map((tick) => (
+          ticks.map((tick) => (
             <g key={tick}>
               <line x2={width} y1={y(tick)} y2={y(tick)} className={c.grid} />
               <text x="302" y={y(tick) + 4} textAnchor="end" className={c.text}>
@@ -124,6 +162,9 @@ export function Trend({
             </g>
           ))}
         {!compact && goal != null && <line className={c.goal} x2={width} y1={y(goal)} y2={y(goal)} />}
+        {!compact && picked && index >= 0 && (
+          <line className={c.guide} x1={coords[position].x} x2={coords[position].x} y2={height} />
+        )}
         {!bars && <path d={path} className={compact ? c.miniLine : c.line} strokeWidth={compact ? 2.5 : 2} />}
         {coords.map(({ x, raw }, i) => {
           if (compact)
@@ -143,7 +184,7 @@ export function Trend({
               />
             );
           }
-          if (i !== position && i % Math.ceil(points.length / 80)) return null;
+          if (!gapDays && i !== position && i % Math.ceil(points.length / 250)) return null;
           return (
             <circle
               key={i}
@@ -156,12 +197,16 @@ export function Trend({
         })}
         {!compact && (
           <g className={c.text}>
-            <text y={height + 21}>{formatShortDate(start)}</text>
-            {end !== start && (
-              <text x={width} y={height + 21} textAnchor="end">
-                {formatShortDate(end)}
+            {dateTicks(start, end).map(({ date, ratio }) => (
+              <text
+                key={date}
+                y={height + 21}
+                x={width * ratio}
+                textAnchor={ratio === 0 ? "start" : ratio === 1 ? "end" : "middle"}
+              >
+                {formatShortDate(date)}
               </text>
-            )}
+            ))}
           </g>
         )}
       </svg>

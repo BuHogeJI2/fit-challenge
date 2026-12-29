@@ -179,6 +179,7 @@ export function WeightScreen() {
     return (
       <section className={weightScreenClasses.screen}>
         <WeightTrend
+          key={JSON.stringify([params.get("range"), params.get("until"), todayKey])}
           entries={entries}
           today={todayKey}
           goal={settings.goalWeightKg}

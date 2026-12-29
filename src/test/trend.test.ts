@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { deleteWeightEntry, saveWeightEntry, listWeightEntries, getDataGeneration } from "../lib/db";
+import {syntheticJournal} from "./redesign-fixture";
 import { weightTrend, startOfPeriod } from "../lib/stats/trend";
 import { resetDatabase } from "./db-test-utils";
 
@@ -46,4 +47,10 @@ it("moves a weigh-in to a free day and prevents a stale delete", async () => {
   await expect(deleteWeightEntry(source.id, { record: source, generation })).rejects.toThrow("Reload");
   expect(await listWeightEntries()).toEqual([moved]);
   expect(moved).toMatchObject({ id: source.id, note: "AM", date: "2026-03-04" });
+});
+
+it("retains the independent latest weight for empty and complete ranges", () => {
+  const rows = syntheticJournal().data.weightEntries.reverse();
+  expect(weightTrend(rows, "All", "2026-12-27")).toMatchObject({ count: 91, latest: { weightKg: 85.4 } });
+  expect(weightTrend(rows, "1W", "2026-08-01")).toMatchObject({ count: 0, latest: { weightKg: 85.4 }, mean: null });
 });

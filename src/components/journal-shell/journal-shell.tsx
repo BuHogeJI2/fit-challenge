@@ -182,7 +182,7 @@ export function Header() {
               </Link>
             </nav>
           )}
-          {title === "Progress" && path !== "/progress/weekly" && (
+          {title === "Progress" && path !== "/progress/weekly" && path !== "/progress/exercises" && (
             <Link className={c.overview} href="/progress/weekly">
               Weekly overview ›
             </Link>

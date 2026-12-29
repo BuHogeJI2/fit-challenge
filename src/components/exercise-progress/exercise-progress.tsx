@@ -1,18 +1,18 @@
-import { DateInput } from "../ui/date-input";
 import { Link } from "wouter";
 import { useState } from "react";
-import { formatDateInContext, formatDateRange, parseDateKey } from "../../lib/dates";
+import { formatDateInContext, addDays, parseDateKey } from "../../lib/dates";
 import { appHref, getAppPath, navigateApp, useAppSearch } from "../../lib/navigation";
 import { formatDuration } from "../../lib/numbers";
 import { exerciseRecords } from "../../lib/stats/records";
-import { readPeriod, startOfPeriod } from "../../lib/stats/trend";
-import { Range, Trend } from "../charts/trend";
+import { periods, readPeriod, startOfPeriod } from "../../lib/stats/trend";
+import { PeriodNav, Range, Trend } from "../charts/trend";
 import { exerciseProgressClasses as c } from "./exercise-progress.styles";
 import type { IExerciseProgressProps } from "./exercise-progress.types";
 
 export function ExerciseProgress({ exercise, sets, today, trainings }: IExerciseProgressProps) {
   const params = new URLSearchParams(useAppSearch());
   const period = readPeriod(params.get("range"), "3M");
+  const span = periods[period];
   const [picked, pick] = useState("");
   const rawEnd = params.get("until");
   const end = rawEnd && parseDateKey(rawEnd) && rawEnd <= today ? rawEnd : today;
@@ -90,17 +90,14 @@ export function ExerciseProgress({ exercise, sets, today, trainings }: IExercise
         )}
       </div>
       <Range value={period} onChange={(value) => update("range", value)} />
-      <div className={c.row}>
-        {formatDateRange(start, end, today)}
-        <DateInput
-          aria-label="End of period"
-          className={c.choice}
-          type="date"
-          value={end}
-          max={today}
-          onChange={(e) => update("until", e.target.value)}
-        />
-      </div>
+      <PeriodNav
+        start={start}
+        end={end}
+        today={today}
+        previous={span ? addDays(start, -1) : undefined}
+        next={span ? addDays(end, span) : undefined}
+        onEnd={(until) => update("until", until)}
+      />
       <Trend
         key={period + end + monthly + volume}
         points={points}

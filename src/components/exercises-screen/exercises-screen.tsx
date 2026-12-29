@@ -1,3 +1,4 @@
+import { PinnedTrend } from "./pinned-trend";
 import { BulkGroups } from "./bulk-groups";
 import { getDataGeneration, toggleExercisePin } from "../../lib/db";
 import { TrainingHistory } from "./training-history";
@@ -168,6 +169,7 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
     q: params.get("q"),
     group: params.get("group"),
     archived: params.get("archived"),
+    browse: params.get("browse"),
   });
   const [savedEntry, markSaved] = useSavedEntry();
   useRestoreView(getAppPath(), Boolean(exercises && sets && trainings));
@@ -184,6 +186,8 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
   const matching = filterExercises(active, query, group).filter(
     (exercise) => !progress || sets.some((s) => s.exerciseId === exercise.id),
   );
+  const pinned = active.filter((row) => row.pinned);
+  const browse = !progress || !pinned.length || params.get("browse") === "1";
   const recent = recentExercises(matching, sets);
   const archived = exercises
     .filter((exercise) => exercise.archivedAt)
@@ -379,93 +383,142 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
         </>
       ) : (
         <>
-          <h1 className={classes.visuallyHidden}>Exercise library</h1>
-          <ExerciseFilters query={query} group={group} onFilter={(q, group) => updateParams({ q, group })} />
-          {!progress && active.length > 0 && (
-            <Button variant="outline" onClick={() => setBulk(!bulk)}>
-              {bulk ? "Cancel selection" : "Assign groups"}
-            </Button>
-          )}
-          {!progress && bulk ? (
-            <BulkGroups items={matching} />
-          ) : (
+          {progress && (
             <>
-              {!progress && !query && !group && recent.length > 0 && (
-                <>
-                  <h2 className={classes.trainingName}>Recent / pinned</h2>
-                  <ul className={classes.list}>
-                    {recent.map((exercise) => (
-                      <ExerciseRow
-                        key={exercise.id}
-                        exercise={exercise}
-                        sets={sets}
-                        todayKey={todayKey}
-                        returnTo={returnTo}
-                        savedEntry={savedEntry}
-                      />
-                    ))}
-                  </ul>
-                </>
-              )}
               <div className={classes.libraryHead}>
-                <p className={classes.libraryCount}>{plural(matching.length, "exercise")}</p>
-                {!progress && (
-                  <Button variant="soft" size="sm" onClick={() => setIsCreating(true)}>
-                    New exercise
-                  </Button>
-                )}
+                <h2 className={classes.name}>Pinned exercises</h2>
+                <Link className={classes.manageLink} href="/exercises?view=library">
+                  Manage
+                </Link>
               </div>
-              {!matching.length && active.length > 0 && (
-                <Button onClick={() => updateParams({ q: null, group: null })}>Clear filters</Button>
-              )}
-              {active.length ? (
-                <ul className={classes.list} aria-label="Exercises">
-                  {matching.map((exercise) => (
-                    <ExerciseRow
-                      key={exercise.id}
-                      exercise={exercise}
-                      sets={sets}
-                      todayKey={todayKey}
-                      returnTo={returnTo}
-                      savedEntry={savedEntry}
-                    />
-                  ))}
-                </ul>
+              {pinned.length ? (
+                pinned.map((exercise) => (
+                  <PinnedTrend
+                    key={exercise.id}
+                    exercise={exercise}
+                    sets={sets}
+                    todayKey={todayKey}
+                    returnTo={returnTo}
+                  />
+                ))
               ) : (
-                <p className={classes.empty}>
-                  {isEmpty ? "Add the exercises you train, then log your sets." : "No active exercises yet."}
-                </p>
+                <p className={classes.last}>Star exercises in Train to compare trends here.</p>
+              )}
+              {pinned.length > 0 && (
+                <Button
+                  variant="outline"
+                  aria-expanded={browse}
+                  onClick={() => updateParams({ browse: browse ? null : "1" })}
+                >
+                  {browse ? "Hide all exercises" : "Browse all exercises"}
+                </Button>
               )}
             </>
           )}
-          {archived.length ? (
-            <details
-              className={classes.archived}
-              open={params.get("archived") === "1"}
-              onToggle={(event) => {
-                if (event.currentTarget.open !== (params.get("archived") === "1"))
-                  updateParams({ archived: event.currentTarget.open ? "1" : null });
-              }}
-            >
-              <summary className={classes.archivedSummary}>Archived ({archived.length})</summary>
-              <ul className={classes.archivedList}>
-                {archived.map((exercise) => (
-                  <li key={exercise.id}>
-                    <Link
-                      href={appHref(`/exercises/${exercise.id}`, { from: returnTo })}
-                      onClick={() => rememberView(returnTo)}
-                      className={classes.archivedLink}
-                    >
-                      {exercise.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
+          {browse && (
+            <>
+              <h1 className={classes.visuallyHidden}>Exercise library</h1>
+              <ExerciseFilters
+                query={query}
+                group={group}
+                onFilter={(q, group) => updateParams({ q, group })}
+              />
+              {!progress && active.length > 0 && (
+                <Button variant="outline" onClick={() => setBulk(!bulk)}>
+                  {bulk ? "Cancel selection" : "Assign groups"}
+                </Button>
+              )}
+              {!progress && bulk ? (
+                <BulkGroups items={matching} />
+              ) : (
+                <>
+                  {!progress && !query && !group && recent.length > 0 && (
+                    <>
+                      <h2 className={classes.trainingName}>Recent / pinned</h2>
+                      <ul className={classes.list}>
+                        {recent.map((exercise) => (
+                          <ExerciseRow
+                            key={exercise.id}
+                            exercise={exercise}
+                            sets={sets}
+                            todayKey={todayKey}
+                            returnTo={returnTo}
+                            savedEntry={savedEntry}
+                          />
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  <div className={classes.libraryHead}>
+                    <p className={classes.libraryCount}>{plural(matching.length, "exercise")}</p>
+                    {!progress && (
+                      <Button variant="soft" size="sm" onClick={() => setIsCreating(true)}>
+                        New exercise
+                      </Button>
+                    )}
+                  </div>
+                  {!matching.length && (query || group) ? (
+                    <Button onClick={() => updateParams({ q: null, group: null })}>Clear filters</Button>
+                  ) : !matching.length && active.length > 0 ? (
+                    <p className={classes.last}>No exercise history yet.</p>
+                  ) : null}
+                  {active.length ? (
+                    <ul className={classes.list} aria-label="Exercises">
+                      {matching.map((exercise) => (
+                        <ExerciseRow
+                          key={exercise.id}
+                          exercise={exercise}
+                          sets={sets}
+                          todayKey={todayKey}
+                          returnTo={returnTo}
+                          savedEntry={savedEntry}
+                        />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className={classes.empty}>
+                      {isEmpty
+                        ? "Add the exercises you train, then log your sets."
+                        : "No active exercises yet."}
+                    </p>
+                  )}
+                </>
+              )}
+              {archived.length ? (
+                <details
+                  className={classes.archived}
+                  open={params.get("archived") === "1"}
+                  onToggle={(event) => {
+                    if (event.currentTarget.open !== (params.get("archived") === "1"))
+                      updateParams({ archived: event.currentTarget.open ? "1" : null });
+                  }}
+                >
+                  <summary className={classes.archivedSummary}>Archived ({archived.length})</summary>
+                  <ul className={classes.archivedList}>
+                    {archived.map((exercise) => (
+                      <li key={exercise.id}>
+                        <Link
+                          href={appHref(`/exercises/${exercise.id}`, { from: returnTo })}
+                          onClick={() => rememberView(returnTo)}
+                          className={classes.archivedLink}
+                        >
+                          {exercise.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </>
+          )}
         </>
       )}
 
+      {progress && (
+        <Link className={classes.overview} href="/progress/weekly">
+          Weekly overview ›
+        </Link>
+      )}
       <ExerciseFormSheet
         open={isCreating}
         exercise={null}

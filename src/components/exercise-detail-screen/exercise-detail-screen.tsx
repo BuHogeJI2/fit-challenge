@@ -275,7 +275,8 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
 
       <h1 className={classes.title}>{exercise.name}</h1>
       <p className={classes.subline}>
-        {exercise.group || "Unclassified"} · {days.length} training days
+        {exercise.group && exercise.group + " · "}
+        {days.length} training {days.length === 1 ? "day" : "days"}
       </p>
       <ExerciseProgress
         key={exercise.id}

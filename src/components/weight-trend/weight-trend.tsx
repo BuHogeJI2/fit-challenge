@@ -1,20 +1,20 @@
-import { DateInput } from "../ui/date-input";
 import { useState } from "react";
-import { formatDateRange, formatDateInContext, parseDateKey } from "../../lib/dates";
+import { addDays, formatDateInContext, parseDateKey } from "../../lib/dates";
 import { formatSignedWeightValue, formatWeightValue } from "../../lib/numbers";
-import { readPeriod, weightTrend } from "../../lib/stats/trend";
-import { Range, Trend } from "../charts/trend";
+import { periods, readPeriod, weightTrend } from "../../lib/stats/trend";
+import { PeriodNav, Range, Trend } from "../charts/trend";
 import { Button } from "../ui";
 import { weightTrendClasses as c } from "./weight-trend.styles";
 import type { IWeightTrendProps } from "./weight-trend.types";
 
 export function WeightTrend({ entries, today, goal, params, update, edit, log }: IWeightTrendProps) {
   const period = readPeriod(params.get("range"));
+  const span = periods[period];
   const until = params.get("until");
   const end = until && parseDateKey(until) && until <= today ? until : today;
   const { start, points, count, latest, mean, change } = weightTrend(entries, period, end);
   const [limit, setLimit] = useState(8);
-  const [selected, setSelected] = useState("");
+  const [selected, select] = useState("");
   const record = points.find((p) => p.date === selected)?.entry ?? points.at(-1)?.entry;
   const label = (date: string) => formatDateInContext(date, today);
   return (
@@ -32,10 +32,17 @@ export function WeightTrend({ entries, today, goal, params, update, edit, log }:
           </Button>
         </div>
         <p className={c.change}>
-          {change == null ? "—" : formatSignedWeightValue(change) + " kg"} ·{" "}
-          {formatDateRange(start, end, today)}
+          {change == null ? "—" : formatSignedWeightValue(change) + " kg"} · Period change
         </p>
         <Range value={period} onChange={(range) => update({ range })} />
+        <PeriodNav
+          start={start}
+          end={end}
+          today={today}
+          previous={span ? addDays(start, -1) : undefined}
+          next={span ? addDays(end, span) : undefined}
+          onEnd={(until) => update({ until })}
+        />
         <Trend
           points={points}
           start={start}
@@ -43,7 +50,7 @@ export function WeightTrend({ entries, today, goal, params, update, edit, log }:
           metric="Body weight"
           unit="kg"
           goal={goal}
-          onInspect={setSelected}
+          onInspect={select}
         />
         <div className={c.row}>
           <span className={c.change}>7-day mean</span>
@@ -51,16 +58,7 @@ export function WeightTrend({ entries, today, goal, params, update, edit, log }:
           {goal != null && <span className={c.small}>Goal {goal} kg</span>}
         </div>
         <div className={c.row}>
-          <label className={c.small}>
-            Through{" "}
-            <DateInput
-              className={c.control}
-              type="date"
-              max={today}
-              value={end}
-              onChange={(event) => update({ until: event.target.value || null })}
-            />
-          </label>
+          {count === 1 ? "1 weigh-in" : count + " weigh-ins"}
           {record && (
             <Button variant="quiet" onClick={() => edit(record)}>
               Edit {label(record.date)}
@@ -69,13 +67,9 @@ export function WeightTrend({ entries, today, goal, params, update, edit, log }:
         </div>
       </div>
       <dl className={c.metrics}>
-        <div>
+        <div className={c.pair}>
           <dt className={c.small}>Period average</dt>
           <dd className={c.stat}>{mean == null ? "—" : mean.toFixed(1) + " kg"}</dd>
-        </div>
-        <div>
-          <dt className={c.small}>Measurements</dt>
-          <dd className={c.stat}>{count}</dd>
         </div>
       </dl>
       {count > 0 && (
