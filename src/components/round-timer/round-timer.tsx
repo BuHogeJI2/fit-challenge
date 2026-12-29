@@ -16,7 +16,7 @@ import {
   type TFrame,
   type TPreset,
 } from "../../lib/timer/rounds";
-import { enableAudio, signal } from "../../lib/timer/signals";
+import { createTimerSignals } from "../../lib/timer/signals";
 import { TimerFocus } from "./timer-focus";
 import { Button, Field, Sheet } from "../ui";
 import { TimerTile } from "./timer-tile";
@@ -42,7 +42,8 @@ export function RoundTimer() {
   const [error, setError] = useState("");
   const [preset, edit] = useState(false);
   const [busy, wait] = useState(false);
-  const audio = useRef<AudioContext | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const [signals] = useState(() => createTimerSignals(setUnavailable));
   const previous = useRef<TFrame | null>(null);
   const stopped = clock.since === null;
   const complete = frame.stage === "Complete";
@@ -50,27 +51,31 @@ export function RoundTimer() {
     if (!active || stopped || complete) return;
     const tick = () => {
       const next = readFrame(active, elapsedAt(clock, Date.now()));
-      const tone = cue(previous.current, next, active);
+      const last = previous.current;
+      if (last?.stage === next.stage && last.round === next.round && last.left === next.left) return;
+      const tone = cue(last, next, active);
       previous.current = next;
-      if (tone && !document.hidden) signal(sound ? audio.current : null, tone, buzz);
+      if (tone && !document.hidden) signals.signal(tone, sound, buzz);
       setFrame(next);
+    };
+    const sync = () => {
+      signals.stop();
+      if (!document.hidden && sound) signals.enable();
+      const current = readFrame(active, elapsedAt(clock, Date.now()));
+      previous.current = current;
+      setFrame(current);
     };
     tick();
     const id = window.setInterval(tick, 100);
-    document.addEventListener("visibilitychange", tick);
-    window.addEventListener("pageshow", tick);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("pageshow", sync);
     return () => {
       clearInterval(id);
-      document.removeEventListener("visibilitychange", tick);
-      window.removeEventListener("pageshow", tick);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("pageshow", sync);
     };
-  }, [active, clock, stopped, complete, buzz, sound]);
-  useEffect(
-    () => () => {
-      void audio.current?.close().catch(() => undefined);
-    },
-    [],
-  );
+  }, [active, clock, stopped, complete, buzz, sound, signals]);
+  useEffect(() => signals.close, [signals]);
   const setup = {
     name: name.trim() || "Custom",
     rounds: /^\d+$/.test(tile.rounds) ? Number(tile.rounds) : NaN,
@@ -79,6 +84,7 @@ export function RoundTimer() {
     prepare: readClock(tile.prepare),
   };
   const reset = () => {
+    signals.stop();
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     previous.current = null;
     adjust(initialClock);
@@ -120,9 +126,10 @@ export function RoundTimer() {
     if (!active) return;
     const current = Date.now();
     if (stopped) {
-      if (sound && audio.current?.state === "suspended") void audio.current.resume().catch(() => undefined);
+      if (sound) signals.enable();
       adjust({ ...clock, since: current });
     } else {
+      signals.stop();
       const elapsed = elapsedAt(clock, current);
       const paused = readFrame(active, elapsed);
       previous.current = paused;
@@ -131,7 +138,16 @@ export function RoundTimer() {
     }
   };
   if (active)
-    return <TimerFocus setup={active} frame={frame} stopped={stopped} reset={reset} toggle={toggle} />;
+    return (
+      <TimerFocus
+        setup={active}
+        frame={frame}
+        stopped={stopped}
+        reset={reset}
+        toggle={toggle}
+        soundUnavailable={sound && unavailable}
+      />
+    );
   const valid = validPreset(setup);
   return (
     <section className={c.stack}>
@@ -160,7 +176,8 @@ export function RoundTimer() {
       <Button
         disabled={!valid}
         onClick={() => {
-          if (sound) audio.current ??= enableAudio();
+          signals.stop();
+          if (sound) signals.enable();
           activate(setup);
           adjust({ elapsed: 0, since: Date.now() });
           setFrame(readFrame(setup, 0));
@@ -201,9 +218,30 @@ export function RoundTimer() {
         {cell("prepare", "Preparation")}
         <div className={c.row}>
           <label className={c.check}>
-            <input type="checkbox" className={c.toggle} checked={sound} onChange={() => setSound(!sound)} />{" "}
+            <input
+              type="checkbox"
+              className={c.toggle}
+              checked={sound}
+              onChange={() => {
+                signals.stop();
+                setUnavailable(false);
+                setSound(!sound);
+              }}
+            />{" "}
             Sound
           </label>
+          {sound && (
+            <Button
+              variant="quiet"
+              size="sm"
+              onClick={() => {
+                signals.enable();
+                signals.signal("Work", true, false);
+              }}
+            >
+              Test bell
+            </Button>
+          )}
           {typeof navigator.vibrate === "function" && (
             <label className={c.check}>
               <input type="checkbox" className={c.toggle} checked={buzz} onChange={() => setBuzz(!buzz)} />{" "}
@@ -211,6 +249,11 @@ export function RoundTimer() {
             </label>
           )}
         </div>
+        {sound && unavailable && (
+          <p role="status" className={c.error}>
+            Sound unavailable on this device.
+          </p>
+        )}
         <p className={c.hint}>
           {valid && <>With preparation · {clockText(totalSeconds(setup) + setup.prepare)}. </>}Keep this view
           open. Locking the screen may silence cues.

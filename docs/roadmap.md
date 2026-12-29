@@ -174,6 +174,12 @@ leaving. Logged time excludes preparation. The last round has no trailing
 rest. Foreground return recomputes the phase from elapsed time. Background
 sound, vibration and screen lock behavior depend on the device.
 
+Test bell previews the opening strike. Work starts with one bell and ends
+with two at rest or completion. With no rest, a single strike marks the
+next round. Two short knocks mark the last 10 seconds of rounds longer
+than 10 seconds. Preparation, work, final seconds, rest, pause and completion
+each have a labeled background. The visual timer works with sound off.
+
 ### Data and App
 
 - IndexedDB through Dexie with a versioned schema. Every record has a stable

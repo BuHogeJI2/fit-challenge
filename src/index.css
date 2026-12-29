@@ -16,8 +16,13 @@
   --color-focus: #036eaa;
   --color-danger: #ad2d30;
   --color-timer-face: #143b39;
+  --color-timer-prepare: #473574;
+  --color-timer-work: #075541;
+  --color-timer-rest: #164478;
+  --color-timer-warning: #913709;
+  --color-timer-paused: #2e343e;
+  --color-timer-complete: #c1eee0;
   --color-timer-ink: #f3f8f6;
-  --color-timer-control: #a9e3da;
   --color-carbs: #597fa4;
   --color-fat: #b17c32;
   --color-disabled: #697678;

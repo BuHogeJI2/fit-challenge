@@ -135,3 +135,8 @@ save. They do not establish lock-screen behavior. On the installed iPhone
 check rotation, incoming calls, lock and return, and offline sound and
 vibration separately. The OS can suspend cues or discard the page.
 A completed Bag session offers 23:00 to log after 23:10 with preparation.
+Check Test bell at a comfortable media volume before starting. Listen for
+one strike at the start, two short knocks at 00:10 and a double bell at
+rest or completion. Check that pause and resume never repeat an alert.
+The browser suite measures rendered samples and checks the phase colors.
+Speaker volume in a gym still needs a device check.

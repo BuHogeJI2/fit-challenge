@@ -3,6 +3,7 @@ import { exact } from "../nutrition/validate";
 export type TPreset = { name: string; rounds: number; work: number; rest: number; prepare: number };
 export type TClock = { elapsed: number; since: number | null };
 export type TStage = "Prepare" | "Work" | "Rest" | "Complete";
+export type TCue = Exclude<TStage, "Prepare"> | "Warning";
 export type TFrame = { stage: TStage; round: number; left: number };
 
 export const defaults: TPreset = { name: "Bag", rounds: 6, work: 180, rest: 60, prepare: 10 };
@@ -47,10 +48,18 @@ export function readFrame(setup: TPreset, elapsedMs: number): TFrame {
     : { round, stage: "Rest", left: cycle - within };
 }
 
-export const cue = (before: TFrame | null, after: TFrame, setup: TPreset) => {
+export const finalSeconds = (frame: TFrame, setup: TPreset) =>
+  frame.stage === "Work" && setup.work > 10 && frame.left <= 10;
+
+export const cue = (before: TFrame | null, after: TFrame, setup: TPreset): TCue | null => {
   if (after.stage === "Prepare") return null;
+  if (
+    finalSeconds(after, setup) &&
+    after.left === 10 &&
+    (before?.stage !== "Work" || before.round !== after.round || before.left > 10)
+  )
+    return "Warning";
   if (!before || before.stage !== after.stage || before.round !== after.round) return after.stage;
-  if (after.stage === "Work" && setup.work > 10 && before.left > 10 && after.left === 10) return "Warning";
   return null;
 };
 

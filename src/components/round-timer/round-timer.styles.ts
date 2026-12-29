@@ -1,26 +1,41 @@
 import clsx from "clsx";
 
+const phases = {
+  Prepare: "bg-timer-prepare",
+  Work: "bg-timer-work",
+  Rest: "bg-timer-rest",
+  Warning: "bg-timer-warning",
+  Paused: "bg-timer-paused",
+  Complete: "bg-timer-complete text-timer-face",
+};
+
 export const roundTimerClasses = {
   stack: clsx("flex flex-col gap-3"),
   heading: clsx("text-[1.875rem] font-bold leading-tight tracking-tight"),
   back: clsx("flex min-h-11 items-center gap-1 text-sm text-muted"),
   face: clsx("flex flex-col items-center gap-1 rounded-2xl bg-timer-face py-4 text-timer-ink"),
-  modal: clsx("fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-timer-face text-timer-ink"),
+  modal: (phase: keyof typeof phases) =>
+    clsx(
+      "fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none",
+      phase !== "Complete" && "text-timer-ink",
+      phases[phase],
+    ),
   run: clsx(
-    "flex h-full flex-col items-center gap-3 overflow-y-auto bg-timer-face px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-center landscape:gap-1 landscape:pt-[max(0.25rem,env(safe-area-inset-top))] landscape:pb-[max(0.25rem,env(safe-area-inset-bottom))]",
+    "flex h-full flex-col items-center gap-3 overflow-y-auto bg-inherit px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-center landscape:gap-1 landscape:pt-[max(0.25rem,env(safe-area-inset-top))] landscape:pb-[max(0.25rem,env(safe-area-inset-bottom))]",
   ),
   focus: clsx("my-auto flex w-full max-w-lg flex-col items-center gap-5 py-5 landscape:gap-1 landscape:py-0"),
-  progress: clsx("h-2 w-11/12 overflow-hidden rounded-full bg-timer-control/20"),
-  remaining: clsx("h-full rounded-full bg-timer-control"),
+  progress: clsx("h-2 w-11/12 overflow-hidden rounded-full bg-current/20"),
+  remaining: clsx("h-full rounded-full bg-current"),
   controls: clsx("flex w-full max-w-lg flex-col gap-2 landscape:gap-1"),
-  action: clsx(
-    "min-h-14 landscape:min-h-11 w-full rounded-xl bg-timer-control text-lg font-bold text-timer-face",
-  ),
-  option: clsx("min-h-11 flex-1 px-2 text-sm font-semibold text-timer-ink"),
-  kicker: clsx("text-sm font-bold uppercase tracking-[0.12em] text-timer-control [overflow-wrap:anywhere]"),
+  action: (complete: boolean) =>
+    clsx(
+      "min-h-14 landscape:min-h-11 w-full rounded-xl text-lg font-bold",
+      complete ? "bg-timer-face text-timer-ink" : "bg-timer-ink text-timer-face",
+    ),
+  option: clsx("min-h-11 flex-1 px-2 text-sm font-semibold text-inherit"),
+  kicker: clsx("text-sm font-bold uppercase tracking-[0.12em] [overflow-wrap:anywhere]"),
   clock: clsx("text-[clamp(3rem,15vw,5rem)] font-bold leading-none tracking-tight tabular-nums"),
   timer: clsx("text-[min(27vw,26dvh,12rem)] font-extrabold leading-none tracking-tight tabular-nums"),
-  warning: clsx("text-2xl font-bold text-timer-control"),
   phase: clsx("text-2xl font-bold"),
   tiles: clsx("grid grid-cols-3 gap-1.5"),
   prepare: clsx("grid grid-cols-[minmax(0,1fr)_44px_4.25rem_44px] items-center gap-0 text-sm"),

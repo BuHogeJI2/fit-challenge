@@ -1,18 +1,26 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useUnsavedChanges } from "../../lib/navigation";
-import { clockText, nextInterval, totalSeconds } from "../../lib/timer/rounds";
+import { clockText, finalSeconds, nextInterval, totalSeconds } from "../../lib/timer/rounds";
 import { ActivityLog } from "../activity-log";
 import type { ITimerFocusProps } from "./round-timer.types";
 import { roundTimerClasses as c } from "./round-timer.styles";
 
-export function TimerFocus({ setup, frame, stopped, toggle, reset }: ITimerFocusProps) {
+export function TimerFocus({ setup, frame, stopped, toggle, reset, soundUnavailable }: ITimerFocusProps) {
   const modal = useRef<HTMLDialogElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const [log, record] = useState(false);
   const [error, setError] = useState("");
   const [operationId] = useState(() => crypto.randomUUID());
   const complete = frame.stage === "Complete";
-  const warning = !stopped && frame.stage === "Work" && frame.left <= 10 && setup.work > 10;
+  const phase = complete
+    ? "Complete"
+    : stopped
+      ? "Paused"
+      : finalSeconds(frame, setup)
+        ? "Warning"
+        : frame.stage;
+  const label =
+    phase === "Paused" ? "Paused · " + frame.stage : phase === "Warning" ? "Work · Final seconds" : phase;
   const next = nextInterval(setup, frame);
   const length = frame.stage === "Prepare" ? setup.prepare : frame.stage === "Rest" ? setup.rest : setup.work;
   useUnsavedChanges(!complete, "End the timer without logging an activity?");
@@ -37,7 +45,7 @@ export function TimerFocus({ setup, frame, stopped, toggle, reset }: ITimerFocus
   return (
     <dialog
       aria-label="Round timer"
-      className={c.modal}
+      className={c.modal(phase)}
       ref={modal}
       onCancel={(event) => {
         event.preventDefault();
@@ -49,28 +57,25 @@ export function TimerFocus({ setup, frame, stopped, toggle, reset }: ITimerFocus
           {setup.name} · Round {frame.round} / {setup.rounds}
         </p>
         <div className={c.focus}>
-          <p className={warning ? c.warning : c.phase} aria-live="polite">
-            {complete
-              ? "Complete"
-              : stopped
-                ? "Paused · " + frame.stage
-                : warning
-                  ? "Work · Final seconds"
-                  : frame.stage}
+          <p className={c.phase} aria-live="polite">
+            {label}
           </p>
           <output className={c.timer} aria-live="off">
             {clockText(frame.left)}
           </output>
-          <div className={c.progress}>
-            <div className={c.remaining} style={{ width: (frame.left / length) * 100 + "%" }} />
-          </div>
+          {!complete && (
+            <div className={c.progress}>
+              <div className={c.remaining} style={{ width: (frame.left / length) * 100 + "%" }} />
+            </div>
+          )}
           <strong>{next ? "Next · " + next : "Activity · " + clockText(totalSeconds(setup))}</strong>
         </div>
         {error && <p role="status">{error}</p>}
+        {soundUnavailable && !complete && <p role="status">Sound unavailable</p>}
         <div className={c.controls}>
           {complete ? (
             <>
-              <button className={c.action} onClick={() => record(true)}>
+              <button className={c.action(true)} onClick={() => record(true)}>
                 Save activity
               </button>
               <button className={c.option} onClick={reset}>
@@ -79,7 +84,7 @@ export function TimerFocus({ setup, frame, stopped, toggle, reset }: ITimerFocus
             </>
           ) : (
             <>
-              <button className={c.action} onClick={toggle}>
+              <button className={c.action(false)} onClick={toggle}>
                 {stopped ? "Resume" : "Pause"}
               </button>
               <div className={c.row}>

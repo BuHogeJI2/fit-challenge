@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
 import {
+  finalSeconds,
   nextInterval, samePreset, defaults,
   totalSeconds,
   readFrame,
@@ -14,6 +15,36 @@ import { resetDatabase } from "./db-test-utils";
 import { exportData, parseBackup, serializeBackup, restoreBackup } from "../lib/backup";
 
 beforeEach(resetDatabase);
+
+it("warns exactly once per long round and uses one strike at a zero-rest boundary", () => {
+  const setup = { ...defaults, prepare: 0, rounds: 2, work: 12, rest: 0 };
+  const events = [];
+  let before = null;
+  for (let ms = 0; ms <= 25000; ms += 100) {
+    const frame = readFrame(setup, ms);
+    const tone = cue(before, frame, setup);
+    if (tone) events.push([ms, tone]);
+    before = frame;
+  }
+  expect(events).toEqual([
+    [0, "Work"],
+    [2000, "Warning"],
+    [12000, "Work"],
+    [14000, "Warning"],
+    [24000, "Complete"],
+  ]);
+});
+
+it("does not mistake short rounds or a ten-second break for the warning", () => {
+  const setup = { ...defaults, work: 10, rest: 10 };
+  const start = readFrame(setup, 10000);
+  const rest = readFrame(setup, 20000);
+  expect(finalSeconds(start, setup)).toBe(false);
+  expect(cue(null, start, setup)).toBe("Work");
+  expect(cue(start, rest, setup)).toBe("Rest");
+  expect(finalSeconds(rest, defaults)).toBe(false);
+  expect(cue(rest, readFrame(setup, 30000), setup)).toBe("Work");
+});
 it("handles phase boundaries, delayed checks, pause and no final rest", () => {
   expect(totalSeconds(defaults)).toBe(1380);
   expect(readFrame(defaults, 9999)).toMatchObject({ stage: "Prepare", left: 1 });

@@ -3,6 +3,7 @@ export interface ITimerFocusProps {
   setup: TPreset;
   frame: TFrame;
   stopped: boolean;
+  soundUnavailable: boolean;
   toggle: () => void;
   reset: () => void;
 }
