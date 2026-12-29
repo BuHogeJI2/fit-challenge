@@ -32,6 +32,23 @@ describe("Exercises mode", () => {
     vi.restoreAllMocks();
   });
 
+  it("keeps explicitly selected exercises across search filters",async()=>{
+    await createExercise({name:"Bench",metric:"reps_weight"});
+    await createExercise({name:"Pull",metric:"reps"});
+    const user=userEvent.setup();
+    renderAt("#/exercises?view=library");
+    await user.click(await screen.findByRole("button",{name:"Assign groups"}));
+    await user.click(screen.getByRole("checkbox",{name:"Bench"}));
+    await user.type(screen.getByLabelText("Search exercises"),"Pull");
+    expect(screen.getByText("Outside filter · Bench")).toBeVisible();
+    await user.selectOptions(screen.getByLabelText("Assign group"),"Chest");
+    await user.click(screen.getByRole("button",{name:"Apply to 1"}));
+    await screen.findByText(/Updated 1 exercise/);
+    const all=await db.exercises.toArray();
+    expect(all.find(e=>e.name==="Bench")?.group).toBe("Chest");
+    expect(all.find(e=>e.name==="Pull")?.group).toBeUndefined();
+  });
+
   it("creates the first exercise and opens it", async () => {
     const user = userEvent.setup();
     renderAt("#/exercises");

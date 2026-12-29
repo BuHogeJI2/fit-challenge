@@ -1,5 +1,6 @@
 import type { TExercise, TSet } from "../db";
 
+export const exerciseGroups = ["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Activity/Cardio"];
 const normalize = (text: string) => text.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
 
 export function filterExercises(exercises: TExercise[], query: string, group: string) {

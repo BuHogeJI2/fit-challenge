@@ -122,9 +122,9 @@ describe("weekly training journal", () => {
     await user.click(screen.getByRole("button", { name: "Exercises" }));
     const list = screen.getByRole("list", { name: "Exercises" });
     expect(within(list).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "BoxingUnclassified · sessionToday · 1 session in 4 weeks›",
-      "PlankUnclassified · timeNo sets yet›",
-      "Push-upsUnclassified · repsToday · 1 set · 20 reps›",
+      "Boxing sessionToday · 1 session in 4 weeks›",
+      "Plank timeNo sets yet›",
+      "Push-ups repsToday · 1 set · 20 reps›",
     ]);
     expect(screen.getByLabelText("Search exercises")).toHaveValue("");
     expect(screen.getByRole("button", { name: "New exercise" })).toBeInTheDocument();

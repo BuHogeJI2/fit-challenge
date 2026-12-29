@@ -173,3 +173,31 @@ export const unarchiveExercise = (id: string) => setArchivedAt(id, null);
 export const getExercise = (id: string) => db.exercises.get(id);
 
 export const listExercises = () => db.exercises.toArray();
+
+function changeSelection(
+  selected: TExercise[],
+  update: Pick<TExercise, "group" | "pinned">,
+  generation: number,
+) {
+  return db.transaction("rw", db.exercises, db.meta, async () => {
+    const ids = selected.map((item) => item.id);
+    if (!ids.length || new Set(ids).size !== ids.length || (await getDataGeneration()) !== generation)
+      throw Error("Invalid selection.");
+    const current = await db.exercises.bulkGet(ids);
+    if (
+      current.some((row, i) => !row || row.archivedAt || JSON.stringify(row) !== JSON.stringify(selected[i]))
+    )
+      throw Error("Selection changed.");
+    const updatedAt = now();
+    await db.exercises.bulkPut(selected.map((row) => ({ ...row, ...update, updatedAt })));
+  });
+}
+
+export async function assignExerciseGroup(items: TExercise[], group: string, generation: number) {
+  if (group.trim().length > 60) throw Error("Group too long.");
+  await changeSelection(items, { group: group.trim() }, generation);
+}
+
+export function toggleExercisePin(item: TExercise, generation: number) {
+  return changeSelection([item], { pinned: !item.pinned }, generation);
+}

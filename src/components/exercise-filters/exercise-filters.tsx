@@ -1,3 +1,4 @@
+import { exerciseGroups } from "../../lib/stats/library";
 import { Field } from "../ui";
 import { exerciseFiltersClasses as c } from "./exercise-filters.styles";
 import type { IExerciseFiltersProps } from "./exercise-filters.types";
@@ -15,11 +16,9 @@ export function ExerciseFilters({ query, group, onFilter }: IExerciseFiltersProp
         Group
         <select className={c.select} value={group} onChange={(event) => onFilter(query, event.target.value)}>
           <option value="">All</option>
-          {["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Activity/Cardio", "Unclassified"].map(
-            (name) => (
-              <option key={name}>{name}</option>
-            ),
-          )}
+          {[...exerciseGroups, "Unclassified"].map((name) => (
+            <option key={name}>{name}</option>
+          ))}
         </select>
       </label>
     </div>

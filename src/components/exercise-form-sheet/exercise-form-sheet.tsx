@@ -1,3 +1,4 @@
+import { exerciseGroups } from "../../lib/stats/library";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -64,7 +65,7 @@ function ExerciseForm({ exercise, onSaved, onArchiveToggle }: IExerciseFormProps
           onChange={(e) => setGroup(e.target.value)}
         >
           <option value="">Unclassified</option>
-          {["Chest", "Back", "Legs", "Shoulders", "Arms", "Core", "Activity/Cardio"].map((g) => (
+          {exerciseGroups.map((g) => (
             <option key={g}>{g}</option>
           ))}
         </select>

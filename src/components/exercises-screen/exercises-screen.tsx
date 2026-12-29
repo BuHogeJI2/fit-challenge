@@ -1,3 +1,5 @@
+import { BulkGroups } from "./bulk-groups";
+import { getDataGeneration, toggleExercisePin } from "../../lib/db";
 import { TrainingHistory } from "./training-history";
 import { WorkoutAction } from "../workout";
 import { useState } from "react";
@@ -67,6 +69,7 @@ const describeLastActivity = ({
 };
 
 function ExerciseRow({ exercise, sets, todayKey, returnTo, savedEntry }: IExerciseRowProps) {
+  const toast = useToast();
   const progress = returnTo.startsWith("/progress/");
   const records = progress
     ? exerciseRecords(
@@ -85,7 +88,10 @@ function ExerciseRow({ exercise, sets, todayKey, returnTo, savedEntry }: IExerci
         ? formatLoadValue(best.weightKg!) + " kg × " + best.reps
         : best.reps + " reps");
   return (
-    <li data-saved-row={savedEntry?.id === exercise.id ? savedEntry.phase : undefined}>
+    <li
+      className={classes.manage}
+      data-saved-row={savedEntry?.id === exercise.id ? savedEntry.phase : undefined}
+    >
       <Link
         href={appHref(`/exercises/${exercise.id}`, { from: returnTo })}
         onClick={() => rememberView(returnTo)}
@@ -94,7 +100,7 @@ function ExerciseRow({ exercise, sets, todayKey, returnTo, savedEntry }: IExerci
         <span className={classes.rowText}>
           <span className={classes.name}>{exercise.name}</span>
           <span className={classes.last}>
-            {exercise.group || "Unclassified"} · {exercise.metric.replace("_", " + ")}
+            {exercise.group ? exercise.group + " · " : ""} {exercise.metric.replace("_", " + ")}
           </span>
           <span className={classes.last}>
             {records
@@ -108,6 +114,22 @@ function ExerciseRow({ exercise, sets, todayKey, returnTo, savedEntry }: IExerci
           ›
         </span>
       </Link>
+      {!progress && (
+        <button
+          className={classes.pin}
+          aria-label={"Pin " + exercise.name}
+          aria-pressed={!!exercise.pinned}
+          onClick={async () => {
+            try {
+              await toggleExercisePin(exercise, await getDataGeneration());
+            } catch {
+              toast.show({ message: "Exercise changed. Try again." });
+            }
+          }}
+        >
+          {exercise.pinned ? "★" : "☆"}
+        </button>
+      )}
     </li>
   );
 }
@@ -119,6 +141,7 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
   const trainings = useLiveQuery(listTrainings, []);
   const toast = useToast();
   const [, navigate] = useLocation();
+  const [bulk, setBulk] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [setSheet, setSetSheet] = useState<TSetSheetState>(null);
   const toggleArchive = useArchiveToggle();
@@ -358,53 +381,63 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
         <>
           <h1 className={classes.visuallyHidden}>Exercise library</h1>
           <ExerciseFilters query={query} group={group} onFilter={(q, group) => updateParams({ q, group })} />
-          {!progress && !query && !group && recent.length > 0 && (
+          {!progress && active.length > 0 && (
+            <Button variant="outline" onClick={() => setBulk(!bulk)}>
+              {bulk ? "Cancel selection" : "Assign groups"}
+            </Button>
+          )}
+          {!progress && bulk ? (
+            <BulkGroups items={matching} />
+          ) : (
             <>
-              <h2 className={classes.trainingName}>Recent / pinned</h2>
-              <ul className={classes.list}>
-                {recent.map((exercise) => (
-                  <ExerciseRow
-                    key={exercise.id}
-                    exercise={exercise}
-                    sets={sets}
-                    todayKey={todayKey}
-                    returnTo={returnTo}
-                    savedEntry={savedEntry}
-                  />
-                ))}
-              </ul>
+              {!progress && !query && !group && recent.length > 0 && (
+                <>
+                  <h2 className={classes.trainingName}>Recent / pinned</h2>
+                  <ul className={classes.list}>
+                    {recent.map((exercise) => (
+                      <ExerciseRow
+                        key={exercise.id}
+                        exercise={exercise}
+                        sets={sets}
+                        todayKey={todayKey}
+                        returnTo={returnTo}
+                        savedEntry={savedEntry}
+                      />
+                    ))}
+                  </ul>
+                </>
+              )}
+              <div className={classes.libraryHead}>
+                <p className={classes.libraryCount}>{plural(matching.length, "exercise")}</p>
+                {!progress && (
+                  <Button variant="soft" size="sm" onClick={() => setIsCreating(true)}>
+                    New exercise
+                  </Button>
+                )}
+              </div>
+              {!matching.length && active.length > 0 && (
+                <Button onClick={() => updateParams({ q: null, group: null })}>Clear filters</Button>
+              )}
+              {active.length ? (
+                <ul className={classes.list} aria-label="Exercises">
+                  {matching.map((exercise) => (
+                    <ExerciseRow
+                      key={exercise.id}
+                      exercise={exercise}
+                      sets={sets}
+                      todayKey={todayKey}
+                      returnTo={returnTo}
+                      savedEntry={savedEntry}
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <p className={classes.empty}>
+                  {isEmpty ? "Add the exercises you train, then log your sets." : "No active exercises yet."}
+                </p>
+              )}
             </>
           )}
-          <div className={classes.libraryHead}>
-            <p className={classes.libraryCount}>{plural(matching.length, "exercise")}</p>
-            {!progress && (
-              <Button variant="soft" size="sm" onClick={() => setIsCreating(true)}>
-                New exercise
-              </Button>
-            )}
-          </div>
-          {!matching.length && active.length > 0 && (
-            <Button onClick={() => updateParams({ q: null, group: null })}>Clear filters</Button>
-          )}
-          {active.length ? (
-            <ul className={classes.list} aria-label="Exercises">
-              {matching.map((exercise) => (
-                <ExerciseRow
-                  key={exercise.id}
-                  exercise={exercise}
-                  sets={sets}
-                  todayKey={todayKey}
-                  returnTo={returnTo}
-                  savedEntry={savedEntry}
-                />
-              ))}
-            </ul>
-          ) : (
-            <p className={classes.empty}>
-              {isEmpty ? "Add the exercises you train, then log your sets." : "No active exercises yet."}
-            </p>
-          )}
-
           {archived.length ? (
             <details
               className={classes.archived}

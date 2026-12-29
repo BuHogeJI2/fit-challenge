@@ -1,7 +1,7 @@
 import Dexie from "dexie";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addSet,
+  assignExerciseGroup, addSet,
   addSetWithUndo,
   archiveExercise,
   archiveExerciseWithUndo,
@@ -35,6 +35,19 @@ describe("exercise and set repositories", () => {
   beforeEach(resetDatabase);
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("assigns groups atomically and refuses stale or archived selections", async () => {
+    const a=await createExercise({name:"Bench",metric:"reps_weight",pinned:true});
+    const b=await createExercise({name:"Press",metric:"reps"});
+    await updateExercise(b.id,{name:"Wide"});
+    await expect(assignExerciseGroup([a,b],"Chest",0)).rejects.toThrow();
+    expect((await getExercise(a.id))?.group).toBeUndefined();
+    await assignExerciseGroup([a,(await getExercise(b.id))!],"Chest",0);
+    expect(await getExercise(a.id)).toMatchObject({pinned:true,group:"Chest"});
+    await archiveExercise(b.id);
+    await expect(assignExerciseGroup(await db.exercises.toArray(),"Back",0)).rejects.toThrow();
+    expect((await getExercise(a.id))?.group).toBe("Chest");
   });
 
   it("creates an exercise with a normalized name and an unlocked metric", async () => {

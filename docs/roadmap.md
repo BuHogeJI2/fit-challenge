@@ -230,3 +230,7 @@ Train opens a continuous history of recorded weeks. Show older weeks
 extends the list, skipping empty gaps. The Week tab and dated links
 retain the calendar chart and horizontal gestures. Log set lives in
 Exercises and in each exercise's details.
+
+Exercise stars pin individual shortcuts. Assign groups keeps the explicit
+selection across filters and names hidden selections. If any selected record
+has changed or been archived, the entire group change is rejected.
