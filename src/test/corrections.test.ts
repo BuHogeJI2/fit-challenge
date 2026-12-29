@@ -1,3 +1,9 @@
+import { db, getDataGeneration } from "../lib/db";
+import { resetDatabase } from "./db-test-utils";
+import { exportData, restoreBackup, parseBackup, serializeBackup } from "../lib/backup";
+import { commitCorrection, readFoodState, undoCorrection } from "../lib/db/corrections.repo";
+import { vi } from "vitest";
+
 import { it, expect } from "vitest";
 import { previewCorrection } from "../lib/nutrition/corrections";
 import { legacyFoodJournal } from "./legacy-food-fixture";
@@ -71,4 +77,40 @@ it("recomputes shared ingredients using recorded versions and skips unknown hist
   const impact = previewCorrection(state, "p", { ...base.snapshot, kcal: 180 });
   expect(impact.skipped.map((r) => r.entry.id)).toEqual(["l0"]);
   expect(impact.after.foodLog.map((r) => r.snapshot.kcal)).toEqual([180, 180]);
+});
+async function setup() {
+  await resetDatabase();
+  const data = correctionFixture();
+  await db.foods.bulkAdd(data.foods);
+  await db.foodLog.bulkAdd(data.foodLog);
+  await db.foodVersions.bulkAdd(data.foodVersions);
+  return review(await readFoodState());
+}
+it("saves once and restores a correction on a fresh install", async () => {
+  const impact = await setup();
+  await commitCorrection(impact, 0, "update");
+  await commitCorrection(impact, 0, "update");
+  expect(await db.corrections.count()).toBe(1);
+  const file = await exportData();
+  const parsed = parseBackup(serializeBackup(file));
+  if (!parsed.ok) throw Error(parsed.errors.join());
+  await restoreBackup(parsed.data);
+  expect(await undoCorrection("update", 0)).toBe(false);
+  expect(await undoCorrection("update", await getDataGeneration())).toBe(true);
+  expect((await db.foodLog.toArray()).map((r) => r.snapshot.kcal)).toEqual([168, 168, 160, 166, 450]);
+  expect(await undoCorrection("update", await getDataGeneration())).toBe(false);
+});
+it("refuses stale previews and stale undo and rolls back a late failure", async () => {
+  const impact = await setup();
+  const before = await readFoodState();
+  const fail = vi.spyOn(db.corrections, "add").mockRejectedValueOnce(Error("Storage full"));
+  await expect(commitCorrection(impact, 0, "retry")).rejects.toThrow("Storage full");
+  fail.mockRestore();
+  expect(await readFoodState()).toEqual(before);
+  await db.foodLog.add({ ...before.foodLog[0], id: "later" });
+  await expect(commitCorrection(impact, 0, "retry")).rejects.toThrow();
+  await commitCorrection(review(await readFoodState()), 0, "retry");
+  await db.foodLog.update("later", { grams: 999 });
+  expect(await undoCorrection("retry", 0)).toBe(false);
+  expect((await db.foodLog.get("later"))?.grams).toBe(999);
 });

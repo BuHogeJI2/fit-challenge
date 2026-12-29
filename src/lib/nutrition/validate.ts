@@ -175,6 +175,30 @@ function stateShape(s: unknown): s is TFoodState {
   );
 }
 
+function paired(before: TFoodState, after: TFoodState) {
+  function matches<T extends TFood | TFoodEntry>(a: T[], b: T[], increment: number) {
+    return (
+      a.length === b.length &&
+      a.every((prior, i) => {
+        const next = b[i];
+        if (!next || next.revision !== prior.revision + increment) return false;
+        const expected =
+          "snapshot" in prior && "snapshot" in next
+            ? { ...prior, revision: next.revision, snapshot: next.snapshot }
+            : "nutrients" in next
+              ? { ...prior, revision: next.revision, nutrients: next.nutrients }
+              : null;
+        return JSON.stringify(expected) === JSON.stringify(next);
+      })
+    );
+  }
+  return (
+    matches(before.foods, after.foods, 1) &&
+    matches(before.foodVersions, after.foodVersions, 0) &&
+    matches(before.foodLog, after.foodLog, 1)
+  );
+}
+
 export function validHistory(foods: TFood[], entries: unknown[], versions: unknown, corrections: unknown) {
   const logs = entries as TFoodEntry[];
   if (
@@ -207,6 +231,7 @@ export function validHistory(foods: TFood[], entries: unknown[], versions: unkno
         typeof c.undone === "boolean" &&
         stateShape(c.before) &&
         stateShape(c.after) &&
+        paired(c.before, c.after) &&
         c.before.foods.some((f) => f.id === c.source) &&
         c.after.foods.some((f) => f.id === c.source),
     ) && new Set(corrections.map((c) => c.id)).size === corrections.length

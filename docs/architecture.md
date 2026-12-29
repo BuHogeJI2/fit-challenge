@@ -216,3 +216,10 @@ their grams and snapshot without guessing recipe versions. New portions
 can carry the entered quantity, unit, conversion and resolved label amount.
 The legacy numeric field `grams` holds the resolved amount in the specified
 basis (grams by default). A disconnected local snapshot is marked for review.
+
+A reviewed correction replaces only changed label fields across linked
+versions in one transaction. Calculated dishes use their own recorded
+ingredients. A legacy portion with no reliable recipe stays unchanged.
+Correction history retains prior values for Undo after reload. Changes to
+the affected records invalidate Undo. Ordinary portion edits preserve
+the stored nutrient snapshot.
