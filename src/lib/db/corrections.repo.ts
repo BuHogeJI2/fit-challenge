@@ -43,7 +43,7 @@ export function commitCorrection(impact: TImpact, generation: number, id: string
       if (!saved.undone && same(saved.before, impact.before) && same(saved.after, impact.after)) return saved;
       throw Error("This operation has already been used.");
     }
-    const actual = previewCorrection(await readState(), impact.source, impact.values);
+    const actual = previewCorrection(await readState(), impact.source, impact.values, impact.draft);
     if (!same(actual, impact)) throw Error("Entries changed. Review the impact again.");
     const record: TCorrection = {
       id,

@@ -243,3 +243,13 @@ includes these flags alongside versioned foods and correction history.
 Readers keep the original formats for v1–9 and start with no exclusions.
 Export, restore and wipe include the day store in the same transaction.
 A failed restore preserves every table and the active data generation.
+
+Correction review checks the source revision, recipe dependencies and
+recorded amounts again in the write transaction. Changing a product label
+updates the specified nutrients across linked versions. Each dependent
+dish uses its recorded quantities and yield. Correcting a recipe directly
+uses the revised ingredient profile for verifiable linked versions. The
+journal keeps unverified older snapshots, listed separately in review.
+A different composition for future use gets a separate food ID. Undo
+restores the recorded definitions and entries together after rechecking
+revisions, references and the data generation.

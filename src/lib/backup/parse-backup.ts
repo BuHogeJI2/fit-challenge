@@ -506,7 +506,7 @@ export const parseBackup = (text: string): TParseBackupResult => {
   if (
     !Array.isArray(foodLog) ||
     !validFoodData(foods, foodLog, schema < 9) ||
-    !validHistory(foods, foodLog, foodVersions, corrections)
+    !validHistory(foods, foodLog, foodVersions, corrections, schema >= 10)
   )
     report("Invalid food definitions, portions or references.");
   const drafts = schema >= 6 ? input.data.drafts : [];

@@ -81,3 +81,50 @@ it("refuses stale previews and stale undo and rolls back a late failure", async 
   expect(await undoCorrection("retry", 0)).toBe(false);
   expect((await db.foodLog.get("later"))?.grams).toBe(999);
 });
+
+it("reviews a changed yield with metadata, preserves old quantities and undoes after restore", async () => {
+  await resetDatabase();
+  const data = legacyFoodJournal().data;
+  const product = data.foods[0];
+  const recipe = {
+    ...data.foods[2],
+    id: "dish",
+    kind: "recipe" as const,
+    archived: false,
+    ingredients: [{ ref: product.id, grams: 250, sourceVersion: product.revision }],
+    yieldGrams: 250,
+  };
+  await db.foods.bulkAdd([product, recipe]);
+  await db.foodVersions.bulkAdd([product, recipe]);
+  const row = {
+    ...data.foodLog[0],
+    grams: 150,
+    ref: "dish",
+    sourceVersion: recipe.revision,
+    snapshot: recipe.nutrients,
+  };
+  await db.foodLog.add(row);
+  const state = await readFoodState();
+  const draft = { ...recipe, yieldGrams: 200, name: "Updated", usual: 100 };
+  const impact = previewCorrection(state, "dish", recipe.nutrients, draft);
+  expect(impact.dates[0].before.kcal).toBe(252);
+  expect(impact.dates[0].after.kcal).toBe(315);
+  expect(impact.after.foodLog[0].grams).toBe(150);
+  expect(() =>
+    previewCorrection(state, "dish", recipe.nutrients, {
+      ...draft,
+      ingredients: [{ ref: "dish", grams: 50 }],
+    }),
+  ).toThrow();
+  expect(() => previewCorrection(state, "dish", recipe.nutrients, { ...draft, yieldGrams: 0 })).toThrow();
+  await commitCorrection(impact, 0, "yield");
+  const file = await exportData();
+  const parsed = parseBackup(serializeBackup(file));
+  if (!parsed.ok) throw Error(parsed.errors.join());
+  await restoreBackup(parsed.data);
+  expect((await db.foods.get("dish"))?.name).toBe("Updated");
+  expect(await undoCorrection("yield", await getDataGeneration())).toBe(true);
+  expect(await db.foodLog.get(row.id)).toMatchObject({ ...row, revision: row.revision + 2 });
+  expect(await db.foods.get("dish")).toMatchObject({ ...recipe, revision: recipe.revision + 2 });
+  expect(parseBackup(serializeBackup(await exportData())).ok).toBe(true);
+});

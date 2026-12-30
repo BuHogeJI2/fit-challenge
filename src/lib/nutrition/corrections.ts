@@ -1,15 +1,59 @@
 import type { TFoodState, TFood, TFoodEntry, TNutrients } from "./food.types";
 import { sumPortions, nutrientKeys } from "./nutrients";
-import { validFoodData, validHistory, versionKey } from "./validate";
+import { validFood, validFoodData, validHistory, versionKey } from "./validate";
 
 export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function previewCorrection(state: TFoodState, source: string, values: TNutrients) {
+export function editKind(current: TFood, draft: TFood) {
+  if (current.kind !== draft.kind || (current.basis ?? "g") !== (draft.basis ?? "g")) return "copy";
+  if (current.kind === "meal") return "details";
+  if (current.kind === "recipe")
+    return same(current.ingredients, draft.ingredients) && current.yieldGrams === draft.yieldGrams
+      ? "details"
+      : "review";
+  return nutrientKeys.some((k) => current.nutrients[k] !== draft.nutrients[k]) ? "review" : "details";
+}
+
+function checkedRecipe(state: TFoodState, draft: TFood) {
+  const parts = draft.ingredients.map((part) => {
+    const product = state.foods.find((f) => f.id === part.ref);
+    if (
+      !product ||
+      product.kind !== "product" ||
+      product.archived ||
+      (part.measurement?.basis ?? "g") !== (product.basis ?? "g")
+    )
+      throw Error("Review ingredient sources and units.");
+    const version = part.sourceVersion ?? product.revision;
+    const recorded = state.foodVersions.find((f) => f.id === part.ref && f.revision === version);
+    if (!recorded || recorded.kind !== "product") throw Error("Missing ingredient version.");
+    return {
+      ingredient: { ...part, sourceVersion: version },
+      snapshot: recorded.nutrients,
+      grams: part.grams,
+    };
+  });
+  const nutrients = sumPortions(parts, draft.yieldGrams ?? 0);
+  return { ...draft, ingredients: parts.map((p) => p.ingredient), nutrients };
+}
+
+export function previewCorrection(state: TFoodState, source: string, input: TNutrients, draft?: TFood) {
   const current = state.foods.find((f) => f.id === source);
-  if (!current || current.kind === "meal" || current.kind === "recipe")
-    throw Error("Edit a product or known label.");
-  const keys = nutrientKeys.filter((k) => values[k] !== current.nutrients[k]);
-  if (!keys.length) throw Error("Change a nutrient to review its impact.");
+  if (!current || current.kind === "meal") throw Error("Select a product or dish.");
+  const proposal = draft ?? { ...current, nutrients: input };
+  if (
+    proposal.id !== source ||
+    proposal.revision !== current.revision ||
+    proposal.archived !== current.archived ||
+    proposal.pinned !== current.pinned ||
+    !validFood(proposal) ||
+    editKind(current, proposal) !== "review"
+  )
+    throw Error("Check changes and reopen the food if it changed.");
+  const recipe = current.kind === "recipe";
+  const revised = recipe ? checkedRecipe(state, proposal) : proposal;
+  const values = revised.nutrients;
+  const keys = nutrientKeys.filter((k) => recipe || values[k] !== current.nutrients[k]);
   if (
     !validFoodData(state.foods, state.foodLog) ||
     !validHistory(state.foods, state.foodLog, state.foodVersions, [])
@@ -28,7 +72,16 @@ export function previewCorrection(state: TFoodState, source: string, values: TNu
   for (const food of state.foodVersions) {
     const key = versionKey(food.id, food.revision);
     if (food.id === source) {
-      replacements.set(key, { ...food, nutrients: patch(food.nutrients, values) });
+      if (recipe && food.ingredients.some((part) => !part.sourceVersion)) {
+        skippedDishes.add(key);
+        continue;
+      }
+      replacements.set(
+        key,
+        recipe
+          ? { ...food, ingredients: revised.ingredients, yieldGrams: revised.yieldGrams, nutrients: values }
+          : { ...food, nutrients: patch(food.nutrients, values) },
+      );
       continue;
     }
     if (food.kind !== "recipe" || !food.ingredients.some((p) => p.ref === source)) continue;
@@ -54,7 +107,7 @@ export function previewCorrection(state: TFoodState, source: string, values: TNu
     after.foodVersions.push(food);
   }
   for (const food of state.foods) {
-    const updated = replacements.get(versionKey(food.id, food.revision));
+    const updated = food.id === source ? revised : replacements.get(versionKey(food.id, food.revision));
     if (!updated) continue;
     before.foods.push(food);
     after.foods.push({ ...updated, revision: food.revision + 1 });
@@ -70,7 +123,7 @@ export function previewCorrection(state: TFoodState, source: string, values: TNu
     const direct = entry.ref === source;
     if (!direct && !dependent.has(entry.ref)) continue;
     const key = entry.sourceVersion && versionKey(entry.ref, entry.sourceVersion);
-    if (!direct && (!key || skippedDishes.has(key))) {
+    if ((!direct || recipe) && (!key || skippedDishes.has(key))) {
       skipped.push({ entry, reason: "Original recipe unavailable" });
       continue;
     }
@@ -103,6 +156,7 @@ export function previewCorrection(state: TFoodState, source: string, values: TNu
     });
   return {
     source,
+    draft,
     values,
     before,
     after,
