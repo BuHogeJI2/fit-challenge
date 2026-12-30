@@ -1,4 +1,6 @@
-import { editKind, previewCorrection, type TImpact } from "../../lib/nutrition/corrections";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "../../lib/db";
+import { checkedRecipe, editKind, previewCorrection, type TImpact } from "../../lib/nutrition/corrections";
 import { commitCorrection, readFoodState } from "../../lib/db/corrections.repo";
 import { Review } from "../food-details/correction";
 import { useState } from "react";
@@ -34,6 +36,14 @@ export function FoodEditor({
   const basis = form.basis ?? "g";
   const pieces = form.usualUnit === "pc";
   const existing = food.revision > 0;
+  const recorded = useLiveQuery(async () => {
+    if (!existing || food.kind !== "recipe") return [];
+    const keys = food.ingredients.flatMap((part): [string, number][] =>
+      part.sourceVersion ? [[part.ref, part.sourceVersion]] : [],
+    );
+    const versions = await db.foodVersions.bulkGet(keys);
+    return versions.filter((item) => item !== undefined);
+  }, [food, existing]);
   const [methodParts, remember] = useState(food.ingredients);
   const candidates = [
     ...rankFoods(items, [], "", recipe ? "Products" : "All").filter((f) => f.kind !== "meal"),
@@ -80,7 +90,10 @@ export function FoodEditor({
   }
   if (recipe && (!existing || editKind(food, draft) === "review")) {
     try {
-      draft.nutrients = recipeValues(form.ingredients, items, draft.yieldGrams ?? 0);
+      draft.nutrients =
+        existing && food.kind === "recipe"
+          ? checkedRecipe({ foods: items, foodVersions: [...(recorded ?? []), ...items] }, draft).nutrients
+          : recipeValues(form.ingredients, items, draft.yieldGrams ?? 0);
     } catch (reason) {
       issue = reason instanceof Error ? reason.message : "Check the ingredients.";
     }

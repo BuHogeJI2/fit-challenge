@@ -16,7 +16,7 @@ export function Ingredient({ part, index, candidates, text, update, remove }: II
   function change(raw: string, pc = pieces) {
     try {
       const measurement = measure(parseDecimal(raw) ?? 0, pc ? "pc" : basis, basis, factor);
-      update({ ref: part.ref, grams: measurement.resolved, measurement }, raw);
+      update({ ...part, grams: measurement.resolved, measurement }, raw);
     } catch {
       update({ ...part, grams: 0 }, raw);
     }

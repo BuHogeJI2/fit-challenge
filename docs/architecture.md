@@ -252,4 +252,6 @@ uses the revised ingredient profile for verifiable linked versions. The
 journal keeps unverified older snapshots, listed separately in review.
 A different composition for future use gets a separate food ID. Undo
 restores the recorded definitions and entries together after rechecking
-revisions, references and the data generation.
+revisions, references and the data generation. A later repeat that uses a
+corrected source version prevents rollback while it depends on that version.
+Undo for a deleted portion also checks the source recorded at deletion.

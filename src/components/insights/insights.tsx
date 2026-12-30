@@ -130,10 +130,13 @@ export function NutritionProgress() {
               <strong className={c.selected}>{displayAmount(meanProtein)} g avg</strong>
             </div>
             {target === null ? (
-              <span className={c.small}>{proteinDays} days counted</span>
+              <span className={c.small}>
+                {proteinDays} {proteinDays === 1 ? "day" : "days"} counted
+              </span>
             ) : (
               <p className={c.small}>
-                Goal {target} g · {reached} of {proteinDays} known days at goal
+                Goal {target} g · {reached} of {proteinDays} known {proteinDays === 1 ? "day" : "days"} at
+                goal
               </p>
             )}
             <DailyPlot
@@ -211,6 +214,8 @@ function selectedDay(params: URLSearchParams, start: string, end: string, fallba
 
 function Comparison({ name, value, previous, unit, detail }: ICompareProps) {
   const change = compareKnown(value, previous);
+  const unitFor = (count: number | null) =>
+    unit === "sessions" && count !== null && Math.abs(count) === 1 ? "session" : unit;
   return (
     <div className={c.measure}>
       <div>
@@ -219,11 +224,11 @@ function Comparison({ name, value, previous, unit, detail }: ICompareProps) {
       </div>
       <div className={c.right}>
         <strong>
-          {displayAmount(value)} {unit}
+          {displayAmount(value)} {unitFor(value)}
         </strong>
         <p className={c.small}>
-          {previous === null ? "No prior log" : "Prior " + displayAmount(previous) + " " + unit}
-          {change !== null && " · " + (change > 0 ? "+" : "") + displayAmount(change) + " " + unit}
+          {previous === null ? "No prior log" : "Prior " + displayAmount(previous) + " " + unitFor(previous)}
+          {change !== null && " · " + (change > 0 ? "+" : "") + displayAmount(change) + " " + unitFor(change)}
         </p>
       </div>
     </div>
@@ -315,8 +320,8 @@ export function Overview() {
           {...compare("meanProtein", a.food.proteinDays, b.food.proteinDays)}
         />
         <p className={c.small}>
-          {a.food.days.length} food days · {a.food.days.filter((d) => d.protein === null).length} with
-          incomplete protein
+          {a.food.days.length} food {a.food.days.length === 1 ? "day" : "days"} ·{" "}
+          {a.food.days.filter((d) => d.protein === null).length} with incomplete protein
         </p>
         <Comparison
           name="Training"

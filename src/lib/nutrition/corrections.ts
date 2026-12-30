@@ -14,7 +14,7 @@ export function editKind(current: TFood, draft: TFood) {
   return nutrientKeys.some((k) => current.nutrients[k] !== draft.nutrients[k]) ? "review" : "details";
 }
 
-function checkedRecipe(state: TFoodState, draft: TFood) {
+export function checkedRecipe(state: Pick<TFoodState, "foods" | "foodVersions">, draft: TFood) {
   const parts = draft.ingredients.map((part) => {
     const product = state.foods.find((f) => f.id === part.ref);
     if (

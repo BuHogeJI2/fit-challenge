@@ -118,18 +118,27 @@ export const savePortions = (rows: TFoodEntry[], generation: number, options?: {
     await db.foodLog.bulkPut(next);
   });
 
+async function portionSource(record: TFoodEntry) {
+  return record.sourceVersion === undefined
+    ? db.foods.get(record.ref)
+    : db.foodVersions.get([record.ref, record.sourceVersion]);
+}
+
 export const removePortion = (record: TFoodEntry, generation: number) =>
-  db.transaction("rw", db.foodLog, db.meta, async () => {
+  db.transaction("rw", db.foodLog, db.meta, db.foods, db.foodVersions, async () => {
     await assertGeneration(generation);
-    if ((await db.foodLog.get(record.id))?.revision !== record.revision)
+    const saved = await db.foodLog.get(record.id);
+    if (!saved || JSON.stringify(saved) !== JSON.stringify(record))
       throw Error("This entry changed. Reopen it.");
-    await db.foodLog.delete(record.id);
-    return { generation, record };
+    const source = await portionSource(saved);
+    await db.foodLog.delete(saved.id);
+    return { generation, record: saved, source };
   });
 
-export const restorePortion = ({ record, generation }: { record: TFoodEntry; generation: number }) =>
-  db.transaction("rw", db.foodLog, db.meta, async () => {
+export const restorePortion = ({ record, generation, source }: Awaited<ReturnType<typeof removePortion>>) =>
+  db.transaction("rw", db.foodLog, db.meta, db.foods, db.foodVersions, async () => {
     if (generation !== (await getDataGeneration()) || (await db.foodLog.get(record.id))) return false;
+    if (JSON.stringify(source) !== JSON.stringify(await portionSource(record))) return false;
     await db.foodLog.add(record);
     return true;
   });

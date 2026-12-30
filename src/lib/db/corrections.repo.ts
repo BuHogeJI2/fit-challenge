@@ -3,7 +3,7 @@ import { getDataGeneration } from "./data-generation";
 import { now } from "./record-fields";
 import type { TFoodState, TCorrection } from "../nutrition/food.types";
 import { previewCorrection, same, type TImpact } from "../nutrition/corrections";
-import { validFoodData, validHistory } from "../nutrition/validate";
+import { validFoodData, validHistory, versionKey } from "../nutrition/validate";
 
 const tables = [db.foods, db.foodVersions, db.foodLog, db.meta, db.corrections];
 
@@ -65,15 +65,18 @@ export function undoCorrection(id: string, generation: number) {
     if (!saved || saved.undone || generation !== (await getDataGeneration())) return false;
     const state = await readState();
     const { before, after } = saved;
-    const touched = new Set(after.foods.map((f) => f.id));
+    const touched = new Set(after.foods.map((f) => versionKey(f.id, f.revision)));
+    after.foodVersions.forEach((food, i) => {
+      if (!same(food.nutrients, before.foodVersions[i].nutrients))
+        touched.add(versionKey(food.id, food.revision));
+    });
     const previousIds = new Set(after.foodLog.map((r) => r.id));
     if (
       state.foodLog.some(
         (row) =>
-          touched.has(row.ref) &&
           !previousIds.has(row.id) &&
           row.sourceVersion !== undefined &&
-          after.foods.some((f) => f.id === row.ref && f.revision === row.sourceVersion),
+          touched.has(versionKey(row.ref, row.sourceVersion)),
       )
     )
       return false;

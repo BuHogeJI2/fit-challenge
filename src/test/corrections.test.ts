@@ -2,10 +2,12 @@ import { db, getDataGeneration } from "../lib/db";
 import { resetDatabase } from "./db-test-utils";
 import { exportData, restoreBackup, parseBackup, serializeBackup } from "../lib/backup";
 import { commitCorrection, readFoodState, undoCorrection } from "../lib/db/corrections.repo";
+import { removePortion, restorePortion, savePortions } from "../lib/db/food.repo";
+import { startPortion } from "../lib/nutrition/entry";
 import { vi } from "vitest";
 
 import { it, expect } from "vitest";
-import { previewCorrection } from "../lib/nutrition/corrections";
+import { checkedRecipe, previewCorrection } from "../lib/nutrition/corrections";
 import { legacyFoodJournal } from "./legacy-food-fixture";
 import { correctionFixture } from "./correction-fixture";
 import type { TFoodState } from "../lib/nutrition/food.types";
@@ -127,4 +129,45 @@ it("reviews a changed yield with metadata, preserves old quantities and undoes a
   expect(await db.foodLog.get(row.id)).toMatchObject({ ...row, revision: row.revision + 2 });
   expect(await db.foods.get("dish")).toMatchObject({ ...recipe, revision: recipe.revision + 2 });
   expect(parseBackup(serializeBackup(await exportData())).ok).toBe(true);
+});
+
+it("protects repeats of a corrected historical version from stale Undo", async () => {
+  const change = await setup();
+  await commitCorrection(change, 0, "change");
+  const earlier = change.after.foodLog.find((r) => r.sourceVersion === 1)!;
+  const copy = startPortion([earlier], "2026-12-21", "Breakfast");
+  await savePortions(copy, 0);
+  const snapshot = await readFoodState();
+  expect(await undoCorrection("change", 0)).toBe(false);
+  expect(await readFoodState()).toEqual(snapshot);
+
+  const deleted = await removePortion((await db.foodLog.get(copy[0].id))!, 0);
+  expect(await undoCorrection("change", 0)).toBe(true);
+  expect(await restorePortion(deleted)).toBe(false);
+  expect(await db.foodLog.get(copy[0].id)).toBeUndefined();
+  expect((await db.foodLog.get(earlier.id))?.snapshot.kcal).toBe(160);
+});
+
+it("restores a deleted entry only once while its source is unchanged", async () => {
+  const change = await setup();
+  const deleted = await removePortion(change.before.foodLog[0], 0);
+  expect(await restorePortion(deleted)).toBe(true);
+  expect(await restorePortion(deleted)).toBe(false);
+  expect(await db.foodLog.get(deleted.record.id)).toEqual(deleted.record);
+});
+
+it("keeps the recorded ingredient label for changed amounts and cooked yield", () => {
+  const data = legacyFoodJournal().data;
+  const product = data.foods[0];
+  const earlier = { ...product, revision: 1, nutrients: { ...product.nutrients, kcal: 160 } };
+  const draft = {
+    ...data.foods[2],
+    ingredients: [{ ref: product.id, grams: 150, sourceVersion: 1 }],
+    yieldGrams: 120,
+  };
+  const state = { foods: data.foods, foodVersions: [...data.foods, earlier] };
+  expect(checkedRecipe(state, draft).nutrients.kcal).toBe(200);
+  expect(() => checkedRecipe({ ...state, foodVersions: data.foods }, draft)).toThrow(
+    "Missing ingredient version",
+  );
 });

@@ -33,7 +33,10 @@ export function servingSummary(food: TFood, foods: TFood[]) {
   try {
     const parts = usualRows({ ...food, archived: false }, foods);
     return {
-      amount: food.kind === "meal" ? parts.length + " items" : servingText(parts[0]),
+      amount:
+        food.kind === "meal"
+          ? parts.length + (parts.length === 1 ? " item" : " items")
+          : servingText(parts[0]),
       ...sumPortions(parts),
     };
   } catch {
