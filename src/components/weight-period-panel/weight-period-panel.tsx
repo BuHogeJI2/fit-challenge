@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { addDays, formatDateInContext, formatDateRange, formatMonthLabel, getMonthRange, getWeekStart } from "../../lib/dates";
 import { formatKg, formatWeightValue } from "../../lib/numbers";
 import { getEntriesInMonth, getMonthWeightSummary, getWeeklyWeights, getWeekWindow, WEEKS_PER_WINDOW } from "../../lib/stats";
@@ -48,8 +49,8 @@ export function WeightPeriodPanel({ view, period, entries, todayKey, goalWeightK
     <div className={classes.header}>
       <h1 className={classes.title}>{title}</h1>
       {view !== "all" ? <div className={classes.arrows}>
-        <button type="button" className={classes.arrow} aria-label={previousLabel} disabled={!canPrevious} onClick={onPrevious}>‹</button>
-        <button type="button" className={classes.arrow} aria-label={nextLabel} disabled={!canNext} onClick={onNext}>›</button>
+        <button type="button" className={classes.arrow} aria-label={previousLabel} disabled={!canPrevious} onClick={onPrevious}><Icon name="Left" /></button>
+        <button type="button" className={classes.arrow} aria-label={nextLabel} disabled={!canNext} onClick={onNext}><Icon name="Right" /></button>
       </div> : null}
     </div>
     <p className={classes.meta}>{meta}{isWeek && goalWeightKg !== null ? ` · goal ${formatKg(goalWeightKg)}` : ""}</p>

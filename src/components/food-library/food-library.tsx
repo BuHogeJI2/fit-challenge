@@ -1,3 +1,5 @@
+import { Loading } from "../ui/loading";
+import { Icon } from "../ui/icon";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, getDataGeneration } from "../../lib/db";
@@ -21,7 +23,7 @@ export function FoodLibrary({ open }: ILibraryProps) {
   const foods = useLiveQuery(listFoods, []);
   const logs = useLiveQuery(() => db.foodLog.toArray(), []);
   const generation = useLiveQuery(getDataGeneration, []);
-  if (!foods || !logs || generation === undefined) return <p role="status">Loading foods…</p>;
+  if (!foods || !logs || generation === undefined) return <Loading label="food library" />;
   const matches = rankFoods(foods, logs, query, filter, sort, archive);
   const visible = matches.slice(0, limit);
   const used = foodUsage(logs);
@@ -83,7 +85,7 @@ export function FoodLibrary({ open }: ILibraryProps) {
             aria-label={"Favorite " + title}
             onClick={() => void pin(food, generation!)}
           >
-            {food.pinned ? "★" : "☆"}
+            <Icon name="Star" filled={!!food.pinned} />
           </button>
         )}
       </div>
@@ -91,7 +93,7 @@ export function FoodLibrary({ open }: ILibraryProps) {
   }
 
   return (
-    <div className={c.stack}>
+    <div className={s.library}>
       <div className={c.search}>
         <Field
           placeholder="Search all foods"
@@ -103,10 +105,7 @@ export function FoodLibrary({ open }: ILibraryProps) {
             more(12);
           }}
         />
-        <svg aria-hidden className={c.searchIcon} viewBox="0 0 24 24" strokeWidth="2">
-          <circle cx="10" cy="10" r="7" />
-          <path d="m15 15 6 6" />
-        </svg>
+        <Icon name="Search" className={c.searchIcon} />
       </div>
       <SegmentedControl
         label="Food type"

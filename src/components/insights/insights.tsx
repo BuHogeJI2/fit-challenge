@@ -1,3 +1,5 @@
+import { Loading } from "../ui/loading";
+import { Icon } from "../ui/icon";
 import { DailyPlot } from "./daily-plot";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "wouter";
@@ -78,7 +80,7 @@ export function NutritionProgress() {
   const logs = useLiveQuery(() => db.foodLog.orderBy("date").toArray(), []);
   const settings = useLiveQuery(getSettings, []);
   useRestoreView(getAppPath(), !!logs && !!settings);
-  if (!filter || !logs || !settings) return <p>Loading food…</p>;
+  if (!filter || !logs || !settings) return <Loading label="nutrition progress" />;
   const start = startOfPeriod(period, end, logs[0]?.date ?? end);
   const target = settings.proteinGoal;
   const {
@@ -156,7 +158,7 @@ export function NutritionProgress() {
             <p className={c.small}>— No eligible days with complete values for this metric.</p>
           )}
           <Link className={c.review} href={"/food?date=" + selected}>
-            {formatFullDate(selected)} · {day?.status ?? "No entries"} ›
+            {formatFullDate(selected)} · {day?.status ?? "No entries"} <Icon name="Right" />
             {day && (
               <span className={c.small}>
                 {displayAmount(day.knownKcal)} kcal{day.kcal === null ? " (partial)" : ""} ·{" "}
@@ -195,7 +197,7 @@ export function NutritionProgress() {
         </>
       ) : (
         <Link className={c.link} href={"/food?date=" + end}>
-          Nothing recorded · Open journal ›
+          Nothing recorded · Open journal <Icon name="Right" />
         </Link>
       )}
     </section>
@@ -239,7 +241,7 @@ export function Overview() {
   const settings = useLiveQuery(getSettings, []);
   useRestoreView(getAppPath(), !!(weights && sets && logs && settings && trainings && exercises));
   if (!filter || !weights || !sets || !logs || !settings || !trainings || !exercises)
-    return <p>Loading periods…</p>;
+    return <Loading label="periods" />;
   const choice = params.get("period");
   const unit = choice === "month" || choice === "4w" ? choice : "week";
   const from = getReturnPath(params.toString(), "/progress/exercises");
@@ -264,8 +266,8 @@ export function Overview() {
   const items = breakdown(sets, exercises, current.start, current.end, grouped);
   return (
     <section className={c.stack}>
-      <Link href={from} className={c.link}>
-        ‹ {origin}
+      <Link href={from} className={c.link} aria-label={"Back to " + origin}>
+        <Icon name="Left" /> {origin}
       </Link>
       <h2 className={c.heading}>Weekly overview</h2>
       <div className={c.grid}>
@@ -375,7 +377,7 @@ export function Overview() {
               className={c.link}
               href={appHref("/trainings/" + training.id, { from: getAppPath() })}
             >
-              {formatShortDate(training.date)} · {training.name ?? "Training"} ›
+              {formatShortDate(training.date)} · {training.name ?? "Training"} <Icon name="Right" />
             </Link>
           ))}
       </div>

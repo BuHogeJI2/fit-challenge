@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { appendWorkoutSet, readWorkout, undoWorkoutSet } from "../../lib/db/workout.repo";
 import { useToast } from "../ui";
 import { ExerciseFilters } from "../exercise-filters";
@@ -329,6 +330,7 @@ function SetEntryForm({
                 className={setEntrySheetClasses.destination}
                 onClick={() => onTargetChange(matching)}
               >
+                <Icon name="Check" className={setEntrySheetClasses.selected} />
                 Active workout · {completed} completed
               </button>
             )}
@@ -350,6 +352,7 @@ function SetEntryForm({
                   className={setEntrySheetClasses.destination}
                   onClick={() => onTargetChange({ trainingId: training.id })}
                 >
+                  <Icon name="Check" className={setEntrySheetClasses.selected} />
                   <strong>
                     {title}
                     {matching.length > 1 ? ` · ${ordinal}` : ""}
@@ -365,6 +368,7 @@ function SetEntryForm({
                 aria-pressed={Boolean(resolvedTarget && "newTraining" in resolvedTarget)}
                 onClick={() => onTargetChange({ newTraining: true })}
               >
+                <Icon name="Check" className={setEntrySheetClasses.selected} />
                 New training
               </button>
             ) : null}

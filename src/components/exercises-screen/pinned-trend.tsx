@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { Link } from "wouter";
 import type { TSet } from "../../lib/db";
 import { formatDuration } from "../../lib/numbers";
@@ -54,7 +55,9 @@ export function PinnedTrend({ exercise, sets, todayKey, returnTo }: IExerciseRow
           />
         )}
       </span>
-      <span className={c.chevron}>›</span>
+      <span className={c.chevron}>
+        <Icon name="Right" />
+      </span>
     </Link>
   );
 }

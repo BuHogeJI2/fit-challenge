@@ -1,3 +1,4 @@
+import { Icon } from "./icon";
 import { useId } from "react";
 import { parseDecimal } from "../../lib/numbers";
 import { stepperClasses as c } from "./stepper.styles";
@@ -39,7 +40,7 @@ export function Stepper({
           aria-label={`Decrease ${label}`}
           onClick={() => adjust(-1)}
         >
-          −
+          <Icon name="Minus" />
         </button>
         <input
           id={id}
@@ -71,7 +72,7 @@ export function Stepper({
           aria-label={`Increase ${label}`}
           onClick={() => adjust(1)}
         >
-          +
+          <Icon name="Plus" />
         </button>
       </div>
       {error || hint ? (

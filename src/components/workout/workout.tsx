@@ -1,3 +1,5 @@
+import { Loading } from "../ui/loading";
+import { Icon } from "../ui/icon";
 import { formatFullDate } from "../../lib/dates";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -46,7 +48,7 @@ export function Workout() {
   const current = useLiveQuery(readWorkout, []);
   const exercises = useLiveQuery(listExercises, []);
   const sets = useLiveQuery(listSets, []);
-  if (!current || !exercises || !sets) return <p role="status">Opening workout…</p>;
+  if (!current || !exercises || !sets) return <Loading label="workout" />;
   if (!current.draft)
     return (
       <div className={c.stack}>
@@ -302,7 +304,7 @@ function WorkoutEditor({ initial, generation, exercises, sets, revision }: IWork
         ))}
         {!choices.length && (
           <Link href="/exercises?view=library" className={c.item}>
-            Open library to create an exercise ›
+            Open library to create an exercise <Icon name="Right" />
           </Link>
         )}
       </Sheet>

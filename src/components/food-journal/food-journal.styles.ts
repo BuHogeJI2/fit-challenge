@@ -7,7 +7,7 @@ export const foodJournalClasses = {
   emptyMeal: clsx("border-b border-rule px-3"),
   mealHeader: clsx("flex items-center gap-1"),
   mealName: clsx("mr-auto min-w-[min(5rem,38%)] max-w-[52%] text-base font-semibold wrap-anywhere"),
-  subtotal: clsx("text-xs text-muted font-semibold tabular-nums"),
+  subtotal: clsx("text-balance text-xs text-muted font-semibold tabular-nums"),
   menu: clsx("relative shrink-0"),
   menuBody: clsx(
     "absolute right-0 top-full z-10 flex min-w-44 flex-col rounded-xl border border-rule bg-ground-raised p-1 shadow-md",
@@ -22,7 +22,9 @@ export const foodJournalClasses = {
   searchIcon: clsx("size-5 stroke-current fill-none absolute left-3 top-3 text-muted pointer-events-none"),
   pickerActions: clsx("grid grid-cols-2 gap-3"),
   picker: clsx("flex min-w-0 flex-col gap-2"),
-  catalog: clsx("max-h-[42dvh] overflow-y-auto overscroll-contain [overflow-anchor:none]"),
+  catalog: clsx(
+    "max-h-[min(42dvh,max(7rem,calc(var(--sheet-height,100dvh)-21rem)))] overflow-y-auto overscroll-contain [overflow-anchor:none]",
+  ),
   message: clsx("truncate"),
   feedback: clsx(
     "sticky bottom-0 z-10 flex h-12 items-center justify-between rounded-xl px-2 text-sm text-accent has-[button]:bg-tint bg-ground-raised",
@@ -33,12 +35,14 @@ export const foodJournalClasses = {
     "flex min-h-14 min-w-0 flex-1 items-center justify-between gap-2 text-left text-[0.9375rem] wrap-anywhere",
   ),
   info: clsx("cursor-pointer py-3 text-sm font-medium text-accent"),
+  journal: clsx("@container flex min-w-0 flex-col gap-3"),
   stack: clsx("flex min-w-0 flex-col gap-3 [&_input]:scroll-mb-36 [&_select]:scroll-mb-36"),
   panel: clsx("flex min-w-0 flex-col gap-2 rounded-2xl border border-rule bg-ground-raised p-3.5 text-sm"),
   row: clsx("flex flex-wrap items-center justify-between gap-2"),
   total: clsx("text-[1.375rem] font-bold tracking-tight text-accent tabular-nums"),
   value: clsx("block text-[1.875rem] font-bold leading-tight tracking-tight"),
-  title: clsx("text-base font-bold"),
+  history: clsx("min-h-11 cursor-pointer py-3 text-sm text-muted"),
+  title: clsx("text-base font-bold wrap-anywhere"),
   small: clsx("text-xs text-muted"),
   progress: clsx(
     "h-2 w-full appearance-none overflow-hidden rounded-full bg-ground-sunken accent-accent [&::-webkit-progress-bar]:bg-ground-sunken [&::-webkit-progress-value]:bg-accent",
@@ -56,12 +60,14 @@ export const foodJournalClasses = {
   proteinLabel: clsx("border-l-4 border-accent pl-1 text-xs"),
   carbsLabel: clsx("border-l-4 border-carbs pl-1 text-xs"),
   fatLabel: clsx("border-l-4 border-fat pl-1 text-xs"),
-  dayStatus: clsx("min-h-11 max-w-[34vw] text-xs font-semibold text-accent"),
+  dayStatus: clsx("min-h-11 max-w-[34vw] @max-[18.5rem]:max-w-full text-xs font-semibold text-accent"),
   pill: clsx("inline-block rounded-full bg-tint px-2 py-1"),
   statusOption: clsx(
     "flex flex-col gap-1 border border-rule rounded-xl p-3 text-left aria-pressed:bg-tint aria-pressed:border-accent",
   ),
-  dateBar: clsx("grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)_auto_2.75rem] items-center gap-1 text-xl"),
+  dateBar: clsx(
+    "grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)_auto_2.75rem] @max-[18.5rem]:grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] @max-[18.5rem]:[&>:nth-child(3)]:col-span-full @max-[18.5rem]:[&>:nth-child(3)]:row-start-2 @max-[18.5rem]:[&>:nth-child(3)]:justify-self-center items-center gap-1 text-xl",
+  ),
   date: clsx(
     "relative flex min-w-0 min-h-11 flex-1 items-center justify-center text-sm wrap-anywhere font-semibold focus-within:ring-2 focus-within:ring-accent",
   ),

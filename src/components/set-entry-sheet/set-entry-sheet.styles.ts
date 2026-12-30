@@ -51,7 +51,8 @@ export const setEntrySheetClasses = {
   trainingLabel,
   trainingOptions,
   destination: clsx(
-    "relative flex flex-col justify-center min-h-11 border border-rule rounded-xl pl-3 pr-9 py-2 text-left text-sm wrap-anywhere aria-pressed:bg-tint aria-pressed:border-accent aria-pressed:after:content-['✓'] after:absolute after:right-3 after:text-accent",
+    "relative flex flex-col justify-center min-h-11 border border-rule rounded-xl pl-3 pr-9 py-2 text-left text-sm wrap-anywhere aria-pressed:bg-tint aria-pressed:border-accent group",
   ),
+  selected: clsx("absolute right-3 size-5 hidden group-aria-pressed:block text-accent"),
   destinationDetail: clsx("text-xs text-muted"),
 };

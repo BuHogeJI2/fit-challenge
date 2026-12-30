@@ -159,7 +159,7 @@ test("a cooked portion retains its nutrient snapshot across reload", async ({ pa
   expect((await previous.boundingBox())?.width).toBeGreaterThanOrEqual(44);
   await previous.tap();
   await expect(input(page, "Journal date")).toHaveValue("2026-12-26");
-  await expect(page.getByText("26.12.2026 ▾")).toBeVisible();
+  await expect(page.getByText("26.12.2026")).toBeVisible();
   await page.getByRole("button", { name: "Next day" }).tap();
   await expect(input(page, "Journal date")).toHaveValue("2026-12-27");
   await button(page, "Add to Breakfast").click();
@@ -170,7 +170,7 @@ test("a cooked portion retains its nutrient snapshot across reload", async ({ pa
   await input(page, "Protein").fill("12");
   await button(page, "Save product").click();
   await input(page, "Portion").fill("200");
-  await button(page, "Save food").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add to Breakfast", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await button(page, "Add to Breakfast").click();
   await button(page, "Create food").click();
@@ -182,7 +182,7 @@ test("a cooked portion retains its nutrient snapshot across reload", async ({ pa
   await input(page, "Cooked yield").fill("150");
   await button(page, "Save dish").click();
   await input(page, "Portion").fill("75");
-  await button(page, "Save food").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add to Breakfast", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.reload();
   await expect(page.getByText("450 kcal", { exact: true }).first()).toBeVisible();
@@ -307,7 +307,7 @@ test("piece portions retain their conversion when the source changes", async ({ 
   await input(page, "Usual portion").fill("2");
   await button(page, "Save product").click();
   await expect(input(page, "Portion")).toHaveValue("2");
-  await button(page, "Save food").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add to Breakfast", exact: true }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet).toHaveCount(0);
   await button(page, "Library").click();
@@ -492,7 +492,7 @@ test("library search covers later pages and preserves the filter after returning
   await expect(star).toHaveAttribute("aria-pressed", "false");
   await input(page, "Sort foods").selectOption("Alphabetical");
   await page.getByRole("button", { name: /^Long product/ }).click();
-  await button(page, "‹ Back").click();
+  await button(page, "Back").click();
   await expect(input(page, "Search all foods")).toHaveValue("Farm 149");
   expect((await snapshot(page)).foodLog).toEqual([]);
 });
@@ -591,7 +591,7 @@ test("compares the same day across four scales and returns to the original range
   await expect(plot).toHaveAttribute("aria-valuetext", /30.11.2026 .*Energy — .*Protein —/);
   await plot.press("End");
   await expect(plot).toHaveAttribute("aria-valuetext", /27.12.2026 .*Weight 85.4 kg .*Training 2 sessions/);
-  await page.getByRole("link", { name: "‹ Weight" }).click();
+  await page.getByRole("link", { name: "Back to Weight", exact: true }).click();
   await expect(page).toHaveURL(/weight\?range=3M$/);
 });
 
@@ -643,4 +643,57 @@ test("an inspected exercise day survives a visit to its original training", asyn
   await expect(chart).toHaveAttribute("aria-valuetext", readout!);
   await button(page, "1W").click();
   await expect(chart).toHaveAttribute("aria-valuetext", /27.12.2026 .*70 kg/);
+});
+
+test("appearance follows the selected theme on resume and system changes", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto("/#/settings");
+  const mode = page.getByLabel("Appearance");
+  const verify = async (scheme: string) => {
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const root = document.documentElement;
+          const color = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content;
+          return [
+            getComputedStyle(root).colorScheme,
+            color === getComputedStyle(root).getPropertyValue("--color-ground").trim(),
+            getComputedStyle(root).backgroundColor === getComputedStyle(document.body).backgroundColor,
+          ];
+        }),
+      )
+      .toEqual([scheme, true, true]);
+  };
+  await verify("dark");
+  await mode.selectOption("light");
+  await verify("light");
+  await page.reload();
+  await expect(mode).toHaveValue("light");
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await verify("light");
+  await mode.selectOption("dark");
+  await verify("dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await verify("dark");
+  await mode.selectOption("system");
+  await verify("light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await verify("dark");
+});
+
+test("a newly created product stays searchable after changing the selection", async ({ page }) => {
+  await page.goto("/#/food");
+  await button(page, "Add to Breakfast").click();
+  const sheet = page.getByRole("dialog");
+  await input(page, "Search foods and templates").fill("Kefir");
+  await button(page, "Create food").click();
+  await button(page, "+ Product").click();
+  await input(page, "Calories").fill("52");
+  await button(page, "Save product").click();
+  await button(page, "Change selection").click();
+  await expect(sheet.getByRole("button", { name: "Add Kefir usual portion" })).toBeVisible();
+  expect((await snapshot(page)).foodLog).toHaveLength(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(button(page, "Add to Breakfast")).toBeFocused();
 });

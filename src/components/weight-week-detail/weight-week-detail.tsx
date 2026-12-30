@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { Link } from "wouter";
 import { PeriodPager } from "../period-pager";
 import { WeightPeriodPanel } from "../weight-period-panel";
@@ -11,7 +12,7 @@ import type { IWeightWeekDetailProps } from "./weight-week-detail.types";
 export function WeightWeekDetail({ weekStart, entries, todayKey, goalWeightKg, selectedDate, onSelect, onEdit, onPrevious, onNext, canPrevious, canNext, backHref, savedEntry }: IWeightWeekDetailProps) {
   const formatDate = (date: string) => formatDateInContext(date, todayKey);
   return <section className={classes.screen}>
-    <Link className={classes.back} href={backHref} aria-label="Back to weeks" replace><span className={classes.backIcon} aria-hidden="true">‹</span>Weeks</Link>
+    <Link className={classes.back} href={backHref} aria-label="Back to weeks" replace><span className={classes.backIcon} aria-hidden="true"><Icon name="Left" /></span>Weeks</Link>
     <PeriodPager periodKey={weekStart} canPrevious={canPrevious} canNext={canNext} onPrevious={onPrevious} onNext={onNext} renderPage={(offset, controls) => {
       const start = addDays(weekStart, offset * 7);
       const end = addDays(start, 6);

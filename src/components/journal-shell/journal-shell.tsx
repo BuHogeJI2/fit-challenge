@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { useLayoutEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "wouter";
@@ -38,6 +39,10 @@ function JournalActions() {
       root.dataset.theme = appearance ?? "system";
       const ground = getComputedStyle(root).getPropertyValue("--color-ground").trim();
       if (color && ground) color.content = ground;
+      const bar = document.querySelector<HTMLMetaElement>(
+        'meta[name="apple-mobile-web-app-status-bar-style"]',
+      );
+      if (bar) bar.content = getComputedStyle(root).colorScheme === "dark" ? "black-translucent" : "default";
     };
     sync();
     scheme?.addEventListener?.("change", sync);
@@ -155,7 +160,7 @@ export function Header() {
                   navigateApp("/food?" + foodParams, { state: { journal: true } });
                 }}
               >
-                ＋
+                <Icon name="Plus" />
               </Button>
             )}
           </div>
@@ -186,7 +191,7 @@ export function Header() {
           )}
           {title === "Progress" && path !== "/progress/weekly" && path !== "/progress/exercises" && (
             <Link className={c.overview} href={appHref("/progress/weekly", { from: getAppPath() })}>
-              Weekly overview ›
+              Weekly overview <Icon name="Right" />
             </Link>
           )}
         </div>

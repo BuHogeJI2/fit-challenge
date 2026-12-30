@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { formatFullDate, getDateKey } from "../../lib/dates";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
@@ -44,7 +45,7 @@ export function FoodDetails({
     <div className={c.stack}>
       <div className={c.row}>
         <Button variant="quiet" onClick={back}>
-          ‹ Back
+          <Icon name="Left" /> Back
         </Button>
         {!food.archived && (
           <Button
@@ -53,12 +54,12 @@ export function FoodDetails({
             variant="quiet"
             onClick={() => pin(food)}
           >
-            {food.pinned ? "★" : "☆"}
+            <Icon name="Star" filled={!!food.pinned} />
           </Button>
         )}
         <details className={c.menu}>
           <summary className={c.actions} aria-label="More actions">
-            •••
+            <Icon name="More" />
           </summary>
           <div className={c.menuBody}>
             <Button variant="quiet" onClick={() => duplicate(food)}>
@@ -70,6 +71,35 @@ export function FoodDetails({
           </div>
         </details>
       </div>
+      {notice && <p role="status">{notice}</p>}
+      {changes?.map((change, index) => (
+        <details key={change.id} className={c.panel} open={index === 0 && !change.undone}>
+          <summary className={c.history}>
+            <small>
+              Saved {formatFullDate(getDateKey(new Date(change.createdAt)))} · {change.after.foodLog.length}{" "}
+              {change.after.foodLog.length === 1 ? "entry" : "entries"}
+            </small>
+          </summary>
+          {change.undone ? (
+            "Reverted"
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => void undo(change.id)}>
+              Undo
+            </Button>
+          )}
+          {[...new Set(change.before.foodLog.map((r) => r.date))]
+            .sort()
+            .reverse()
+            .map((date) => (
+              <div className={c.ingredient} key={date}>
+                <a className={c.line} href={"#/food?date=" + date}>
+                  {formatFullDate(date)} <Icon name="Right" />
+                </a>
+                <ChangedPortions impact={change} date={date} />
+              </div>
+            ))}
+        </details>
+      ))}
       <section className={c.panel}>
         <h3 className={c.title}>
           {food.name} {food.brand}
@@ -121,35 +151,6 @@ export function FoodDetails({
       <Button variant="outline" onClick={() => edit(food)}>
         Edit
       </Button>
-      {notice && <p role="status">{notice}</p>}
-      {changes?.map((change) => (
-        <div key={change.id} className={c.panel}>
-          <div className={c.row}>
-            <small>
-              Saved {formatFullDate(getDateKey(new Date(change.createdAt)))} · {change.after.foodLog.length}{" "}
-              {change.after.foodLog.length === 1 ? "entry" : "entries"}
-            </small>
-            {change.undone ? (
-              "Reverted"
-            ) : (
-              <Button size="sm" variant="outline" onClick={() => void undo(change.id)}>
-                Undo
-              </Button>
-            )}
-          </div>
-          {[...new Set(change.before.foodLog.map((r) => r.date))]
-            .sort()
-            .reverse()
-            .map((date) => (
-              <div className={c.ingredient} key={date}>
-                <a className={c.line} href={"#/food?date=" + date}>
-                  {formatFullDate(date)} ›
-                </a>
-                <ChangedPortions impact={change} date={date} />
-              </div>
-            ))}
-        </div>
-      ))}
     </div>
   );
 }

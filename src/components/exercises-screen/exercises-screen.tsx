@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { PinnedTrend } from "./pinned-trend";
 import { BulkGroups } from "./bulk-groups";
 import { getDataGeneration, toggleExercisePin } from "../../lib/db";
@@ -112,7 +113,7 @@ function ExerciseRow({ exercise, sets, todayKey, returnTo, savedEntry }: IExerci
           </span>
         </span>
         <span className={classes.chevron} aria-hidden="true">
-          ›
+          <Icon name="Right" />
         </span>
       </Link>
       {!progress && (
@@ -128,7 +129,7 @@ function ExerciseRow({ exercise, sets, todayKey, returnTo, savedEntry }: IExerci
             }
           }}
         >
-          {exercise.pinned ? "★" : "☆"}
+          <Icon name="Star" filled={!!exercise.pinned} />
         </button>
       )}
     </li>
@@ -274,7 +275,7 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
                         disabled={start <= firstWeek}
                         onClick={controls.onPrevious}
                       >
-                        ‹
+                        <Icon name="Left" />
                       </button>
                       <button
                         type="button"
@@ -283,7 +284,7 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
                         disabled={start >= currentWeek}
                         onClick={controls.onNext}
                       >
-                        ›
+                        <Icon name="Right" />
                       </button>
                     </div>
                   </div>
@@ -335,7 +336,7 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
                             >
                               <span className={classes.trainingName}>{title}</span>
                               <span className={classes.chevron} aria-hidden="true">
-                                ›
+                                <Icon name="Right" />
                               </span>
                             </Link>
                             {training.note ? <p className={classes.trainingNote}>{training.note}</p> : null}
@@ -414,7 +415,7 @@ export function ExercisesScreen({ progress = false }: { progress?: boolean }) {
                 </Button>
               )}
               <Link className={classes.overview} href={appHref("/progress/weekly", { from: getAppPath() })}>
-                Weekly overview ›
+                Weekly overview <Icon name="Right" />
               </Link>
             </>
           )}

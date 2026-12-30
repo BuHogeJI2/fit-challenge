@@ -84,6 +84,26 @@ export function Sheet({ open, title, onClose, children, dirty }: ISheetProps) {
     }
   }, [open]);
 
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const dialog = dialogRef.current;
+    if (!open || !viewport || !dialog) return;
+
+    const resize = () => {
+      if (viewport.scale !== 1) return;
+      const bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      dialog.style.setProperty("--sheet-height", viewport.height + "px");
+      dialog.style.setProperty("--sheet-bottom", bottom + "px");
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, [open]);
+
   const handleClick = (event: MouseEvent<HTMLDialogElement>) => {
     if (event.target === event.currentTarget) {
       dismiss();

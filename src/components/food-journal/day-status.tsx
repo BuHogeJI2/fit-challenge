@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { useState } from "react";
 import { formatFullDate } from "../../lib/dates";
 import { markFoodDay } from "../../lib/db/food-days.repo";
@@ -56,7 +57,7 @@ export function DayStatus({ date, today, marked, generation }: IDayStatusProps) 
               onClick={() => set({ ...draft, value })}
             >
               <strong>
-                {value ? "Incomplete" : "Automatic"} {draft.value === value ? "✓" : ""}
+                {value ? "Incomplete" : "Automatic"} {draft.value === value && <Icon name="Check" />}
               </strong>
               <span className={c.small}>
                 {value

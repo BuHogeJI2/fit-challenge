@@ -13,6 +13,6 @@ export const journalShellClasses = {
   gear: clsx("grid size-11 place-items-center rounded-full text-ink-soft hover:bg-ground-sunken"),
   icon: clsx("size-6 fill-none stroke-current [stroke-width:1.75]"),
   titles: clsx("mb-3"),
-  title: clsx("text-[1.875rem] font-bold leading-tight tracking-tight"),
+  title: clsx("text-[1.625rem] font-bold leading-tight tracking-tight"),
   date: clsx("text-sm text-muted"),
 };

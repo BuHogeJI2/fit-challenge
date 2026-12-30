@@ -1,3 +1,5 @@
+import { Loading } from "../ui/loading";
+import { Icon } from "../ui/icon";
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "wouter";
@@ -91,7 +93,7 @@ export function RoundTimer() {
     activate(null);
     setError("");
   };
-  if (!settings) return <p>Loading presets…</p>;
+  if (!settings) return <Loading label="round timer" />;
   const presets = [...settings.presets];
   const options = [
     defaults,
@@ -152,7 +154,7 @@ export function RoundTimer() {
   return (
     <section className={c.stack}>
       <Link href="/exercises" className={c.back}>
-        ‹ Training
+        <Icon name="Left" /> Training
       </Link>
       <h1 className={c.heading}>Round timer</h1>
       <div className={c.face}>

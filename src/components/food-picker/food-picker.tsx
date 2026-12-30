@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { formatFullDate } from "../../lib/dates";
 import { useState, useRef, useLayoutEffect } from "react";
 import { pickerOrder } from "../../lib/nutrition/suggestions";
@@ -30,7 +31,9 @@ export function FoodPicker({
   const [searchLimit, showMore] = useState(12);
   const byId = new Map(foods.filter((f) => !f.archived).map((f) => [f.id, f]));
   const words = query.toLowerCase().trim().split(/\s+/);
-  const matches = order.filter(({ id }) => {
+  const known = new Set(order.map(({ id }) => id));
+  const created = [...byId.keys()].filter((id) => !known.has(id)).map((id) => ({ id, group: "Other foods" }));
+  const matches = [...order, ...created].filter(({ id }) => {
     const f = byId.get(id);
     return f && words.every((w) => (f.name + " " + f.brand).toLowerCase().includes(w));
   });
@@ -67,10 +70,7 @@ export function FoodPicker({
             showMore(12);
           }}
         />
-        <svg aria-hidden className={c.searchIcon} viewBox="0 0 24 24" strokeWidth="2">
-          <circle cx="10" cy="10" r="7" />
-          <path d="m15 15 6 6" />
-        </svg>
+        <Icon name="Search" className={c.searchIcon} />
       </div>
       <div ref={list} className={c.catalog}>
         {!visible.length && (
@@ -105,7 +105,7 @@ export function FoodPicker({
                         if (!busy) select(item, true);
                       }}
                     >
-                      {checked === item.id ? "✓" : "＋"}
+                      <Icon name={checked === item.id ? "Check" : "Plus"} />
                     </Button>
                   </div>
                 );

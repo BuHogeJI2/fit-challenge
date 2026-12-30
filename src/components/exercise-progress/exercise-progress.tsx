@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { Link } from "wouter";
 import { formatDateInContext, addDays, parseDateKey } from "../../lib/dates";
 import { appHref, getAppPath, navigateApp, useAppSearch } from "../../lib/navigation";
@@ -127,7 +128,7 @@ export function ExerciseProgress({ exercise, sets, today, trainings }: IExercise
       {active?.ids.map((id) => (
         <Link className={c.training} key={id} href={appHref("/trainings/" + id, { from: getAppPath() })}>
           {trainings.find((row) => row.id === id)?.name ?? exercise.name} ·{" "}
-          {date(sets.find((set) => set.trainingId === id)!.date)} ›
+          {date(sets.find((set) => set.trainingId === id)!.date)} <Icon name="Right" />
         </Link>
       ))}
     </section>

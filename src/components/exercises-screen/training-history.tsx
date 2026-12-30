@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { Link } from "wouter";
 import { addDays, formatDateRange, formatDateInContext, getWeekStart } from "../../lib/dates";
 import { appHref, getAppPath, rememberView } from "../../lib/navigation";
@@ -56,7 +57,9 @@ export function TrainingHistory({ today, trainings, exercises, sets, limit, more
               {formatDateInContext(training.date, today)} · {label}
             </span>
           </span>
-          <span aria-hidden>›</span>
+          <span aria-hidden>
+            <Icon name="Right" />
+          </span>
         </Link>
       </li>
     );
@@ -75,7 +78,9 @@ export function TrainingHistory({ today, trainings, exercises, sets, limit, more
           <section key={start}>
             <div className={c.libraryHead}>
               <Link className={c.trainingLink} href={appHref("/exercises", { view: "week", week: start })}>
-                <strong>{title} ›</strong>
+                <strong>
+                  {title} <Icon name="Right" />
+                </strong>
               </Link>
               <span className={c.last}>
                 {count} {count === 1 ? "session" : "sessions"}

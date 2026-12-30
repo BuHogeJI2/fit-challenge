@@ -140,3 +140,18 @@ one strike at the start, two short knocks at 00:10 and a double bell at
 rest or completion. Check that pause and resume never repeat an alert.
 The browser suite measures rendered samples and checks the phase colors.
 Speaker volume in a gym still needs a device check.
+
+## Mobile journal checks
+
+Use a fresh browser context with synthetic data. At 320, 375, 390, 430 and
+512 CSS pixels, compare light and dark themes with reduced motion and larger
+text. Check keyboard focus on return from a sheet. On iPhone, check the top
+edge, keyboard and home indicator in Safari and the installed app after
+launch, a theme change and resume.
+
+Log two 55 g eggs, 200 ml milk and 150 g yogurt. The fixture totals 374 kcal
+and 31.6 g protein. Undo returns to 254 kcal and 19.6 g. Check a backdated
+meal and a repeat across New Year. Compare Full days with All logged after
+marking a date incomplete. Review source corrections, reload, then undo
+and compare both the journal and Progress. Finish a draft with three bench
+sets and one more from Progress. Boxing stays in a separate session.

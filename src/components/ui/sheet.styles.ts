@@ -1,7 +1,7 @@
 import clsx from "clsx";
 
 const dialog = clsx(
-  "m-0 mt-auto max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)))] w-full max-w-none bg-transparent p-0 text-ink",
+  "m-0 mt-auto mb-[var(--sheet-bottom,0px)] max-h-[min(92dvh,calc(var(--sheet-height,100dvh)-env(safe-area-inset-top)))] w-full max-w-none bg-transparent p-0 text-ink",
   "sm:mx-auto sm:max-w-lg",
   "backdrop:bg-overlay",
 );
@@ -12,10 +12,10 @@ const panel = clsx(
 
 const header = clsx("flex items-center justify-between gap-4");
 
-const title = clsx("text-lg font-bold");
+const title = clsx("text-lg font-bold wrap-anywhere");
 
 const close = clsx(
-  "min-h-11 cursor-pointer rounded-sm text-sm text-muted hover:text-ink",
+  "min-h-11 min-w-11 cursor-pointer rounded-sm text-sm text-muted hover:text-ink",
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
 );
 

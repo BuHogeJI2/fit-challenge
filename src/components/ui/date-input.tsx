@@ -1,3 +1,4 @@
+import { Icon } from "./icon";
 import { forwardRef, type InputHTMLAttributes } from "react";
 import clsx from "clsx";
 import { formatFullDate } from "../../lib/dates";
@@ -9,7 +10,7 @@ export const DateInput = forwardRef<
 >(({ className, display, ...props }, ref) => (
   <span className={clsx(c.date, className)}>
     <span aria-hidden>
-      {display ?? (props.value ? formatFullDate(String(props.value)) : "Choose date")} ▾
+      {display ?? (props.value ? formatFullDate(String(props.value)) : "Choose date")} <Icon name="Down" />
     </span>
     <input
       {...props}

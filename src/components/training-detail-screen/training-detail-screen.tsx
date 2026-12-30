@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { formatDuration } from "../../lib/numbers";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -49,7 +50,7 @@ export function TrainingDetailScreen({ trainingId }: ITrainingDetailScreenProps)
       <section className={classes.screen}>
         <Link className={classes.back} href="/exercises" aria-label="Back to training">
           <span className={classes.backIcon} aria-hidden="true">
-            ‹
+            <Icon name="Left" />
           </span>
           Training
         </Link>
@@ -101,7 +102,7 @@ export function TrainingDetailScreen({ trainingId }: ITrainingDetailScreenProps)
       <div className={classes.header}>
         <Link className={classes.back} href={returnTo} aria-label="Back to week" replace>
           <span className={classes.backIcon} aria-hidden="true">
-            ‹
+            <Icon name="Left" />
           </span>
           Week
         </Link>
@@ -124,7 +125,9 @@ export function TrainingDetailScreen({ trainingId }: ITrainingDetailScreenProps)
                   onClick={() => rememberView(selfHref)}
                 >
                   <h2 className={classes.name}>{group.exercise.name}</h2>
-                  <span aria-hidden="true">›</span>
+                  <span aria-hidden="true">
+                    <Icon name="Right" />
+                  </span>
                 </Link>
               ) : (
                 <h2 className={classes.name}>Unknown exercise</h2>

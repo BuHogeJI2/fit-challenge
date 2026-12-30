@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { Link } from "wouter";
 import { addDays, formatDateRange, formatWeekdayShort, getWeekStart } from "../../lib/dates";
 import { formatWeightValue } from "../../lib/numbers";
@@ -47,7 +48,7 @@ export function WeightWeeks({ weeks, todayKey, getWeekHref, onOpen }: IWeightWee
                     </span> : null}
                   </span>
                 </span>
-                <span className={weightWeeksClasses.chevron} aria-hidden="true">›</span>
+                <span className={weightWeeksClasses.chevron} aria-hidden="true"><Icon name="Right" /></span>
               </Link>
             </li>
           );

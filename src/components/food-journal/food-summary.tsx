@@ -1,3 +1,4 @@
+import { Loading } from "../ui/loading";
 import { knownAmount } from "../../lib/nutrition/day-status";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -12,7 +13,7 @@ export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
   const rows = useLiveQuery(() => journalOn(date), [date]);
   const settings = useLiveQuery(getSettings, []);
   const [info, show] = useState(false);
-  if (!rows || !settings) return <p role="status">Loading nutrition…</p>;
+  if (!rows || !settings) return <Loading label="nutrition" compact />;
   const goal = settings.proteinGoal;
   const { values, remaining, shares } = dailyNutrition(rows, goal);
   const reading = (key: "kcal" | "protein") => {

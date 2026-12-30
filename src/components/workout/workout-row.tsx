@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { useState } from "react";
 import { readConfirmed } from "../../lib/workout/draft";
 import { parseDecimal } from "../../lib/numbers";
@@ -66,7 +67,7 @@ export function WorkoutRow({ row, index, metric, previous, onChange, remove }: I
           aria-label={"Actions set " + number}
           onClick={() => toggle(!actions)}
         >
-          {number} {row.note ? "✎" : "⋯"}
+          {number} <Icon name={row.note ? "Edit" : "More"} />
         </button>
         <span className={c.previous}>{previous}</span>
         {metric === "reps_weight" && cell("load", "kg")}
@@ -93,7 +94,7 @@ export function WorkoutRow({ row, index, metric, previous, onChange, remove }: I
             }
           }}
         >
-          {row.completed ? "✓" : "○"}
+          <Icon name={row.completed ? "Check" : "Circle"} />
         </button>
       </div>
       {error && (

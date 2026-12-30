@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { formatDuration } from "../../lib/numbers";
 import type { PointerEvent } from "react";
 import { DateInput } from "../ui/date-input";
@@ -19,7 +20,7 @@ export function PeriodNav({
     <div className={c.nav}>
       {previous && (
         <button className={c.arrow} aria-label="Previous period" onClick={() => onEnd(previous)}>
-          ‹
+          <Icon name="Left" />
         </button>
       )}
       <DateInput
@@ -37,7 +38,7 @@ export function PeriodNav({
           disabled={end >= today}
           onClick={() => onEnd(next > today ? today : next)}
         >
-          ›
+          <Icon name="Right" />
         </button>
       )}
     </div>

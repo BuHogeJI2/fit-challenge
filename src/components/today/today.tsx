@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { ActivityShortcut } from "./activity-shortcut";
 import { formatFullDate } from "../../lib/dates";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -30,6 +31,7 @@ export function Today({ log }: ITodayProps) {
   const start = getWeekStart(today);
   const days = getTrainingDayCounts(trainings ?? [], sets ?? [], start);
   const count = days.reduce((sum, d) => sum + d.count, 0);
+  const active = days.filter((d) => d.count).length;
   const { latest, change, ...plot } = weightTrend(weights ?? [], "1M", today);
 
   return (
@@ -64,7 +66,9 @@ export function Today({ log }: ITodayProps) {
         )}
         <Link href="/weight?range=1M" className={c.trend} aria-label="View weight trend">
           <span>{formatShortDate(plot.start)}</span>
-          <span>{formatShortDate(today)} ›</span>
+          <span>
+            {formatShortDate(today)} <Icon name="Right" />
+          </span>
         </Link>
       </div>
       <FoodSummary
@@ -75,14 +79,18 @@ export function Today({ log }: ITodayProps) {
       <div className={c.panel}>
         <Link className={c.row} href={"/exercises?week=" + start}>
           <h2 className={c.heading}>Training this week</h2>
-          <strong>{sets && trainings ? count + " session" + (count === 1 ? "" : "s") : "…"} ›</strong>
+          <strong>
+            {sets && trainings ? count + " session" + (count === 1 ? "" : "s") : "…"} <Icon name="Right" />
+          </strong>
         </Link>
         <div className={c.week}>
           {days.map((day, i) => (
             <div
               key={day.date}
               className={c.day}
-              aria-label={formatFullDate(day.date) + ", " + day.count + " sessions"}
+              aria-label={
+                formatFullDate(day.date) + ", " + day.count + (day.count === 1 ? " session" : " sessions")
+              }
             >
               {"MTWTFSS"[i]}
               <span className={day.date === today ? c.today : day.count ? c.active : c.idle}>
@@ -93,8 +101,7 @@ export function Today({ log }: ITodayProps) {
           ))}
         </div>
         <p className={c.meta}>
-          {formatDateRange(start, addDays(start, 6), today)} · {days.filter((d) => d.count).length} active
-          days
+          {formatDateRange(start, addDays(start, 6), today)} · {active} active {active === 1 ? "day" : "days"}
         </p>
       </div>
       <div className={c.buttons}>

@@ -17,6 +17,12 @@ a separate visit and offers Undo. Food shows one local day. Progress opens weigh
 nutrition trends plus weekly and monthly comparisons. Use Log from any tab
 for a quick entry. The gear opens appearance, goals and data management.
 
+In Food, tap the plus beside a food to log its usual portion. The picker stays
+open and offers Undo. Tap the name to change the portion. An empty meal can
+copy yesterday’s entries for review. Full days excludes today and dates marked
+Incomplete. All logged includes both. Editing a portion affects one entry.
+Editing a source shows the affected dates before a nutrition change is saved.
+
 ## Stack
 
 - Vite

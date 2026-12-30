@@ -1,3 +1,5 @@
+import { Loading } from "../ui/loading";
+import { Icon } from "../ui/icon";
 import { formatFullDate } from "../../lib/dates";
 import { navigateApp, appHref } from "../../lib/navigation";
 import { FoodDetails } from "../food-details";
@@ -46,7 +48,12 @@ export function FoodLog({
   const [error, setError] = useState("");
   const [notice, notifyChange] = useState("");
   const [dirty, mark] = useState(false);
-  if (!foods || !recent || generation === undefined) return null;
+  if (!foods || !recent || generation === undefined)
+    return (
+      <Sheet open title="Food" onClose={close}>
+        <Loading label="food picker" />
+      </Sheet>
+    );
   const selected = foods.find((f) => f.id === detail);
   const dismiss = () => {
     if (!busy) {
@@ -235,7 +242,7 @@ export function FoodLog({
                 mark(false);
                 setEdit(null);
 
-                if (!library && !draft.revision) {
+                if (creating && !library && !draft.revision) {
                   create(false);
                   add(saved);
                 } else details(saved.id);
@@ -296,6 +303,7 @@ export function FoodLog({
             edit={setEdit}
             add={add}
             back={() => {
+              notifyChange("");
               if (library) close();
               else details(undefined);
               mark(false);
@@ -315,7 +323,7 @@ export function FoodLog({
               (browse ? (
                 <>
                   <Button variant="quiet" onClick={() => setBrowse(false)}>
-                    ‹ Back to picker
+                    <Icon name="Left" /> Back to picker
                   </Button>
                   <FoodLibrary open={(food) => details(food?.id)} />
                 </>

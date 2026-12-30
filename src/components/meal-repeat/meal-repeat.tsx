@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { useState, useRef } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { listFoods, savePortions, undoFoodAdd } from "../../lib/db/food.repo";
@@ -87,7 +88,7 @@ export function MealRepeat({ source, date, generation, close }: IRepeatProps) {
                 fail("");
               }}
             >
-              {f.name} {f.brand} ＋
+              {f.name} {f.brand} <Icon name="Plus" />
             </button>
           ))}
         </div>

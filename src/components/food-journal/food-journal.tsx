@@ -1,3 +1,5 @@
+import { Loading } from "../ui/loading";
+import { Icon } from "../ui/icon";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { addDays, formatFullDate, useToday, parseDateKey } from "../../lib/dates";
@@ -31,7 +33,8 @@ export function FoodJournal() {
   const [picked, setPicked] = useState<TFoodEntry[] | null>(null);
   const section = params.get("meal") ?? "";
   const toast = useToast();
-  if (!rows || generation === undefined) return <p>Loading food…</p>;
+  if (!rows || marked === undefined || !previous || generation === undefined)
+    return <Loading label="food journal" />;
   const library = params.has("library");
   const change = (date: string) => {
     if (parseDateKey(date) && date <= today) navigateApp(appHref("/food", { date }), { replace: true });
@@ -72,7 +75,7 @@ export function FoodJournal() {
     ...yesterday.map((r) => r.section),
   ]);
   return (
-    <section className={c.stack}>
+    <section className={c.journal}>
       <SegmentedControl
         label="Food views"
         value={library ? "Library" : "Journal"}
@@ -94,11 +97,11 @@ export function FoodJournal() {
         <>
           <div className={c.dateBar}>
             <Button variant="quiet" aria-label="Previous day" onClick={() => change(addDays(date, -1))}>
-              ‹
+              <Icon name="Left" />
             </Button>
             <label className={c.date}>
               {date === today ? "Today" : formatFullDate(date)}
-              {" ▾"}
+              <Icon name="Down" />
               <input
                 aria-label="Journal date"
                 className={c.dateInput}
@@ -126,7 +129,7 @@ export function FoodJournal() {
               aria-label="Next day"
               onClick={() => change(addDays(date, 1))}
             >
-              ›
+              <Icon name="Right" />
             </Button>
           </div>
           {date !== today && (
@@ -154,7 +157,7 @@ export function FoodJournal() {
                     {items.length > 0 && (
                       <details className={c.menu}>
                         <summary className={c.actions} aria-label={name + " actions"}>
-                          •••
+                          <Icon name="More" />
                         </summary>
                         <div className={c.menuBody}>
                           <Button
@@ -178,7 +181,7 @@ export function FoodJournal() {
                       </details>
                     )}
                     <button className={c.plus} aria-label={"Add to " + name} onClick={() => open(name)}>
-                      ＋
+                      <Icon name="Plus" />
                     </button>
                   </div>
                   {!items.length && prior.length > 0 && (

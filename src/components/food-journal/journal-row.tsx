@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { useState, useRef } from "react";
 import { servingText } from "../../lib/nutrition/serving";
 import { displayAmount, sumPortions } from "../../lib/nutrition/nutrients";
@@ -35,7 +36,9 @@ export function JournalRow({ row, edit, repeat, group, remove }: IJournalRowProp
               {servingText(row)} · {displayAmount(values.protein)} g protein
             </span>
           </span>
-          <span>{displayAmount(values.kcal)} kcal ›</span>
+          <span>
+            {displayAmount(values.kcal)} kcal <Icon name="Right" />
+          </span>
         </button>
       </div>
       {show && (

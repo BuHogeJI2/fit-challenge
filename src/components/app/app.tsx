@@ -1,3 +1,4 @@
+import { Loading } from "../ui/loading";
 import { ExercisesScreen } from "../exercises-screen";
 import { WeightScreen } from "../weight-screen";
 import { lazy, Suspense } from "react";
@@ -20,6 +21,12 @@ const ExerciseDetailScreen = lazy(async () => ({
 const SettingsScreen = lazy(async () => ({ default: (await import("../settings-screen")).SettingsScreen }));
 const RoundTimer = lazy(async () => ({ default: (await import("../round-timer")).RoundTimer }));
 
+function RouteLoading() {
+  const [path] = useAppLocation();
+  const label = path === "/settings" ? "settings" : path === "/train/timer" ? "round timer" : "exercise";
+  return <Loading label={label} compact={path === "/settings"} />;
+}
+
 function AppShell() {
   return (
     <div className={appClasses.frame}>
@@ -29,7 +36,7 @@ function AppShell() {
         <ModeNav />
         <DatabaseGate>
           <JournalActions />
-          <Suspense fallback={<p role="status">Opening journal…</p>}>
+          <Suspense fallback={<RouteLoading />}>
             <Switch>
               <Route path="/today">{null}</Route>
               <Route path="/food">

@@ -1,3 +1,4 @@
+import { Icon } from "../ui/icon";
 import { useState } from "react";
 import { addDays, formatDateInContext, parseDateKey } from "../../lib/dates";
 import { formatSignedWeightValue, formatWeightValue } from "../../lib/numbers";
@@ -92,7 +93,9 @@ export function WeightTrend({ entries, today, goal, params, update, edit, log }:
                     {label(entry.date)}
                     <span className={c.note}>{entry.note}</span>
                   </span>
-                  <strong>{formatWeightValue(entry.weightKg)} kg ›</strong>
+                  <strong>
+                    {formatWeightValue(entry.weightKg)} kg <Icon name="Right" />
+                  </strong>
                 </button>
               ))}
           </div>
