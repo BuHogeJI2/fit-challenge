@@ -1,3 +1,6 @@
+import { editKind, previewCorrection, type TImpact } from "../../lib/nutrition/corrections";
+import { commitCorrection, readFoodState } from "../../lib/db/corrections.repo";
+import { Review } from "../food-details/correction";
 import { useState } from "react";
 import { rankFoods } from "../../lib/nutrition/library";
 import { Ingredient } from "./ingredient";
@@ -9,7 +12,19 @@ import { Button, Field, Stepper } from "../ui";
 import { foodJournalClasses as c } from "./food-journal.styles";
 import type { IFoodEditorProps } from "./food-journal.types";
 
-export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps) {
+export function FoodEditor({
+  food,
+  items,
+  save,
+  cancel,
+  busy,
+  generation,
+  corrected,
+  duplicate,
+}: IFoodEditorProps) {
+  const [review, show] = useState<TImpact>();
+  const [working, wait] = useState(false);
+  const [operation] = useState(() => crypto.randomUUID());
   const [form, setForm] = useState(food);
   const [text, setText] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -52,7 +67,7 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
     yieldGrams: recipe ? number("yield", food.yieldGrams) : null,
   };
   draft.nutrients = { ...form.nutrients };
-  if (!existing && !recipe && !meal) {
+  if (!recipe && !meal) {
     for (const key of nutrientKeys) draft.nutrients[key] = number(key, form.nutrients[key]);
   }
   let issue = "";
@@ -63,11 +78,39 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
       issue = "Set a positive amount per piece and quantity.";
     }
   }
-  if (recipe && !existing) {
+  if (recipe && (!existing || editKind(food, draft) === "review")) {
     try {
       draft.nutrients = recipeValues(form.ingredients, items, draft.yieldGrams ?? 0);
     } catch (reason) {
       issue = reason instanceof Error ? reason.message : "Check the ingredients.";
+    }
+  }
+  const mode = existing ? editKind(food, draft) : "create";
+  async function submit() {
+    if (working || busy) return;
+    if (mode === "copy") {
+      duplicate(draft);
+      return;
+    }
+    if (mode !== "review") {
+      await save(draft);
+      return;
+    }
+    wait(true);
+    setError("");
+    try {
+      if (review) {
+        const record = await commitCorrection(review, generation, operation);
+        corrected(record.after.foodLog.length);
+      } else {
+        const state = await readFoodState();
+        show(previewCorrection(state, draft.id, draft.nutrients, draft));
+      }
+    } catch (e) {
+      show(undefined);
+      setError((e as Error).message);
+    } finally {
+      wait(false);
     }
   }
   const changeMethod = (next: "recipe" | "manual") => {
@@ -75,6 +118,23 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
     if (recipe) remember(form.ingredients);
     setForm({ ...form, kind: next, ingredients: next === "recipe" ? methodParts : [] });
   };
+  if (review)
+    return (
+      <div className={c.stack}>
+        <Review impact={review} />
+        <div className={c.footer}>
+          <Button disabled={working} onClick={() => void submit()}>
+            Save and update all
+          </Button>
+          <Button disabled={working} variant="outline" onClick={() => duplicate(draft)}>
+            Save as new {recipe || manual ? "dish" : "product"}
+          </Button>
+          <Button disabled={working} variant="quiet" onClick={() => show(undefined)}>
+            Back to edit
+          </Button>
+        </div>
+      </div>
+    );
   return (
     <form
       noValidate
@@ -85,11 +145,11 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
           setError(issue);
           return;
         }
-        if (!existing && !recipe && !meal && Object.values(draft.nutrients).every((n) => n === null)) {
+        if (!recipe && !meal && Object.values(draft.nutrients).every((n) => n === null)) {
           setError("Enter at least one nutrient. Leave unknown values blank.");
           return;
         }
-        void save(draft);
+        void submit();
       }}
     >
       <Field
@@ -105,7 +165,7 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
           onChange={(event) => setForm({ ...form, brand: event.target.value })}
         />
       )}
-      {food.kind === "product" && !existing && (
+      {food.kind === "product" && (
         <div className={c.choices}>
           {(["g", "ml"] as const).map((b) => (
             <Button
@@ -139,7 +199,7 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
           ))}
         </div>
       )}
-      {(manual || recipe) && !existing && (
+      {(manual || recipe) && (
         <div className={c.choices}>
           <Button
             variant={manual ? "filled" : "soft"}
@@ -157,14 +217,12 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
           </Button>
         </div>
       )}
-      {existing && !meal && (
+      {mode === "copy" && (
         <p className={c.small}>
-          {recipe
-            ? "Duplicate to change the ingredients or cooked yield."
-            : "Use Edit nutrition in details to correct a label."}
+          Changing units or method creates a new food. Existing entries keep their values.
         </p>
       )}
-      {(meal || (recipe && !existing)) && (
+      {(meal || recipe) && (
         <>
           <h3 className={c.title}>{meal ? "Usual items" : "Ingredients"}</h3>
           {form.ingredients.map((part, index) => (
@@ -209,7 +267,7 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
           {!candidates.some((f) => !f.archived) && <p>Add a product first.</p>}
         </>
       )}
-      {recipe && !existing && (
+      {recipe && (
         <>
           {entry("yield", "Cooked yield", form.yieldGrams)}
           {!issue && draft.yieldGrams && (
@@ -235,11 +293,13 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
           </p>
         </>
       )}
-      {!recipe && !meal && !existing && (
-        <>
-          <p className={c.title}>
-            {manual ? "Known nutrition" : "Label"} · per 100 {basis}
-          </p>
+      {!recipe && !meal && (
+        <details open={!existing || manual}>
+          <summary className={c.line}>
+            {manual ? "Known nutrition" : "Label values"} · per 100 {basis} ·{" "}
+            {displayAmount(draft.nutrients.kcal)} kcal
+          </summary>
+
           <p className={c.small}>Leave unknown values blank. Enter 0 for zero.</p>
           {nutrientKeys.map((k) =>
             entry(
@@ -250,7 +310,7 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
               0,
             ),
           )}
-        </>
+        </details>
       )}
       {!meal && (
         <>
@@ -333,8 +393,17 @@ export function FoodEditor({ food, items, save, cancel, busy }: IFoodEditorProps
         </p>
       )}
       <div className={c.footer}>
-        <Button type="submit" disabled={busy}>
-          Save {meal ? "template" : recipe || manual ? "dish" : "product"}
+        {mode === "review" && (
+          <span className={c.small}>Review linked history or save a separate copy for future meals.</span>
+        )}
+        <Button type="submit" disabled={busy || working}>
+          {mode === "review"
+            ? "Review changes"
+            : mode === "copy"
+              ? "Create separate copy"
+              : existing
+                ? "Save changes"
+                : "Save " + (meal ? "template" : recipe || manual ? "dish" : "product")}
         </Button>
         <Button variant="quiet" onClick={cancel} disabled={busy}>
           Cancel

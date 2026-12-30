@@ -18,6 +18,9 @@ export interface IFoodLogProps {
 }
 
 export interface IFoodEditorProps {
+  generation: number;
+  corrected: (count: number) => void;
+  duplicate: (food: TFood) => void;
   food: TFood;
   items: TFood[];
   save: (item: TFood) => Promise<void>;

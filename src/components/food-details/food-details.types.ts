@@ -6,11 +6,8 @@ export interface IDetails {
   add: (f: TFood) => void;
   edit: (f: TFood) => void;
   duplicate: (f: TFood) => void;
+  pin: (food: TFood) => void;
   archive: (f: TFood) => void;
   back: () => void;
-  settled: () => void;
-}
-export interface ICorrectionProps extends Pick<IDetails, "food" | "generation" | "duplicate"> {
-  cancel: () => void;
-  saved: (n: number) => void;
+  notice: string;
 }

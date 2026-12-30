@@ -127,3 +127,60 @@ test("marked days stay visible across filters, reload and automatic rollover", a
   await button(page, "Done").click();
   await expect(button(page, "Included")).toBeVisible();
 });
+
+test("one editor reviews linked dates, saves once and restores the original after reload", async ({
+  page,
+}) => {
+  await page.evaluate(async (path) => {
+    const { db } = await import(path);
+    const food = {
+      ...(await db.foods.toArray())[0],
+      id: "dish",
+      name: "Bake",
+      kind: "manual",
+      basis: "g",
+      usualUnit: "g",
+      unit: "",
+      gramsPerUnit: null,
+      nutrients: { protein: 15, kcal: 168, carbs: 13, fat: 6.2 },
+    };
+    await db.foods.add(food);
+    await db.foodVersions.add(food);
+    await db.foodLog.bulkAdd(
+      [250, 150].map((grams, i) => ({
+        id: "row" + i,
+        date: "2026-12-29",
+        section: i ? "Lunch" : "Breakfast",
+        ref: food.id,
+        sourceVersion: 1,
+        snapshot: food.nutrients,
+        name: food.name,
+        grams,
+        createdAt: new Date().toISOString(),
+        batch: null,
+        revision: 1,
+      })),
+    );
+  }, "/src/lib/db/db.ts");
+  await page.goto("/#/food?date=2026-12-29");
+  await expect(page.getByText("672 kcal", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Bake 250/ }).click();
+  await button(page, "Edit source").click();
+  await page.getByLabel("Calories", { exact: true }).fill("180");
+  await page.getByLabel("Name", { exact: true }).fill("Bake II");
+  await button(page, "Review changes").click();
+  await expect(page.getByText(/672 → 720/)).toBeVisible();
+  await button(page, "Save and update all").click();
+  await expect(page.getByText("2 entries updated.")).toBeVisible();
+  await expect(page.getByText(/Saved 30.12.2026/)).toBeVisible();
+  await button(page, "Close").click();
+  await page.reload();
+  await expect(page.getByText("720 kcal", { exact: true })).toBeVisible();
+  await button(page, "Library").click();
+  await page.getByRole("button", { name: /^Bake II/ }).click();
+  await button(page, "Undo").click();
+  await expect(page.getByText("Previous values restored.")).toBeVisible();
+  await button(page, "Close").click();
+  await button(page, "Journal").click();
+  await expect(page.getByText("672 kcal", { exact: true })).toBeVisible();
+});

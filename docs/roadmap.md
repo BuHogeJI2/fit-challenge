@@ -162,8 +162,10 @@ application once. Archiving keeps historical entries intact.
 Products use labels per 100 g or 100 ml. Dishes use known nutrition or
 ingredient totals divided by measured cooked yield. A saved meal provides
 individually adjustable portions. Piece counts keep their original conversion.
-Changing a name or usual portion leaves the journal untouched. Edit nutrition
-previews linked changes and skipped entries before saving. Undo is available
+One Edit form covers details, portions and nutrition. Changing a name,
+brand or default quantity leaves the journal untouched. Review changes
+shows linked dates, portions and skipped entries before saving. Save as
+new dish creates a separate recipe for future meals. Undo is available
 from the source history while the affected records still match. Duplicate
 creates a separate definition without journal entries. Blank nutrients are
 unknown. A protein goal is optional.

@@ -312,11 +312,12 @@ test("piece portions retain their conversion when the source changes", async ({ 
   await expect(sheet).toHaveCount(0);
   await button(page, "Library").click();
   await page.getByRole("button", { name: /^Milk/ }).click();
-  await button(page, "Edit details").click();
+  await button(page, "Edit").click();
   await input(page, "Name").fill("Whole milk");
   await input(page, "Volume per piece").fill("200");
-  await button(page, "Save product").click();
+  await button(page, "Save changes").click();
   await expect(sheet.getByText("Whole milk", { exact: true })).toBeVisible();
+  await page.getByLabel("More actions").click();
   await button(page, "Duplicate").click();
   await button(page, "Save product").click();
   await expect(sheet.getByText("Whole milk copy", { exact: true })).toBeVisible();
@@ -350,7 +351,8 @@ test("review skips unknown recipes, retries a failed correction and undoes after
     await page.getByRole("button", { name: /^Cheese Farm/ }).click();
   };
   await details();
-  await button(page, "Edit nutrition").click();
+  await button(page, "Edit").click();
+  await page.getByText(/^Label values/).click();
   await input(page, "Calories").fill("180");
   await button(page, "Review changes").click();
   await expect(page.getByText(/Original recipe unavailable/)).toBeVisible();
@@ -393,8 +395,10 @@ test("dish methods keep unfinished input and cancelling a copy leaves no new log
   await expect(input(page, "Cooked yield")).toHaveValue("300");
   await button(page, "Known nutrition").click();
   await button(page, "Save dish").click();
+  await page.getByLabel("More actions").click();
   await button(page, "Duplicate").click();
   await button(page, "Cancel").click();
+  await page.getByLabel("More actions").click();
   await button(page, "Archive").click();
   await button(page, "Restore").click();
   await expect(button(page, "Add to meal")).toBeVisible();
@@ -447,7 +451,7 @@ test("reviewed calorie edits and undo refresh every period and preserve macro sh
     await page.getByRole("button", { name: /^label Farm/ }).click();
   };
   await check("1,288", "320");
-  await button(page, "Edit nutrition").click();
+  await button(page, "Edit").click();
   await input(page, "Calories").fill("180");
   await button(page, "Review changes").click();
   await button(page, "Save and update all").click();

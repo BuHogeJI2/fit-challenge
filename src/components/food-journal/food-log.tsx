@@ -44,6 +44,7 @@ export function FoodLog({
   const [rows, setRows] = useState(initial ?? null);
   const [busy, wait] = useState(false);
   const [error, setError] = useState("");
+  const [notice, notifyChange] = useState("");
   const [dirty, mark] = useState(false);
   if (!foods || !recent || generation === undefined) return null;
   const selected = foods.find((f) => f.id === detail);
@@ -128,6 +129,17 @@ export function FoodLog({
       );
     }
   };
+  const duplicate = (f: TFood) => {
+    setEdit({
+      ...f,
+      id: crypto.randomUUID(),
+      revision: 0,
+      pinned: false,
+      archived: false,
+      name: f.name + " copy",
+    });
+    mark(false);
+  };
   const archive = (food: TFood) =>
     run(async () => {
       await saveFood({ ...food, archived: !food.archived }, generation);
@@ -204,6 +216,15 @@ export function FoodLog({
       >
         {edit ? (
           <FoodEditor
+            key={edit.id}
+            generation={generation}
+            duplicate={duplicate}
+            corrected={(count) => {
+              notifyChange(count === 1 ? "1 entry updated." : count + " entries updated.");
+              mark(false);
+              setEdit(null);
+              details(edit.id);
+            }}
             food={edit}
             items={foods}
             busy={busy}
@@ -231,6 +252,7 @@ export function FoodLog({
                   mark(false);
                   setRows(null);
                   details(id);
+                  setEdit(foods.find((f) => f.id === id) ?? null);
                 }
               }}
               rows={rows}
@@ -278,19 +300,14 @@ export function FoodLog({
               else details(undefined);
               mark(false);
             }}
-            settled={() => mark(false)}
+            notice={notice}
             archive={(f) => void archive(f)}
-            duplicate={(f) => {
-              setEdit({
-                ...f,
-                id: crypto.randomUUID(),
-                revision: 0,
-                pinned: false,
-                archived: false,
-                name: f.name + " copy",
-              });
-              mark(false);
-            }}
+            duplicate={duplicate}
+            pin={(f) =>
+              void run(async () => {
+                await saveFood({ ...f, pinned: !f.pinned }, generation);
+              })
+            }
           />
         ) : (
           <>

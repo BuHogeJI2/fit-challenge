@@ -2,7 +2,7 @@ import { formatFullDate, getDateKey } from "../../lib/dates";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db } from "../../lib/db";
-import { Correction } from "./correction";
+import { ChangedPortions } from "./correction";
 import { listCorrections, undoCorrection } from "../../lib/db/corrections.repo";
 import { displayAmount, nutrientKeys } from "../../lib/nutrition/nutrients";
 import { servingText, foodTitle, servingSummary } from "../../lib/nutrition/serving";
@@ -17,13 +17,13 @@ export function FoodDetails({
   edit,
   add,
   archive,
+  pin,
   duplicate,
   back,
   generation,
-  settled,
+  notice: initial,
 }: IDetails) {
-  const [correct, setCorrect] = useState(false);
-  const [notice, notify] = useState("");
+  const [notice, notify] = useState(initial);
   const logs = useLiveQuery(() => db.foodLog.where("ref").equals(food.id).toArray(), [food.id]);
   const changes = useLiveQuery(() => listCorrections(food.id), [food.id]);
   const summary = servingSummary(food, foods);
@@ -40,29 +40,36 @@ export function FoodDetails({
       notify("Could not undo. Try again.");
     }
   }
-  if (correct)
-    return (
-      <Correction
-        food={food}
-        cancel={() => {
-          settled();
-          setCorrect(false);
-        }}
-        duplicate={duplicate}
-        generation={generation}
-        saved={(count) => {
-          settled();
-          notify(count === 1 ? "1 entry updated." : count + " entries updated.");
-          setCorrect(false);
-        }}
-      />
-    );
-
   return (
     <div className={c.stack}>
-      <Button variant="quiet" onClick={back}>
-        ‹ Back
-      </Button>
+      <div className={c.row}>
+        <Button variant="quiet" onClick={back}>
+          ‹ Back
+        </Button>
+        {!food.archived && (
+          <Button
+            aria-label="Favorite"
+            aria-pressed={!!food.pinned}
+            variant="quiet"
+            onClick={() => pin(food)}
+          >
+            {food.pinned ? "★" : "☆"}
+          </Button>
+        )}
+        <details className={c.menu}>
+          <summary className={c.actions} aria-label="More actions">
+            •••
+          </summary>
+          <div className={c.menuBody}>
+            <Button variant="quiet" onClick={() => duplicate(food)}>
+              Duplicate
+            </Button>
+            <Button variant="quiet" onClick={() => archive(food)}>
+              {food.archived ? "Restore" : "Archive"}
+            </Button>
+          </div>
+        </details>
+      </div>
       <section className={c.panel}>
         <h3 className={c.title}>
           {food.name} {food.brand}
@@ -110,37 +117,39 @@ export function FoodDetails({
           ))}
         </details>
       </div>
+      {!food.archived && <Button onClick={() => add(food)}>Add to meal</Button>}
+      <Button variant="outline" onClick={() => edit(food)}>
+        Edit
+      </Button>
       {notice && <p role="status">{notice}</p>}
       {changes?.map((change) => (
-        <div key={change.id} className={c.row}>
-          <small>
-            {formatFullDate(getDateKey(new Date(change.createdAt)))} · {change.after.foodLog.length}{" "}
-            {change.after.foodLog.length === 1 ? "entry" : "entries"}
-          </small>
-          {change.undone ? (
-            "Reverted"
-          ) : (
-            <Button size="sm" variant="outline" onClick={() => void undo(change.id)}>
-              Undo
-            </Button>
-          )}
+        <div key={change.id} className={c.panel}>
+          <div className={c.row}>
+            <small>
+              Saved {formatFullDate(getDateKey(new Date(change.createdAt)))} · {change.after.foodLog.length}{" "}
+              {change.after.foodLog.length === 1 ? "entry" : "entries"}
+            </small>
+            {change.undone ? (
+              "Reverted"
+            ) : (
+              <Button size="sm" variant="outline" onClick={() => void undo(change.id)}>
+                Undo
+              </Button>
+            )}
+          </div>
+          {[...new Set(change.before.foodLog.map((r) => r.date))]
+            .sort()
+            .reverse()
+            .map((date) => (
+              <div className={c.ingredient} key={date}>
+                <a className={c.line} href={"#/food?date=" + date}>
+                  {formatFullDate(date)} ›
+                </a>
+                <ChangedPortions impact={change} date={date} />
+              </div>
+            ))}
         </div>
       ))}
-      {!food.archived && <Button onClick={() => add(food)}>Add to meal</Button>}
-      {(food.kind === "manual" || food.kind === "product") && (
-        <Button variant="outline" onClick={() => setCorrect(true)}>
-          Edit nutrition
-        </Button>
-      )}
-      <Button variant="outline" onClick={() => edit(food)}>
-        Edit details
-      </Button>
-      <Button variant="outline" onClick={() => duplicate(food)}>
-        Duplicate
-      </Button>
-      <Button variant="quiet" onClick={() => archive(food)}>
-        {food.archived ? "Restore" : "Archive"}
-      </Button>
     </div>
   );
 }
