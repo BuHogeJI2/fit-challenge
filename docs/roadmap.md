@@ -146,6 +146,10 @@ editor and the plus saves the shown default when the meal is known.
 Keep the open list in its original order, including across search and portion review. The next open reflects updated usage. A recent entry never replaces the usual serving. Undo checks the saved
 values before removing a new entry.
 
+The picker suggests up to three foods used twice or more for the selected meal.
+It breaks ties by recent use, name and ID. Remaining favorites and used
+foods follow. Unused foods appear under Other foods.
+
 Food opens the journal or a searchable Library. Favorites lead each sort.
 Usage counts surviving journal entries and counts each identified template
 application once. Archiving keeps historical entries intact.

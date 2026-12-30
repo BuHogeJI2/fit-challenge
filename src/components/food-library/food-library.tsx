@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, getDataGeneration } from "../../lib/db";
 import { listFoods, saveFood } from "../../lib/db/food.repo";
 import type { TFood } from "../../lib/nutrition/food.types";
-import { filters, rankFoods, type TFilter, type TSort } from "../../lib/nutrition/library";
+import { filters, foodUsage, rankFoods, type TFilter, type TSort } from "../../lib/nutrition/library";
 import { servingSummary, foodTitle } from "../../lib/nutrition/serving";
 import { displayAmount } from "../../lib/nutrition/nutrients";
 import { Field, Button, SegmentedControl } from "../ui";
@@ -24,6 +24,19 @@ export function FoodLibrary({ open }: ILibraryProps) {
   if (!foods || !logs || generation === undefined) return <p role="status">Loading foods…</p>;
   const matches = rankFoods(foods, logs, query, filter, sort, archive);
   const visible = matches.slice(0, limit);
+  const used = foodUsage(logs);
+  const titleOf = (f: TFood) =>
+    archive
+      ? "Archived"
+      : f.pinned
+        ? "Favorites"
+        : sort === "Alphabetical"
+          ? "All foods"
+          : !used.has(f.id)
+            ? "Other foods"
+            : sort;
+  const groups = [...new Set(visible.map(titleOf))];
+
   async function pin(food: TFood, version: number) {
     fail("");
     try {
@@ -59,7 +72,7 @@ export function FoodLibrary({ open }: ILibraryProps) {
           <span className={s.name}>{title}</span>
           <span className={s.metrics}>
             <strong className={s.energy}>{displayAmount(values.kcal, 0)} kcal</strong>
-            {perLabel ? "per 100 " + (food.basis ?? "g") : portion.amount}
+            {perLabel ? "per 100 " + (food.basis ?? "g") : portion.amount.split(" · ")[0]}
           </span>
           <span className={s.protein}>{displayAmount(values.protein)} g protein</span>
         </button>
@@ -79,15 +92,22 @@ export function FoodLibrary({ open }: ILibraryProps) {
 
   return (
     <div className={c.stack}>
-      <Field
-        type="search"
-        label="Search all foods"
-        value={query}
-        onChange={(e) => {
-          search(e.target.value);
-          more(12);
-        }}
-      />
+      <div className={c.search}>
+        <Field
+          placeholder="Search all foods"
+          type="search"
+          label="Search all foods"
+          value={query}
+          onChange={(e) => {
+            search(e.target.value);
+            more(12);
+          }}
+        />
+        <svg aria-hidden className={c.searchIcon} viewBox="0 0 24 24" strokeWidth="2">
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </svg>
+      </div>
       <SegmentedControl
         label="Food type"
         className={s.filters}
@@ -99,7 +119,7 @@ export function FoodLibrary({ open }: ILibraryProps) {
         }}
       />
       <div className={c.row}>
-        <h2 className={c.title}>{archive ? "Archived" : visible[0]?.pinned ? "Favorites" : sort}</h2>
+        <h2 className={c.title}>{groups[0] ?? "Foods"}</h2>
         <select
           aria-label="Sort foods"
           className={s.sort}
@@ -121,11 +141,12 @@ export function FoodLibrary({ open }: ILibraryProps) {
             : "Create your first product or dish with +."}
         </p>
       )}
-      <div className={s.grid}>{visible.filter((f) => f.pinned).map(tile)}</div>
-      {!archive && visible[0]?.pinned && visible.some((f) => !f.pinned) && (
-        <h2 className={c.title}>{sort}</h2>
-      )}
-      <div className={s.grid}>{visible.filter((f) => !f.pinned).map(tile)}</div>
+      {groups.map((group, index) => (
+        <section key={group} className={c.stack}>
+          {index > 0 && <h2 className={c.title}>{group}</h2>}
+          <div className={s.grid}>{visible.filter((f) => titleOf(f) === group).map(tile)}</div>
+        </section>
+      ))}
       {limit < matches.length && (
         <Button variant="quiet" onClick={() => more(limit + 12)}>
           Show more

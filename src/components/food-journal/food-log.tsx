@@ -32,6 +32,7 @@ export function FoodLog({
   const toast = useToast();
   const [query, search] = useState("");
   const [meal, choose] = useState(section);
+  const [creating, create] = useState(false);
   const [browse, setBrowse] = useState(false);
   const [feedback, notify] = useState<TToast>();
   const retry = useRef<{ food: TFoodEntry[]; key: string } | null>(null);
@@ -132,14 +133,14 @@ export function FoodLog({
       await saveFood({ ...food, archived: !food.archived }, generation);
       toast.show({ message: food.archived ? "Food restored." : "Food archived." });
     });
-  const picker = !edit && !selected && !browse && !rows && !library;
+  const picker = !creating && !edit && !selected && !browse && !rows && !library;
   const title = edit
     ? (edit.revision ? "Edit " : "New ") + foodTitle(edit).toLowerCase()
     : rows?.[0]?.revision
       ? "Edit portion"
       : selected && !rows
         ? foodTitle(selected) + " details"
-        : library && !rows
+        : (creating || library) && !rows
           ? "Create food"
           : rows
             ? "Choose portion"
@@ -165,6 +166,7 @@ export function FoodLog({
             meal={meal}
             choose={choose}
             select={add}
+            create={() => create(true)}
             browse={() => setBrowse(true)}
           />
         </div>
@@ -212,8 +214,10 @@ export function FoodLog({
                 mark(false);
                 setEdit(null);
 
-                if (!library && !draft.revision) add(saved);
-                else details(saved.id);
+                if (!library && !draft.revision) {
+                  create(false);
+                  add(saved);
+                } else details(saved.id);
               })
             }
           />
@@ -299,21 +303,43 @@ export function FoodLog({
                   <FoodLibrary open={(food) => details(food?.id)} />
                 </>
               ) : null)}
-            <div className={c.choices}>
-              <Button size="sm" variant="outline" onClick={() => setEdit(blankFood("product", query))}>
-                + Product
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setEdit(blankFood("manual", query))}>
-                + Dish
-              </Button>
-              <p className={c.small}>To create a template, save a meal from the journal.</p>
-              <Button
-                variant="quiet"
-                onClick={() => navigateApp(appHref("/food", { date }), { replace: true })}
-              >
-                Go to journal
-              </Button>
-            </div>
+            {(library || creating) && (
+              <div className={c.stack}>
+                <button
+                  className={c.creation}
+                  aria-label="+ Product"
+                  onClick={() => setEdit(blankFood("product", query))}
+                >
+                  <strong className={c.title}>Product</strong>
+                  <span>Use the label per 100 g or 100 ml.</span>
+                  <span className={c.small}>Milk, yogurt, eggs</span>
+                </button>
+                <button
+                  className={c.creation}
+                  aria-label="+ Dish"
+                  onClick={() => setEdit(blankFood("manual", query))}
+                >
+                  <strong className={c.title}>Dish</strong>
+                  <span>Enter known nutrition or calculate from ingredients and cooked yield.</span>
+                  <span className={c.small}>Cottage cheese bake, chicken with rice</span>
+                </button>
+                <strong>Meal template</strong>
+                <span className={c.small}>
+                  Save portions together from a meal menu in the journal. Each stays editable.
+                </span>
+                <Button
+                  variant="outline"
+                  onClick={() => navigateApp(appHref("/food", { date }), { replace: true })}
+                >
+                  Go to journal
+                </Button>
+                {!library && (
+                  <Button variant="quiet" onClick={() => create(false)}>
+                    Back to picker
+                  </Button>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>

@@ -1,6 +1,6 @@
 import { formatFullDate } from "../../lib/dates";
 import { useState, useRef, useLayoutEffect } from "react";
-import { rankFoods } from "../../lib/nutrition/library";
+import { pickerOrder } from "../../lib/nutrition/suggestions";
 import { servingSummary } from "../../lib/nutrition/serving";
 import { displayAmount } from "../../lib/nutrition/nutrients";
 import { sections } from "../../lib/nutrition/entry";
@@ -21,9 +21,10 @@ export function FoodPicker({
   choose,
   select,
   browse,
+  create,
 }: IPickerProps) {
   const [limit, more] = useState(12);
-  const [order] = useState(() => rankFoods(foods, logs).map((f) => ({ id: f.id, pinned: !!f.pinned })));
+  const [order] = useState(() => pickerOrder(foods, logs, meal));
   const list = useRef<HTMLDivElement>(null);
   const position = useRef(0);
   const [searchLimit, showMore] = useState(12);
@@ -54,26 +55,33 @@ export function FoodPicker({
           </select>
         </label>
       )}
-      <Field
-        label="Search foods and templates"
-        type="search"
-        value={query}
-        onChange={(e) => {
-          if (!query) position.current = list.current?.scrollTop ?? 0;
-          search(e.target.value);
-          showMore(12);
-        }}
-      />
+      <div className={c.search}>
+        <Field
+          placeholder="Search foods and templates"
+          label="Search foods and templates"
+          type="search"
+          value={query}
+          onChange={(e) => {
+            if (!query) position.current = list.current?.scrollTop ?? 0;
+            search(e.target.value);
+            showMore(12);
+          }}
+        />
+        <svg aria-hidden className={c.searchIcon} viewBox="0 0 24 24" strokeWidth="2">
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </svg>
+      </div>
       <div ref={list} className={c.catalog}>
         {!visible.length && (
           <p className={c.small}>{query ? "No matches." : "Create your first product or dish."}</p>
         )}
-        {[true, false].map((pinned) => {
-          const items = visible.filter((f) => !!f.pinned === pinned);
+        {[...new Set(visible.map((f) => f.group))].map((group) => {
+          const items = visible.filter((f) => f.group === group);
           if (!items.length) return null;
           return (
-            <section key={String(pinned)}>
-              <h3 className={c.section}>{pinned ? "Favorites" : "Most used"}</h3>
+            <section key={group}>
+              <h3 className={c.section}>{group}</h3>
               {items.map(({ id }) => {
                 const item = byId.get(id)!;
                 const { amount, kcal, protein } = servingSummary(item, foods);
@@ -111,9 +119,14 @@ export function FoodPicker({
           </Button>
         )}
       </div>
-      <Button variant="quiet" onClick={browse}>
-        Browse library ›
-      </Button>
+      <div className={c.pickerActions}>
+        <Button variant="quiet" onClick={browse}>
+          Browse library
+        </Button>
+        <Button variant="outline" onClick={create}>
+          Create food
+        </Button>
+      </div>
     </div>
   );
 }

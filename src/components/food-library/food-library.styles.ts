@@ -1,7 +1,7 @@
 import clsx from "clsx";
 export const libraryClasses = {
   grid: clsx(
-    "grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.6rem),1fr))] gap-2 min-[350px]:grid-cols-[repeat(2,minmax(0,1fr))]",
+    "grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(8.5rem,calc(50%_-_0.375rem))),1fr))] gap-3",
   ),
   tile: clsx("relative flex rounded-2xl bg-ground-raised border border-rule"),
   button: clsx("flex w-full min-w-0 flex-col gap-2 px-3 pb-3 text-left rounded-2xl"),

@@ -163,6 +163,7 @@ test("a cooked portion retains its nutrient snapshot across reload", async ({ pa
   await page.getByRole("button", { name: "Next day" }).tap();
   await expect(input(page, "Journal date")).toHaveValue("2026-12-27");
   await button(page, "Add to Breakfast").click();
+  await button(page, "Create food").click();
   await button(page, "+ Product").click();
   await input(page, "Name").fill("Cottage cheese");
   await input(page, "Calories").fill("150");
@@ -172,6 +173,7 @@ test("a cooked portion retains its nutrient snapshot across reload", async ({ pa
   await button(page, "Save food").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await button(page, "Add to Breakfast").click();
+  await button(page, "Create food").click();
   await button(page, "+ Dish").click();
   await button(page, "Ingredients").click();
   await input(page, "Name").fill("Casserole");
@@ -295,6 +297,7 @@ test("Progress adds the fourth set to the draft without absorbing Boxing", async
 test("piece portions retain their conversion when the source changes", async ({ page }) => {
   await page.goto("/#/food");
   await button(page, "Add to Breakfast").click();
+  await button(page, "Create food").click();
   await button(page, "+ Product").click();
   await input(page, "Name").fill("Milk");
   await button(page, "Per 100 ml").click();

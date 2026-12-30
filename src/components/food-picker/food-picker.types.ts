@@ -11,5 +11,6 @@ export interface IPickerProps {
   search: (query: string) => void;
   select: (food: TFood, quick: boolean) => void;
   choose: (meal: string) => void;
+  create: () => void;
   browse: () => void;
 }

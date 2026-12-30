@@ -8,14 +8,7 @@ export const category = {
   recipe: "Dishes",
   meal: "Templates",
 } as const;
-export function rankFoods(
-  foods: TFood[],
-  logs: TFoodEntry[],
-  query = "",
-  filter: TFilter = "All",
-  sort: TSort = "Most used",
-  archived = false,
-) {
+export function foodUsage(logs: TFoodEntry[]) {
   const usage = new Map<string, { count: number; last: string }>();
   const groups = new Set<string>();
   function record(id: string, date: string) {
@@ -32,6 +25,18 @@ export function rankFoods(
       groups.add(entry.batch);
     }
   }
+  return usage;
+}
+
+export function rankFoods(
+  foods: TFood[],
+  logs: TFoodEntry[],
+  query = "",
+  filter: TFilter = "All",
+  sort: TSort = "Most used",
+  archived = false,
+) {
+  const usage = foodUsage(logs);
   const normalize = (text: string) => text.toLowerCase().trim().replace(/\s+/gu, " ");
   const words = normalize(query).split(" ");
   return [...new Map(foods.map((f) => [f.id, f])).values()]
