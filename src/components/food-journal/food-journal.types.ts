@@ -10,6 +10,7 @@ export interface IFoodLogProps {
   today: string;
   date: string;
   section?: string;
+  remove?: (row: TFoodEntry) => Promise<void>;
   initial?: TFoodEntry[] | null;
   library?: boolean;
   source?: string;
@@ -41,4 +42,12 @@ export interface IPortionsProps {
   save: (items: TFoodEntry[]) => Promise<void>;
   cancel: () => void;
   busy: boolean;
+}
+
+export interface IJournalRowProps {
+  row: TFoodEntry;
+  edit: () => void;
+  repeat: () => void;
+  group?: () => void;
+  remove: () => void;
 }

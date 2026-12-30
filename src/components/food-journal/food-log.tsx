@@ -21,6 +21,7 @@ export function FoodLog({
   today,
   section = "",
   initial,
+  remove,
   source,
   library = false,
   close,
@@ -196,21 +197,49 @@ export function FoodLog({
             }
           />
         ) : rows ? (
-          <Portions
-            onSource={(id) => {
-              if (!dirty || confirm("Discard portion edits?")) {
-                mark(false);
-                setRows(null);
-                details(id);
-              }
-            }}
-            rows={rows}
-            foods={foods}
-            today={today}
-            busy={busy}
-            cancel={cancel}
-            save={(items) => run(() => record(items))}
-          />
+          <>
+            {" "}
+            <Portions
+              key={rows[0].id}
+              onSource={(id) => {
+                if (!dirty || confirm("Discard portion edits?")) {
+                  mark(false);
+                  setRows(null);
+                  details(id);
+                }
+              }}
+              rows={rows}
+              foods={foods}
+              today={today}
+              busy={busy}
+              cancel={cancel}
+              save={(items) => run(() => record(items))}
+            />
+            {!!rows[0].revision && (
+              <>
+                <Button
+                  disabled={busy}
+                  variant="outline"
+                  onClick={() => {
+                    setRows(startPortion(rows, today, rows[0].section));
+                    mark(false);
+                  }}
+                >
+                  Repeat entry
+                </Button>
+                {remove && (
+                  <Button
+                    disabled={busy}
+                    variant="quiet"
+                    className={c.error}
+                    onClick={() => void run(() => remove(rows[0]))}
+                  >
+                    Delete entry
+                  </Button>
+                )}
+              </>
+            )}
+          </>
         ) : selected ? (
           <FoodDetails
             key={selected.id}

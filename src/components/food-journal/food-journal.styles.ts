@@ -1,19 +1,33 @@
 import clsx from "clsx";
 
 export const foodJournalClasses = {
+  meals: clsx("flex flex-col gap-1"),
+  mealPanel: clsx("rounded-2xl bg-ground-raised border border-rule px-3 py-1 mb-2"),
+  emptyMeal: clsx("border-b border-rule px-3"),
+  mealHeader: clsx("flex items-center gap-1"),
+  mealName: clsx("mr-auto min-w-[min(5rem,38%)] max-w-[52%] text-base font-semibold wrap-anywhere"),
+  subtotal: clsx("text-xs text-muted font-semibold tabular-nums"),
+  menu: clsx("relative shrink-0"),
+  menuBody: clsx(
+    "absolute right-0 top-full z-10 flex min-w-44 flex-col rounded-xl border border-rule bg-ground-raised p-1 shadow-md",
+  ),
+  plus: clsx("grid size-11 shrink-0 place-items-center text-xl text-accent -mr-2"),
+  right: clsx("relative text-right"),
+  explain: clsx("relative ml-1 after:absolute after:-inset-4"),
+  metric: clsx("text-[1.375rem] font-bold tracking-tight tabular-nums"),
   feedback: clsx(
     "sticky top-0 z-10 flex items-center justify-between rounded-xl bg-tint px-3 text-sm text-accent",
   ),
   actions: clsx("min-h-11 min-w-11 cursor-pointer list-none text-center leading-[2.75rem] text-muted"),
   meal: clsx("flex items-center justify-between gap-2 border-t border-rule"),
   portion: clsx(
-    "flex min-h-14 min-w-0 flex-1 items-center justify-between gap-2 text-left text-sm wrap-anywhere",
+    "flex min-h-14 min-w-0 flex-1 items-center justify-between gap-2 text-left text-[0.9375rem] wrap-anywhere",
   ),
   info: clsx("cursor-pointer py-3 text-sm font-medium text-accent"),
   stack: clsx("flex min-w-0 flex-col gap-3 [&_input]:scroll-mb-36 [&_select]:scroll-mb-36"),
   panel: clsx("flex min-w-0 flex-col gap-2 rounded-2xl border border-rule bg-ground-raised p-3.5 text-sm"),
   row: clsx("flex flex-wrap items-center justify-between gap-2"),
-  total: clsx("text-xl font-bold tracking-tight text-accent"),
+  total: clsx("text-[1.375rem] font-bold tracking-tight text-accent tabular-nums"),
   value: clsx("block text-[1.875rem] font-bold leading-tight tracking-tight"),
   title: clsx("text-base font-bold"),
   small: clsx("text-xs text-muted"),

@@ -1,0 +1,144 @@
+import { useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { getSettings } from "../../lib/db";
+import { journalOn } from "../../lib/db/food.repo";
+import { dailyNutrition, displayAmount } from "../../lib/nutrition/nutrients";
+import { Button, Sheet } from "../ui";
+import { foodJournalClasses as c } from "./food-journal.styles";
+import type { IFoodSummaryProps } from "./food-journal.types";
+
+export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
+  const rows = useLiveQuery(() => journalOn(date), [date]);
+  const settings = useLiveQuery(getSettings, []);
+  const [info, show] = useState(false);
+  if (!rows || !settings) return <p role="status">Loading nutrition…</p>;
+  const goal = settings.proteinGoal;
+  const { values, remaining, shares } = dailyNutrition(rows, goal);
+  return (
+    <section className={c.panel}>
+      {compact && (
+        <div className={c.row}>
+          <h2 className={c.title}>Nutrition</h2>
+          <Button variant="quiet" size="sm" onClick={log}>
+            {rows.length ? "Log food" : "Add food"}
+          </Button>
+        </div>
+      )}
+      {!rows.length ? (
+        <p className={c.small}>No food logged{goal ? " · Protein goal " + goal + " g" : ""}</p>
+      ) : (
+        <>
+          <div className={c.row}>
+            <div>
+              <span className={c.detail}>Calories</span>
+              <strong className={c.metric}>{displayAmount(values.kcal, 0)} kcal</strong>
+            </div>
+            <div className={c.right}>
+              <span className={c.detail}>
+                Protein
+                {!compact && (
+                  <button
+                    className={c.explain}
+                    aria-label="How macro energy is calculated"
+                    onClick={() => show(true)}
+                  >
+                    ⓘ
+                  </button>
+                )}
+              </span>
+              <strong className={c.total}>
+                {displayAmount(values.protein)}
+                {goal ? " / " + goal : ""} g
+              </strong>
+            </div>
+          </div>
+          {goal && remaining !== null && (
+            <>
+              <progress
+                className={c.progress}
+                max={goal}
+                value={Math.min(goal, values.protein!)}
+                aria-label="Protein recorded"
+              />
+              <p className={c.small}>{displayAmount(remaining)} g remaining</p>
+            </>
+          )}
+          {Object.values(values).includes(null) && (
+            <p className={c.small}>Partial log · — missing label values</p>
+          )}
+          {!compact && (
+            <>
+              {shares && <MacroBar shares={shares} />}
+              <div className={c.row}>
+                <span className={c.proteinLabel}>P {displayAmount(values.protein)} g</span>
+                <span className={c.carbsLabel}>C {displayAmount(values.carbs)} g</span>
+                <span className={c.fatLabel}>F {displayAmount(values.fat)} g</span>
+              </div>
+              {!shares && <p className={c.small}>Split needs complete macros and positive energy.</p>}
+              <Sheet open={info} title="Macro energy" onClose={() => show(false)}>
+                <MacroShares shares={shares} kcal={values.kcal} />
+              </Sheet>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function MacroShares({
+  shares,
+  kcal,
+  ring = false,
+}: Pick<ReturnType<typeof dailyNutrition>, "shares"> & { kcal: number | null; ring?: boolean }) {
+  if (!shares) return <p className={c.small}>Shares need all three macros and positive macro energy.</p>;
+  return (
+    <div className={c.stack}>
+      {ring ? (
+        <div className={c.ring}>
+          <svg viewBox="0 0 100 100" className={c.ringPlot} role="img" aria-label="Macro energy shares">
+            {[shares.protein, shares.carbs, shares.fat].map((share, i) => (
+              <circle
+                key={i}
+                pathLength="100"
+                cx="50"
+                cy="50"
+                r="42"
+                strokeWidth="12"
+                strokeDasharray={share + " " + (100 - share)}
+                strokeDashoffset={i === 0 ? 0 : i === 1 ? -shares.protein : -shares.protein - shares.carbs}
+                className={[c.proteinArc, c.carbsArc, c.fatArc][i]}
+              />
+            ))}
+          </svg>
+          <strong className={c.center}>
+            {displayAmount(kcal, 0)}
+            <span className={c.small}>kcal</span>
+          </strong>
+        </div>
+      ) : (
+        <MacroBar shares={shares} />
+      )}
+      <div className={c.row}>
+        <span className={c.proteinLabel}>Protein {displayAmount(shares.protein)}%</span>
+        <span className={c.carbsLabel}>Carbs {displayAmount(shares.carbs)}%</span>
+        <span className={c.fatLabel}>Fat {displayAmount(shares.fat)}%</span>
+      </div>
+      <details open={!ring} className={c.small}>
+        <summary className={c.info}>How macro energy is calculated</summary>
+        Protein and carbs supply 4 kcal/g each, fat 9 kcal/g. Shares use these values (
+        {displayAmount(shares.energy)} kcal). Totals use label energy ({displayAmount(kcal)} kcal).
+      </details>
+    </div>
+  );
+}
+
+function MacroBar({ shares }: { shares: NonNullable<ReturnType<typeof dailyNutrition>["shares"]> }) {
+  return (
+    <svg viewBox="0 0 100 3" role="img" aria-label="Macro energy shares" className={c.track}>
+      <rect width={shares.protein} height={3} className={c.protein} />
+      <rect x={shares.protein} width={shares.carbs} height={3} className={c.carbs} />
+      <rect x={shares.protein + shares.carbs} width={shares.fat} height={3} className={c.fat} />
+    </svg>
+  );
+}

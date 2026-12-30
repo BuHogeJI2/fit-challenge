@@ -426,7 +426,9 @@ test("reviewed calorie edits and undo refresh every period and preserve macro sh
       await expect(page.getByText(current + " kcal", { exact: true }).first()).toBeVisible();
       await expect(page.getByText("108.6 / 120 g")).toBeVisible();
     }
+    await button(page, "How macro energy is calculated").click();
     await expect(page.getByText("Protein 40.2%")).toBeVisible();
+    await button(page, "Close").click();
     await page.goto("/#/progress/weekly");
     await expect(page.getByText(current + " kcal", { exact: true })).toHaveCount(2);
     await expect(page.getByRole("slider")).toHaveAttribute(

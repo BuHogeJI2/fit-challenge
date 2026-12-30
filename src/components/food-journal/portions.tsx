@@ -166,7 +166,7 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
       )}
       <div className={c.footer}>
         <Button disabled={!valid || !chosen || busy || date > today} type="submit">
-          {edit ? "Save changes" : "Save food"}
+          {edit ? "Save entry" : "Save food"}
         </Button>
         {edit ? (
           <Button variant="quiet" disabled={busy || rows[0].unresolved} onClick={() => onSource(rows[0].ref)}>
