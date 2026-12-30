@@ -143,7 +143,7 @@ totals and best sets available. Weighted volume uses kg × reps.
 
 Use a meal plus to choose a portion. In the picker the name opens its
 editor and the plus saves the shown default when the meal is known.
-A recent entry never replaces the usual serving. Undo checks the saved
+Keep the open list in its original order, including across search and portion review. The next open reflects updated usage. A recent entry never replaces the usual serving. Undo checks the saved
 values before removing a new entry.
 
 Food opens the journal or a searchable Library. Favorites lead each sort.

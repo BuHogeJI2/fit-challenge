@@ -36,6 +36,8 @@ export function FoodLog({
   const [feedback, notify] = useState<TToast>();
   const retry = useRef<{ food: TFoodEntry[]; key: string } | null>(null);
   const pending = useRef(false);
+  const [checked, check] = useState("");
+  const timer = useRef<number | undefined>(undefined);
   const [detail, details] = useState<string | undefined>(source);
   const [edit, setEdit] = useState<TFood | null>(null);
   const [rows, setRows] = useState(initial ?? null);
@@ -89,13 +91,18 @@ export function FoodLog({
         onAction: async () => {
           const done = await undoFoodAdd(items, generation);
           const result = { message: done ? "Addition undone." : "Entry changed. Undo unavailable." };
+          check("");
           notify(result);
           if (!document.querySelector("dialog[open]")) toast.show(result);
         },
       };
     mark(false);
-    if (quick) notify(notice);
-    else {
+    if (quick) {
+      notify(notice);
+      check(items[0].templateId ?? items[0].ref);
+      clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => check(""), 850);
+    } else {
       toast.show(notice);
       close();
     }
@@ -125,6 +132,7 @@ export function FoodLog({
       await saveFood({ ...food, archived: !food.archived }, generation);
       toast.show({ message: food.archived ? "Food restored." : "Food archived." });
     });
+  const picker = !edit && !selected && !browse && !rows && !library;
   const title = edit
     ? (edit.revision ? "Edit " : "New ") + foodTitle(edit).toLowerCase()
     : rows?.[0]?.revision
@@ -142,27 +150,40 @@ export function FoodLog({
                 : "Add food";
   return (
     <Sheet open dirty={dirty} title={title} onClose={dismiss}>
-      {feedback && !edit && !rows && !selected && (
-        <div className={c.feedback} role="status">
-          {feedback.message}
-          {feedback.action && (
-            <Button
-              variant="quiet"
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  await feedback.action?.onAction();
-                })
-              }
-            >
-              Undo
-            </Button>
-          )}
+      {!library && (
+        <div hidden={!picker}>
+          <FoodPicker
+            key={meal}
+            checked={checked}
+            date={date}
+            today={today}
+            foods={foods}
+            logs={recent}
+            busy={busy}
+            query={query}
+            search={search}
+            meal={meal}
+            choose={choose}
+            select={add}
+            browse={() => setBrowse(true)}
+          />
         </div>
       )}
       {error && (
         <p role="alert" className={c.error}>
           {error}
+          {picker && retry.current && (
+            <Button
+              variant="quiet"
+              disabled={busy}
+              onClick={() => {
+                const attempt = retry.current;
+                if (attempt) void run(() => record(attempt.food, true));
+              }}
+            >
+              Retry
+            </Button>
+          )}
         </p>
       )}
       <div
@@ -190,7 +211,7 @@ export function FoodLog({
                 const saved = await saveFood(draft, generation);
                 mark(false);
                 setEdit(null);
-                search("");
+
                 if (!library && !draft.revision) add(saved);
                 else details(saved.id);
               })
@@ -277,19 +298,7 @@ export function FoodLog({
                   </Button>
                   <FoodLibrary open={(food) => details(food?.id)} />
                 </>
-              ) : (
-                <FoodPicker
-                  foods={foods}
-                  logs={recent}
-                  busy={busy}
-                  query={query}
-                  search={search}
-                  meal={meal}
-                  choose={choose}
-                  select={add}
-                  browse={() => setBrowse(true)}
-                />
-              ))}
+              ) : null)}
             <div className={c.choices}>
               <Button size="sm" variant="outline" onClick={() => setEdit(blankFood("product", query))}>
                 + Product
@@ -308,6 +317,24 @@ export function FoodLog({
           </>
         )}
       </div>
+      {picker && (
+        <div className={c.feedback} role="status">
+          <span className={c.message}>{feedback?.message}</span>
+          {feedback?.action && (
+            <Button
+              variant="quiet"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await feedback.action?.onAction();
+                })
+              }
+            >
+              Undo
+            </Button>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }

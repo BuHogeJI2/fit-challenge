@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { formatFullDate } from "../../lib/dates";
+import { useState, useRef, useLayoutEffect } from "react";
 import { rankFoods } from "../../lib/nutrition/library";
 import { servingSummary } from "../../lib/nutrition/serving";
 import { displayAmount } from "../../lib/nutrition/nutrients";
@@ -7,12 +8,39 @@ import { Button, Field } from "../ui";
 import { foodJournalClasses as c } from "../food-journal/food-journal.styles";
 import type { IPickerProps } from "./food-picker.types";
 
-export function FoodPicker({ foods, logs, query, search, busy, meal, choose, select, browse }: IPickerProps) {
+export function FoodPicker({
+  date,
+  today,
+  checked,
+  foods,
+  logs,
+  query,
+  search,
+  busy,
+  meal,
+  choose,
+  select,
+  browse,
+}: IPickerProps) {
   const [limit, more] = useState(12);
-  const matches = rankFoods(foods, logs, query);
-  const visible = matches.slice(0, limit);
+  const [order] = useState(() => rankFoods(foods, logs).map((f) => ({ id: f.id, pinned: !!f.pinned })));
+  const list = useRef<HTMLDivElement>(null);
+  const position = useRef(0);
+  const [searchLimit, showMore] = useState(12);
+  const byId = new Map(foods.filter((f) => !f.archived).map((f) => [f.id, f]));
+  const words = query.toLowerCase().trim().split(/\s+/);
+  const matches = order.filter(({ id }) => {
+    const f = byId.get(id);
+    return f && words.every((w) => (f.name + " " + f.brand).toLowerCase().includes(w));
+  });
+  const visible = matches.slice(0, query ? searchLimit : limit);
+  useLayoutEffect(() => {
+    if (list.current) list.current.scrollTop = query ? 0 : position.current;
+  }, [query]);
+
   return (
-    <>
+    <div className={c.picker}>
+      {date !== today && <strong className={c.small}>{formatFullDate(date)}</strong>}
       {!meal && (
         <label>
           Meal
@@ -31,53 +59,61 @@ export function FoodPicker({ foods, logs, query, search, busy, meal, choose, sel
         type="search"
         value={query}
         onChange={(e) => {
+          if (!query) position.current = list.current?.scrollTop ?? 0;
           search(e.target.value);
-          more(12);
+          showMore(12);
         }}
       />
-      {!visible.length && (
-        <p className={c.small}>{query ? "No matches." : "Create your first product or dish."}</p>
-      )}
-      {[true, false].map((pinned) => {
-        const items = visible.filter((f) => !!f.pinned === pinned);
-        if (!items.length) return null;
-        return (
-          <section key={String(pinned)}>
-            <h3 className={c.section}>{pinned ? "Favorites" : "Most used"}</h3>
-            {items.map((item) => {
-              const { amount, kcal, protein } = servingSummary(item, foods);
-              return (
-                <div key={item.id} className={c.row}>
-                  <button className={c.pick} disabled={busy} onClick={() => select(item, false)}>
-                    <span>
-                      <strong>{item.name}</strong> {item.brand}
-                      <span className={c.detail}>
-                        {amount} · {displayAmount(kcal)} kcal · {displayAmount(protein)} g protein
+      <div ref={list} className={c.catalog}>
+        {!visible.length && (
+          <p className={c.small}>{query ? "No matches." : "Create your first product or dish."}</p>
+        )}
+        {[true, false].map((pinned) => {
+          const items = visible.filter((f) => !!f.pinned === pinned);
+          if (!items.length) return null;
+          return (
+            <section key={String(pinned)}>
+              <h3 className={c.section}>{pinned ? "Favorites" : "Most used"}</h3>
+              {items.map(({ id }) => {
+                const item = byId.get(id)!;
+                const { amount, kcal, protein } = servingSummary(item, foods);
+                return (
+                  <div key={item.id} className={c.row}>
+                    <button className={c.pick} disabled={busy} onClick={() => select(item, false)}>
+                      <span>
+                        <strong>{item.name}</strong> {item.brand}
+                        <span className={c.detail}>
+                          {amount} · {displayAmount(kcal)} kcal · {displayAmount(protein)} g protein
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                  <Button
-                    variant="soft"
-                    aria-label={"Add " + item.name + " usual portion"}
-                    disabled={busy}
-                    onClick={() => select(item, true)}
-                  >
-                    ＋
-                  </Button>
-                </div>
-              );
-            })}
-          </section>
-        );
-      })}
-      {limit < matches.length && (
-        <Button variant="quiet" onClick={() => more(limit + 12)}>
-          Show more
-        </Button>
-      )}
+                    </button>
+                    <Button
+                      variant="soft"
+                      className={c.addTarget}
+                      aria-label={"Add " + item.name + " usual portion"}
+                      aria-disabled={busy}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        if (!busy) select(item, true);
+                      }}
+                    >
+                      {checked === item.id ? "✓" : "＋"}
+                    </Button>
+                  </div>
+                );
+              })}
+            </section>
+          );
+        })}
+        {visible.length < matches.length && (
+          <Button variant="quiet" onClick={() => (query ? showMore(searchLimit + 12) : more(limit + 12))}>
+            Show more
+          </Button>
+        )}
+      </div>
       <Button variant="quiet" onClick={browse}>
         Browse library ›
       </Button>
-    </>
+    </div>
   );
 }

@@ -15,8 +15,12 @@ export const foodJournalClasses = {
   right: clsx("relative text-right"),
   explain: clsx("relative ml-1 after:absolute after:-inset-4"),
   metric: clsx("text-[1.375rem] font-bold tracking-tight tabular-nums"),
+  addTarget: clsx("w-12 shrink-0"),
+  picker: clsx("flex min-w-0 flex-col gap-2"),
+  catalog: clsx("max-h-[42dvh] overflow-y-auto overscroll-contain [overflow-anchor:none]"),
+  message: clsx("truncate"),
   feedback: clsx(
-    "sticky top-0 z-10 flex items-center justify-between rounded-xl bg-tint px-3 text-sm text-accent",
+    "sticky bottom-0 z-10 flex h-12 items-center justify-between rounded-xl px-2 text-sm text-accent has-[button]:bg-tint bg-ground-raised",
   ),
   actions: clsx("min-h-11 min-w-11 cursor-pointer list-none text-center leading-[2.75rem] text-muted"),
   meal: clsx("flex items-center justify-between gap-2 border-t border-rule"),
@@ -54,7 +58,7 @@ export const foodJournalClasses = {
   dateInput: clsx(
     "absolute inset-0 h-full min-w-0 w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full",
   ),
-  section: clsx("min-h-11 text-base font-bold text-accent"),
+  section: clsx("pt-3 pb-1 text-sm font-bold text-accent"),
   log: clsx("flex flex-wrap justify-between border-t border-rule"),
   line: clsx("flex min-h-11 w-full items-center justify-between gap-3 text-left"),
   selector: clsx("min-h-11 w-full rounded-lg border border-rule-strong bg-ground-raised p-2 text-base"),

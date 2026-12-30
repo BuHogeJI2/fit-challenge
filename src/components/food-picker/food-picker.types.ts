@@ -1,5 +1,8 @@
 import type { TFood, TFoodEntry } from "../../lib/nutrition/food.types";
 export interface IPickerProps {
+  checked: string;
+  today: string;
+  date: string;
   foods: TFood[];
   logs: TFoodEntry[];
   query: string;
