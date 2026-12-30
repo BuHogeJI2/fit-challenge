@@ -1,6 +1,7 @@
 import clsx from "clsx";
 
 export const foodJournalClasses = {
+  repeat: clsx("w-full mb-3 wrap-anywhere"),
   meals: clsx("flex flex-col gap-1"),
   mealPanel: clsx("rounded-2xl bg-ground-raised border border-rule px-3 py-1 mb-2"),
   emptyMeal: clsx("border-b border-rule px-3"),
@@ -16,7 +17,7 @@ export const foodJournalClasses = {
   explain: clsx("relative ml-1 after:absolute after:-inset-4"),
   metric: clsx("text-[1.375rem] font-bold tracking-tight tabular-nums"),
   addTarget: clsx("w-12 shrink-0"),
-  creation:clsx("flex flex-col gap-1 text-left p-4 border border-rule rounded-2xl text-sm bg-ground"),
+  creation: clsx("flex flex-col gap-1 text-left p-4 border border-rule rounded-2xl text-sm bg-ground"),
   search: clsx("relative [&_label]:sr-only [&_input]:pl-10"),
   searchIcon: clsx("size-5 stroke-current fill-none absolute left-3 top-3 text-muted pointer-events-none"),
   pickerActions: clsx("grid grid-cols-2 gap-3"),

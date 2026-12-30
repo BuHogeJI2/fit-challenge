@@ -53,3 +53,54 @@ test("adding several usual portions preserves targets and undoes only the last o
   await expect(page.getByText("254 kcal", { exact: true })).toBeVisible();
   await expect(page.getByText("19.6 / 150 g")).toBeVisible();
 });
+
+test("repeat previews a changed breakfast and reverses the whole copy", async ({ page }) => {
+  await page.evaluate(async (path) => {
+    const { db } = await import(path);
+    const bake = {
+      ...(await db.foods.toArray())[0],
+      id: "bake",
+      name: "Bake",
+      basis: "g",
+      usualUnit: "g",
+      unit: "",
+      gramsPerUnit: null,
+      nutrients: { protein: 15, kcal: 168, carbs: 13, fat: 6.2 },
+    };
+    await db.foods.add(bake);
+    await db.foodVersions.add(bake);
+    await db.foodLog.add({
+      id: "old",
+      date: "2026-12-29",
+      section: "Breakfast",
+      ref: bake.id,
+      sourceVersion: 1,
+      snapshot: bake.nutrients,
+      name: bake.name,
+      grams: 250,
+      createdAt: new Date().toISOString(),
+      batch: null,
+      revision: 1,
+    });
+  }, "/src/lib/db/db.ts");
+  const read = () =>
+    page.evaluate(async (path) => (await import(path)).db.foodLog.toArray(), "/src/lib/db/db.ts");
+  const original = await read();
+  const repeat = button(page, "Repeat yesterday’s breakfast");
+  await repeat.click();
+  await button(page, "Cancel").click();
+  expect(await read()).toEqual(original);
+  await repeat.click();
+  await page.getByLabel("Portion 1", { exact: true }).fill("150");
+  await button(page, "Add item").click();
+  await page.getByRole("button", { name: /^Milk/ }).click();
+  await expect(page.getByText("352 kcal", { exact: true })).toBeVisible();
+  await expect(page.getByText("28.9 g protein", { exact: true })).toBeVisible();
+  expect(await read()).toEqual(original);
+  await button(page, "Add 2 items to Breakfast").click();
+  await expect(repeat).toHaveCount(0);
+  expect(await read()).toHaveLength(3);
+  await button(page, "Undo").click();
+  await expect(repeat).toBeVisible();
+  expect(await read()).toEqual(original);
+});

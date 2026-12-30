@@ -47,7 +47,7 @@ export const saveFood = (food: TFood, generation: number) =>
     return next;
   });
 
-export const savePortions = (rows: TFoodEntry[], generation: number) =>
+export const savePortions = (rows: TFoodEntry[], generation: number, options?: { emptyMeal: true }) =>
   db.transaction("rw", [db.foods, db.foodLog, db.foodVersions, db.meta], async () => {
     await assertGeneration(generation);
     const definitions = await db.foods.toArray();
@@ -69,6 +69,21 @@ export const savePortions = (rows: TFoodEntry[], generation: number) =>
       )
     )
       return;
+    if (options?.emptyMeal) {
+      const { date, section } = rows[0];
+      if (
+        rows.some(
+          (r) =>
+            r.revision ||
+            r.date !== date ||
+            r.section !== section ||
+            !definitions.some((f) => f.id === r.ref && !f.archived),
+        )
+      )
+        throw Error("Review unavailable meal items.");
+      if ((await journalOn(date)).some((r) => r.section === section))
+        throw Error("This meal already has entries. Reopen the journal.");
+    }
     if (existing.some((old, i) => (old?.revision ?? 0) !== rows[i].revision))
       throw Error("This entry changed. Reopen it.");
     for (const row of rows) {

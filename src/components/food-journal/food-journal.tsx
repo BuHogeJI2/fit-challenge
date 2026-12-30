@@ -13,6 +13,7 @@ import { Button, SegmentedControl, useToast } from "../ui";
 import { FoodLog } from "./food-log";
 import { foodJournalClasses as c } from "./food-journal.styles";
 import { FoodSummary } from "./food-summary";
+import { MealRepeat } from "../meal-repeat";
 import { JournalRow } from "./journal-row";
 
 export function FoodJournal() {
@@ -21,6 +22,9 @@ export function FoodJournal() {
   const selected = params.get("date");
   const date = selected && parseDateKey(selected) && selected <= today ? selected : today;
   const rows = useLiveQuery(() => journalOn(date), [date]);
+  const previous = useLiveQuery(() => journalOn(addDays(date, -1)), [date]);
+  const [copy, setCopy] = useState<{ source: TFoodEntry[]; date: string; generation: number } | null>(null);
+  const yesterday = (previous ?? []).filter((r) => r.date === addDays(date, -1));
   const generation = useLiveQuery(getDataGeneration, []);
   const [picked, setPicked] = useState<TFoodEntry[] | null>(null);
   const section = params.get("meal") ?? "";
@@ -60,7 +64,11 @@ export function FoodJournal() {
     }
   };
   const ordered = [...rows].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const groups = new Set([...sections, ...ordered.map((row) => row.section)]);
+  const groups = new Set([
+    ...sections,
+    ...ordered.map((row) => row.section),
+    ...yesterday.map((r) => r.section),
+  ]);
   return (
     <section className={c.stack}>
       <SegmentedControl
@@ -123,6 +131,9 @@ export function FoodJournal() {
           <div className={c.meals}>
             {[...groups].map((name) => {
               const items = ordered.filter((row) => row.section === name);
+              const prior = yesterday
+                .filter((r) => r.section === name)
+                .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
               return (
                 <section key={name} className={items.length ? c.mealPanel : c.emptyMeal}>
                   <div className={c.mealHeader}>
@@ -163,6 +174,15 @@ export function FoodJournal() {
                       ＋
                     </button>
                   </div>
+                  {!items.length && prior.length > 0 && (
+                    <Button
+                      variant="outline"
+                      className={c.repeat}
+                      onClick={() => setCopy({ source: prior, date, generation })}
+                    >
+                      Repeat yesterday’s {name.toLowerCase()}
+                    </Button>
+                  )}
                   {items.map((row) => {
                     const meal = row.batch ? items.filter((item) => item.batch === row.batch) : [];
                     return (
@@ -189,6 +209,7 @@ export function FoodJournal() {
           </Button>
         </>
       )}
+      {copy && <MealRepeat {...copy} close={() => setCopy(null)} />}
       {params.get("log") === "template" && picked?.length ? (
         <MealTemplate items={picked} generation={generation} close={close} />
       ) : null}

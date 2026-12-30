@@ -150,6 +150,11 @@ The picker suggests up to three foods used twice or more for the selected meal.
 It breaks ties by recent use, name and ID. Remaining favorites and used
 foods follow. Unused foods appear under Other foods.
 
+An empty meal can repeat the same section from the previous local date.
+The review starts with the recorded portions. Edits and additions remain
+local until the whole copy saves into an empty destination. Undo checks
+all members. Custom sections match by their exact stored key.
+
 Food opens the journal or a searchable Library. Favorites lead each sort.
 Usage counts surviving journal entries and counts each identified template
 application once. Archiving keeps historical entries intact.

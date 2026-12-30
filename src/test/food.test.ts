@@ -143,3 +143,14 @@ it("applies independent breakfast templates and refuses partial or stale undo", 
   await saveFood({ ...foods[0], archived: true }, await getDataGeneration());
   await expect(savePortions(apply(), await getDataGeneration())).rejects.toThrow("archived");
 });
+
+it("rechecks a custom meal across New Year inside the write", async () => {
+  const { generation, item } = await create();
+  const source = { ...item, date: "2026-12-31", section: "After training" };
+  const make = () => startPortion([source], "2027-01-01", source.section);
+  const first = make();
+  await savePortions(first, generation, { emptyMeal: true });
+  await savePortions(first, generation, { emptyMeal: true });
+  await expect(savePortions(make(), generation, { emptyMeal: true })).rejects.toThrow("already has entries");
+  expect(await db.foodLog.where("date").equals("2027-01-01").count()).toBe(1);
+});
