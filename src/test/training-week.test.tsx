@@ -63,7 +63,7 @@ describe("weekly training journal", () => {
     await user.click(await screen.findByRole("button", { name: "Add exercise" }));
     const sheet = screen.getByRole("dialog", { name: /Log/ });
     expect(within(sheet).getByLabelText("Date")).toBeDisabled();
-    expect(within(sheet).getByRole("button", { name: "Morning boxing", pressed: true })).toBeDisabled();
+    expect(within(sheet).getByRole("button", { name: "Morning boxing · Boxing + Push-ups · 1 set · 1 session", pressed: true })).toBeDisabled();
     expect(within(sheet).queryByRole("button", { name: "New training" })).toBeNull();
     await user.click(within(sheet).getByRole("button", { name: "Push-ups" }));
     await user.clear(within(sheet).getByLabelText("Reps"));

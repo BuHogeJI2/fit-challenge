@@ -84,7 +84,7 @@ describe("Exercises mode", () => {
     await user.type(within(sheet).getByLabelText("Reps"), "12");
     await user.type(within(sheet).getByLabelText("Weight in kg"), "22,5");
     await user.click(within(sheet).getByRole("button", { name: "Log set" }));
-    expect(await within(await history()).findByText("12 × 22.5")).toBeInTheDocument();
+    expect(await within(await history()).findByText("22.5 kg × 12")).toBeInTheDocument();
     cleanup();
 
     renderAt(`#/exercises/${plank.id}`);
@@ -172,9 +172,9 @@ describe("Exercises mode", () => {
     const user = userEvent.setup();
     renderAt(`#/exercises/${squat.id}`);
 
-    await user.click(await screen.findByRole("button", { name: "Repeat 12 × 24 kg for Thursday, 15.10.2026" }));
+    await user.click(await screen.findByRole("button", { name: "Repeat 24 kg × 12 for Thursday, 15.10.2026" }));
 
-    expect(await screen.findByText("Logged 12 × 24 kg · 15.10")).toBeInTheDocument();
+    expect(await screen.findByText("Logged 24 kg × 12 · 15.10")).toBeInTheDocument();
     const repeated = (await listSetsForExercise(squat.id)).filter((set) => set.date === "2026-10-15");
     expect(repeated.map(({ reps, weightKg }) => ({ reps, weightKg }))).toEqual([
       { reps: 12, weightKg: 24 },
@@ -283,13 +283,13 @@ describe("Exercises mode", () => {
 
     await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
     expect(await screen.findByRole("button", { name: "24 kg", pressed: true })).toBeInTheDocument();
-    expect(screen.getByText("Best day 12 reps at 24 kg on 18.10.")).toBeInTheDocument();
-    expect(screen.getByText("18.10 · 12 reps at 24 kg")).toBeInTheDocument();
+    expect(screen.getByText("Best day 24 kg · 12 reps on 18.10.")).toBeInTheDocument();
+    expect(screen.getByText("18.10 · 24 kg · 12 reps")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "20 kg" }));
 
-    expect(await screen.findByText("11.10 · 14 reps at 20 kg")).toBeInTheDocument();
-    expect(screen.getByText("Best day 14 reps at 20 kg on 11.10.")).toBeInTheDocument();
+    expect(await screen.findByText("11.10 · 20 kg · 14 reps")).toBeInTheDocument();
+    expect(screen.getByText("Best day 20 kg · 14 reps on 11.10.")).toBeInTheDocument();
     expect((await db.exercises.get(squat.id))?.progressWeightKg).toBe(20);
   });
 
@@ -471,11 +471,11 @@ describe("Exercises mode", () => {
     renderAt(`#/exercises/${squat.id}`);
 
     await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
-    await user.click(await screen.findByRole("button", { name: "Edit set: 12 × 24 kg" }));
+    await user.click(await screen.findByRole("button", { name: "Edit set: 24 kg × 12" }));
     await user.click(within(screen.getByRole("dialog", { name: "Edit set" })).getByRole("button", { name: "Delete set" }));
 
-    expect(await screen.findByText("Best day 14 reps at 20 kg on 11.10.")).toBeInTheDocument();
-    expect(screen.getByText("11.10 · 14 reps at 20 kg")).toBeInTheDocument();
+    expect(await screen.findByText("Best day 20 kg · 14 reps on 11.10.")).toBeInTheDocument();
+    expect(screen.getByText("11.10 · 20 kg · 14 reps")).toBeInTheDocument();
     expect(await db.sets.get(heavy.id)).toBeUndefined();
   });
 
@@ -488,13 +488,13 @@ describe("Exercises mode", () => {
     renderAt(`#/exercises/${squat.id}`);
 
     await userEvent.setup().click(await screen.findByRole("button",{name:"Advanced"}));
-    await user.click(await screen.findByRole("button", { name: "Edit set: 12 × 24 kg" }));
+    await user.click(await screen.findByRole("button", { name: "Edit set: 24 kg × 12" }));
     const sheet = screen.getByRole("dialog", { name: "Edit set" });
     await user.clear(within(sheet).getByLabelText("Weight in kg"));
     await user.type(within(sheet).getByLabelText("Weight in kg"), "22");
     await user.click(within(sheet).getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByText("Best day 12 reps at 22 kg on 18.10.")).toBeInTheDocument();
+    expect(await screen.findByText("Best day 22 kg · 12 reps on 18.10.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "22 kg", pressed: true })).toBeInTheDocument();
   });
 
@@ -505,8 +505,8 @@ describe("Exercises mode", () => {
     await updateExercise(squat.id, { progressWeightKg: 24 });
     renderAt(`#/exercises/${squat.id}`);
 
-    const heavy = await screen.findByRole("button", { name: "Edit set: 12 × 24 kg" });
-    const light = screen.getByRole("button", { name: "Edit set: 15 × 20 kg" });
+    const heavy = await screen.findByRole("button", { name: "Edit set: 24 kg × 12" });
+    const light = screen.getByRole("button", { name: "Edit set: 20 kg × 15" });
     expect(heavy.className).toContain("font-semibold");
     expect(light.className).not.toContain("font-semibold");
   });

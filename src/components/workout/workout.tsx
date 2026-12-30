@@ -216,7 +216,7 @@ function WorkoutEditor({ initial, generation, exercises, sets, revision }: IWork
                         index={i}
                         previous={
                           last && block.metric === "reps_weight"
-                            ? last.weightKg + " × " + last.reps
+                            ? formatSetValues(block.metric, last)
                             : last?.durationSeconds
                               ? formatDuration(last.durationSeconds)
                               : last

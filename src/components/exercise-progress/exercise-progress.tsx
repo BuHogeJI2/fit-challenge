@@ -41,7 +41,7 @@ export function ExerciseProgress({ exercise, sets, today, trainings }: IExercise
       {activity ? (
         <div className={c.row}>
           <strong>
-            {count} visits · {days} active days
+            {count} {count === 1 ? "visit" : "visits"} · {days} active {days === 1 ? "day" : "days"}
           </strong>
           <span>
             {known ? formatDuration(seconds) + " · " + known + "/" + count + " timed" : "Time not recorded"}
@@ -114,7 +114,7 @@ export function ExerciseProgress({ exercise, sets, today, trainings }: IExercise
       )}
       {!!count && !activity && (
         <p className={c.label}>
-          {days} days · {count} sets ·{" "}
+          {days} {days === 1 ? "day" : "days"} · {count} {count === 1 ? "set" : "sets"} ·{" "}
           {metric === "time"
             ? formatDuration(result.total) + " total"
             : metric === "reps"
@@ -126,7 +126,7 @@ export function ExerciseProgress({ exercise, sets, today, trainings }: IExercise
       )}
       {active?.ids.map((id) => (
         <Link className={c.training} key={id} href={appHref("/trainings/" + id, { from: getAppPath() })}>
-          {trainings.find((row) => row.id === id)?.name ?? "Training"} ·{" "}
+          {trainings.find((row) => row.id === id)?.name ?? exercise.name} ·{" "}
           {date(sets.find((set) => set.trainingId === id)!.date)} ›
         </Link>
       ))}

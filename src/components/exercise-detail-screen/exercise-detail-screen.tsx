@@ -39,6 +39,7 @@ import {
   getProgressBars,
   getProgressLoad,
   getTrainingTitle,
+  trainingDestination,
   groupSetsByDay,
 } from "../../lib/stats";
 import { BarChart, LineChart } from "../charts";
@@ -73,7 +74,7 @@ const formatChip = (exercise: TExercise, set: TSet) => {
     case "reps":
       return String(set.reps);
     case "reps_weight":
-      return `${set.reps} × ${formatLoadValue(set.weightKg ?? 0)}`;
+      return formatSetValues(exercise.metric, set);
     case "time":
       return formatDuration(set.seconds ?? 0);
     case "session":
@@ -368,10 +369,14 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
             <div className={classes.chart}>
               <p className={classes.readout} aria-live="polite">
                 {selected
-                  ? `${isWeekly ? "Week of " : ""}${formatDateInContext(selected.date, todayKey)} · ${formatProgressValue(exercise.metric, selected.value)}${
+                  ? `${isWeekly ? "Week of " : ""}${formatDateInContext(selected.date, todayKey)} · ${
                       exercise.metric === "reps_weight" && loadKg !== null
-                        ? ` at ${formatLoadValue(loadKg)} kg`
-                        : ""
+                        ? formatLoadValue(loadKg) +
+                          " kg " +
+                          (exercise.progressView === "best"
+                            ? "× " + selected.value
+                            : "· " + formatReps(selected.value))
+                        : formatProgressValue(exercise.metric, selected.value)
                     }`
                   : null}
               </p>
@@ -417,7 +422,9 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
             const repeatTraining = trainings.find((training) => training.id === dayLastSet?.trainingId);
             const repeatTarget =
               repeatTraining && trainings.filter((training) => training.date === day.date).length > 1
-                ? getTrainingTitle(repeatTraining, allSets, exercises)
+                ? Object.values(trainingDestination(repeatTraining, allSets, exercises))
+                    .filter(Boolean)
+                    .join(" · ")
                 : null;
             return (
               <li

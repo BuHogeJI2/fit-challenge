@@ -71,9 +71,9 @@ describe("exercise values", () => {
   it("formats each set metric with the right units and precision", () => {
     expect(formatSetValues("reps", { reps: 29, weightKg: null, seconds: null })).toBe("29 reps");
     expect(formatSetValues("reps", { reps: 1, weightKg: null, seconds: null })).toBe("1 rep");
-    expect(formatSetValues("reps_weight", { reps: 12, weightKg: 24, seconds: null })).toBe("12 × 24 kg");
-    expect(formatSetValues("reps_weight", { reps: 12, weightKg: 22.5, seconds: null })).toBe("12 × 22.5 kg");
-    expect(formatSetValues("reps_weight", { reps: 12, weightKg: 22.55, seconds: null })).toBe("12 × 22.55 kg");
+    expect(formatSetValues("reps_weight", { reps: 12, weightKg: 24, seconds: null })).toBe("24 kg × 12");
+    expect(formatSetValues("reps_weight", { reps: 12, weightKg: 22.5, seconds: null })).toBe("22.5 kg × 12");
+    expect(formatSetValues("reps_weight", { reps: 12, weightKg: 22.55, seconds: null })).toBe("22.55 kg × 12");
     expect(formatSetValues("time", { reps: null, weightKg: null, seconds: 105 })).toBe("1:45");
     expect(formatSetValues("session", { reps: null, weightKg: null, seconds: null })).toBe("session");
     expect(getEntryNoun("session")).toBe("session");
@@ -156,16 +156,16 @@ describe("exercise progress text", () => {
     expect(describeProgress("reps_weight", [
       { date: "2026-10-01", value: 10 },
       { date: "2026-10-19", value: 12 },
-    ], 24)).toBe("12 reps at 24 kg, up 2 since 01.10.");
+    ], 24)).toBe("24 kg × 12, up 2 since 01.10.");
     expect(describeProgress("reps_weight", [{ date: "2026-10-19", value: 12 }], 22.55))
-      .toBe("12 reps at 22.55 kg on 19.10.");
+      .toBe("22.55 kg × 12 on 19.10.");
   });
 
   it("distinguishes the latest weighted set from its record at the same load", () => {
     expect(describeProgress("reps_weight", [
       { date: "2026-10-01", value: 12 },
       { date: "2026-10-19", value: 10 },
-    ], 24)).toBe("Latest 10 reps at 24 kg, down 2 since 01.10. Record 12 on 01.10.");
+    ], 24)).toBe("Latest 24 kg × 10, down 2 since 01.10. Record 12 on 01.10.");
   });
 
   it("formats duration improvements and records as m:ss", () => {
@@ -189,7 +189,7 @@ describe("exercise progress text", () => {
       { date: "2026-10-19", value: 20 },
     ], null, "total")).toBe("Latest day 20 reps, down 10 since 15.10. Record 30 on 15.10.");
     expect(describeProgress("reps_weight", [{ date: "2026-10-19", value: 36 }], 24, "total"))
-      .toBe("Best day 36 reps at 24 kg on 19.10.");
+      .toBe("Best day 24 kg · 36 reps on 19.10.");
     expect(describeProgress("time", [
       { date: "2026-10-15", value: 90 },
       { date: "2026-10-19", value: 180 },

@@ -32,7 +32,7 @@ export const formatSetValues = (metric: TMetric, values: TSetDisplayValues): str
   if (metric === "session") return "session";
   if (metric === "time") return formatDuration(requireValue(values.seconds));
   if (metric === "reps_weight") {
-    return `${countFormatter.format(requireValue(values.reps))} × ${formatLoadValue(requireValue(values.weightKg))} kg`;
+    return `${formatLoadValue(requireValue(values.weightKg))} kg × ${countFormatter.format(requireValue(values.reps))}`;
   }
   return formatReps(requireValue(values.reps));
 };
@@ -45,14 +45,14 @@ export const formatProgressValue = (metric: TMetric, value: number): string => {
 const describeLatestBest = (metric: TMetric, isRecord: boolean, value: string, loadKg: number | null) => {
   if (metric === "time") return `${isRecord ? "Longest hold" : "Latest hold"} ${value}`;
   if (metric === "reps_weight") {
-    return `${isRecord ? "" : "Latest "}${value} at ${formatLoadValue(requireValue(loadKg))} kg`;
+    return `${isRecord ? "" : "Latest "}${formatLoadValue(requireValue(loadKg))} kg × ${value}`;
   }
   return `${isRecord ? "Best set" : "Latest best set"} ${value}`;
 };
 
 const describeLatestTotal = (metric: TMetric, isRecord: boolean, value: string, loadKg: number | null) => {
-  const load = metric === "reps_weight" ? ` at ${formatLoadValue(requireValue(loadKg))} kg` : "";
-  return `${isRecord ? "Best day" : "Latest day"} ${value}${load}`;
+  const load = metric === "reps_weight" ? `${formatLoadValue(requireValue(loadKg))} kg · ` : "";
+  return `${isRecord ? "Best day" : "Latest day"} ${load}${value}`;
 };
 
 export const describeExerciseProgress = ({
@@ -66,7 +66,9 @@ export const describeExerciseProgress = ({
 
   const { first, latest, best } = progress;
   const isRecord = latest.value === best.value;
-  const latestValue = formatProgressValue(metric, latest.value);
+  const latestValue = metric === "reps_weight" && view === "best"
+    ? countFormatter.format(latest.value)
+    : formatProgressValue(metric, latest.value);
   const formatDate = (dateKey: string) => formatDateInContext(dateKey, todayKey);
   const describeLatest = view === "best" ? describeLatestBest : describeLatestTotal;
   const lead = describeLatest(metric, isRecord, latestValue, loadKg);

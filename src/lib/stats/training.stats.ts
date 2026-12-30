@@ -1,3 +1,4 @@
+import { formatSetValues } from "./exercise-text";
 import { addDays } from "../dates";
 import type { TExercise, TSet, TTraining } from "../db";
 import { formatDuration, formatLoadValue, formatReps } from "../numbers";
@@ -56,7 +57,7 @@ export const getTrainingExercises = (
         }
         summary = [...loads]
           .sort(([left], [right]) => left - right)
-          .map(([load, reps]) => `${formatReps(reps)} at ${formatLoadValue(load)} kg`)
+          .map(([load, reps]) => `${formatLoadValue(load)} kg · ${formatReps(reps)}`)
           .join(" · ");
       }
       return { exerciseId, exercise, sets: entries, summary };
@@ -83,6 +84,42 @@ export const getTrainingTitle = (
     .map((exercise) => exercise.name);
   return names.length ? names.join(" + ") : "Training";
 };
+
+export function trainingDestination(
+  training: TTraining,
+  sets: readonly TSet[],
+  exercises: readonly TExercise[],
+) {
+  const rows = sets.filter((s) => s.trainingId === training.id);
+  const groups = getTrainingExercises(rows, exercises, false);
+  const names = groups.map((group) => group.exercise?.name).filter(Boolean);
+  const label = names.slice(0, 2).join(" + ") + (names.length > 2 ? " +" + (names.length - 2) : "");
+  const title = training.name || label || "Training";
+  const details: string[] = [];
+  if (training.name && label) details.push(label);
+
+  if (groups.length === 1) {
+    const [group] = groups;
+    if (group.exercise?.metric === "reps_weight") {
+      const count = group.sets.length;
+      details.push(
+        count + (count === 1 ? " set" : " sets"),
+        formatSetValues("reps_weight", group.sets[count - 1]),
+      );
+    } else details.push(group.summary);
+  } else if (groups.length) {
+    const sessions = groups.reduce(
+      (count, group) => count + (group.exercise?.metric === "session" ? group.sets.length : 0),
+      0,
+    );
+    const count = rows.length - sessions;
+    if (count) details.push(count + (count === 1 ? " set" : " sets"));
+    if (sessions) details.push(sessions + (sessions === 1 ? " session" : " sessions"));
+  }
+  if (training.durationSeconds) details.push(formatDuration(training.durationSeconds) + " total");
+  if (training.note) details.push(training.note);
+  return { title, detail: details.join(" · ") };
+}
 
 export type TTrainingDayCount = {
   date: string;

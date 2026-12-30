@@ -33,7 +33,7 @@ const error = clsx("m-0 text-sm font-medium");
 const actions = clsx("flex flex-col gap-2");
 const trainingPicker = clsx("m-0 min-w-0 border-0 p-0");
 const trainingLabel = clsx("mb-2 text-sm text-muted");
-const trainingOptions = clsx("flex flex-wrap gap-2");
+const trainingOptions = clsx("grid gap-2");
 
 export const setEntrySheetClasses = {
   form,
@@ -50,4 +50,8 @@ export const setEntrySheetClasses = {
   trainingPicker,
   trainingLabel,
   trainingOptions,
+  destination: clsx(
+    "relative flex flex-col justify-center min-h-11 border border-rule rounded-xl pl-3 pr-9 py-2 text-left text-sm wrap-anywhere aria-pressed:bg-tint aria-pressed:border-accent aria-pressed:after:content-['✓'] after:absolute after:right-3 after:text-accent",
+  ),
+  destinationDetail: clsx("text-xs text-muted"),
 };

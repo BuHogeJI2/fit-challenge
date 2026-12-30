@@ -124,6 +124,9 @@ by their own length. The date control sets the end independently of the
 latest result. Drag or use arrows, Home and End to inspect observations.
 
 A nonempty training counts once, even with repeated exercises. Multiple trainings can share a date.
+The set picker offers the active workout first on its date. Saved sessions show
+their names or exercises and recorded details. A set reads `70 kg × 8`, while
+a total at the same load reads `70 kg · 24 reps`.
 Quick activities default to a separate training. Choose an existing training
 to attach entries. Session attendance can include a duration. Hold times,
 activity durations and optional overall training time are independent.

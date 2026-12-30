@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TExercise, TSet, TTraining } from "../lib/db";
-import { getTrainingDayCounts, getTrainingExercises, getTrainingTitle } from "../lib/stats";
+import { getTrainingDayCounts, getTrainingExercises, getTrainingTitle, trainingDestination } from "../lib/stats";
 
 const stamp = { createdAt: "2026-10-19T08:00:00.000Z", updatedAt: "2026-10-19T08:00:00.000Z" };
 const training: TTraining = { id: "training", date: "2026-10-19", name: null, note: null, ...stamp };
@@ -22,6 +22,18 @@ describe("training summaries", () => {
     expect(getTrainingTitle({ ...training, id: "other" }, sets, exercises)).toBe("Training");
   });
 
+  it("distinguishes same-day destinations without using the entry timestamp", () => {
+    const exercises = [exercise("box", "Boxing", "session"), exercise("bp", "Bench press", "reps_weight")];
+    const boxing = { ...training, id: "boxing" };
+    const sets = [
+      entry("a", "box", { trainingId: boxing.id, durationSeconds: 1800 }),
+      ...["b", "c", "d"].map((id) => entry(id, "bp", { weightKg: 70, reps: 8 })),
+    ];
+
+    expect(trainingDestination(boxing, sets, exercises)).toEqual({ title: "Boxing", detail: "1 session · 30 min" });
+    expect(trainingDestination(training, sets, exercises)).toEqual({ title: "Bench press", detail: "3 sets · 70 kg × 8" });
+  });
+
   it("keeps session, time, reps and different loads separate", () => {
     const exercises = [exercise("boxing", "Boxing", "session"), exercise("hold", "Plank", "time"), exercise("load", "Squat", "reps_weight")];
     const groups = getTrainingExercises([
@@ -31,7 +43,7 @@ describe("training summaries", () => {
       entry("7", "load", { reps: 10, weightKg: 20 }),
     ], exercises);
     expect(groups.map((group) => [group.exercise?.name, group.summary])).toEqual([
-      ["Boxing", "2 sessions"], ["Plank", "2 sets · 1:45"], ["Squat", "20 reps at 20 kg · 8 reps at 24 kg"],
+      ["Boxing", "2 sessions"], ["Plank", "2 sets · 1:45"], ["Squat", "20 kg · 20 reps · 24 kg · 8 reps"],
     ]);
   });
 

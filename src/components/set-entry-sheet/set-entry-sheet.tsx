@@ -8,7 +8,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { formatDateInContext } from "../../lib/dates";
 import { addSet, isRepositoryError, listTrainings, updateSet, type TExercise, type TSet } from "../../lib/db";
 import { formatDuration, formatLoadValue, parseDecimal } from "../../lib/numbers";
-import { formatSetValues, getEntryNoun, getLatestSet, getTrainingTitle } from "../../lib/stats";
+import { formatSetValues, getEntryNoun, getLatestSet, trainingDestination } from "../../lib/stats";
 import { Button, Field, Sheet, Stepper } from "../ui";
 import { setEntrySheetClasses } from "./set-entry-sheet.styles";
 import type {
@@ -82,6 +82,10 @@ function SetEntryForm({
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const dayTrainings = trainings.filter((training) => training.date === date);
+  const destinations = dayTrainings.map((training) => ({
+    training,
+    ...trainingDestination(training, sets, exercises),
+  }));
   const matching =
     !set && !fixedTraining && !chooseActivity && active?.draft.date === date ? active : undefined;
   const completed = matching?.draft.blocks
@@ -322,22 +326,17 @@ function SetEntryForm({
               <button
                 type="button"
                 aria-pressed={!!resolvedTarget && "draft" in resolvedTarget}
-                className={
-                  resolvedTarget && "draft" in resolvedTarget
-                    ? setEntrySheetClasses.chipActive
-                    : setEntrySheetClasses.chip
-                }
+                className={setEntrySheetClasses.destination}
                 onClick={() => onTargetChange(matching)}
               >
                 Active workout · {completed} completed
               </button>
             )}
-            {dayTrainings.map((training) => {
-              const title = getTrainingTitle(training, sets, exercises);
-              const matching = dayTrainings.filter(
-                (item) => getTrainingTitle(item, sets, exercises) === title,
+            {destinations.map(({ training, title, detail }) => {
+              const matching = destinations.filter(
+                (other) => title === other.title && detail === other.detail,
               );
-              const ordinal = matching.findIndex((item) => item.id === training.id) + 1;
+              const ordinal = matching.findIndex((item) => item.training.id === training.id) + 1;
               const isSelected = Boolean(
                 resolvedTarget && "trainingId" in resolvedTarget && resolvedTarget.trainingId === training.id,
               );
@@ -346,23 +345,23 @@ function SetEntryForm({
                   key={training.id}
                   type="button"
                   disabled={fixedTraining}
+                  aria-label={[title, matching.length > 1 ? ordinal : "", detail].filter(Boolean).join(" · ")}
                   aria-pressed={isSelected}
-                  className={isSelected ? setEntrySheetClasses.chipActive : setEntrySheetClasses.chip}
+                  className={setEntrySheetClasses.destination}
                   onClick={() => onTargetChange({ trainingId: training.id })}
                 >
-                  {title}
-                  {matching.length > 1 ? ` · ${ordinal}` : ""}
+                  <strong>
+                    {title}
+                    {matching.length > 1 ? ` · ${ordinal}` : ""}
+                  </strong>
+                  {detail && <span className={setEntrySheetClasses.destinationDetail}>{detail}</span>}
                 </button>
               );
             })}
             {!fixedTraining ? (
               <button
                 type="button"
-                className={
-                  resolvedTarget && "newTraining" in resolvedTarget
-                    ? setEntrySheetClasses.chipActive
-                    : setEntrySheetClasses.chip
-                }
+                className={setEntrySheetClasses.destination}
                 aria-pressed={Boolean(resolvedTarget && "newTraining" in resolvedTarget)}
                 onClick={() => onTargetChange({ newTraining: true })}
               >
