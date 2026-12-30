@@ -1,4 +1,4 @@
-import type { TCorrection, TFood, TFoodEntry } from "../nutrition/food.types";
+import type { TFoodDay, TCorrection, TFood, TFoodEntry } from "../nutrition/food.types";
 import type { TDraft } from "../workout/workout.types";
 import Dexie, { type EntityTable, type Transaction } from "dexie";
 import type {
@@ -47,6 +47,7 @@ export class FitDatabase extends Dexie {
   trainings!: EntityTable<TTraining, "id">;
   settings!: EntityTable<TSettingRecord, "key">;
   foods!: EntityTable<TFood, "id">;
+  foodDays!: EntityTable<TFoodDay, "date">;
   foodLog!: EntityTable<TFoodEntry, "id">;
   foodVersions!: Dexie.Table<TFood, [string, number]>;
   corrections!: EntityTable<TCorrection, "id">;
@@ -101,6 +102,7 @@ export class FitDatabase extends Dexie {
             if (!ids.has(row.ref)) row.unresolved = true;
           });
       });
+    this.version(9).stores({ foodDays: "date" });
   }
 }
 

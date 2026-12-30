@@ -65,7 +65,7 @@ it.each([3, 4, 5, 6])(
       await current.open();
       for (const [table, records] of Object.entries(data)) {
         expect(await current.table(table).toArray()).toEqual(
-          [...records].sort((a, b) => cmp("key" in a ? a.key : a.id, "key" in b ? b.key : b.id)),
+          [...records].sort((a, b) => cmp("key" in a ? a.key : "id" in a ? a.id : a.date, "key" in b ? b.key : "id" in b ? b.id : b.date)),
         );
       }
     } finally {
@@ -98,7 +98,7 @@ it("restores every user store together and rejects a replaced journal's stale wr
   const rows = startPortion([snapshotPortion(product, 75), snapshotPortion(product, 100)], date, "Lunch");
   await savePortions(rows, generation);
   const file = await exportData();
-  expect(file.schemaVersion).toBe(9);
+  expect(file.schemaVersion).toBe(10);
   const parsed = parseBackup(serializeBackup(file));
   if (!parsed.ok) throw Error(parsed.errors.join());
   expect(parsed.counts).toMatchObject({ drafts: 1, foods: 1, foodLog: 2 });

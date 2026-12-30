@@ -43,6 +43,8 @@ export type TFoodEntry = {
   unresolved?: true;
 };
 
+export type TFoodDay = { date: string; incomplete: true };
+
 export type TFoodState = { foods: TFood[]; foodLog: TFoodEntry[]; foodVersions: TFood[] };
 export type TCorrection = {
   id: string;

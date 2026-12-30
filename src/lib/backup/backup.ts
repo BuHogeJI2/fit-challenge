@@ -13,6 +13,7 @@ const dataTables = () => [
   db.foodLog,
   db.foodVersions,
   db.corrections,
+  db.foodDays,
 ];
 
 export const exportData = (): Promise<TBackupFile> =>
@@ -28,6 +29,7 @@ export const exportData = (): Promise<TBackupFile> =>
       foodLog,
       foodVersions,
       corrections,
+      foodDays,
     ] = await Promise.all([
       db.weightEntries.toArray(),
       db.exercises.toArray(),
@@ -39,11 +41,12 @@ export const exportData = (): Promise<TBackupFile> =>
       db.foodLog.toArray(),
       db.foodVersions.toArray(),
       db.corrections.toArray(),
+      db.foodDays.toArray(),
     ]);
 
     return {
       app: "fit",
-      schemaVersion: 9,
+      schemaVersion: 10,
       exportedAt: new Date().toISOString(),
       data: {
         weightEntries,
@@ -56,6 +59,7 @@ export const exportData = (): Promise<TBackupFile> =>
         foodLog,
         foodVersions,
         corrections,
+        foodDays,
       },
     };
   });
@@ -86,6 +90,7 @@ export const restoreBackup = (data: TBackupData): Promise<void> =>
     await db.foodLog.bulkAdd(data.foodLog ?? []);
     await db.foodVersions.bulkAdd(data.foodVersions ?? data.foods ?? []);
     await db.corrections.bulkAdd(data.corrections ?? []);
+    await db.foodDays.bulkAdd(data.foodDays ?? []);
     await bumpDataGeneration();
   });
 

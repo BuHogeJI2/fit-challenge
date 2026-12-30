@@ -107,8 +107,8 @@ describe("backup parsing", () => {
 
     expect(text).toContain('\n  "app": "fit",');
     expect(result).toEqual({
-      ok: true, data: {...source.data,drafts:[],foods:[],foodLog:[],foodVersions:[],corrections:[]}, exportedAt: TIMESTAMP,
-      counts: { foods:0,foodLog:0,foodVersions:0,corrections:0,drafts:0,weightEntries: 1, exercises: 4, trainings: 4, sets: 4, settings: 2 },
+      ok: true, data: {...source.data,drafts:[],foods:[],foodLog:[],foodVersions:[],corrections:[],foodDays:[]}, exportedAt: TIMESTAMP,
+      counts: { foods:0,foodLog:0,foodVersions:0,corrections:0,foodDays:0,drafts:0,weightEntries: 1, exercises: 4, trainings: 4, sets: 4, settings: 2 },
     });
     expect(serializeBackup(source)).toBe(text);
   });
@@ -288,7 +288,7 @@ describe("backup parsing", () => {
     const result = parseBackup(JSON.stringify(source));
     if (!result.ok) throw new Error(result.errors.join(" "));
 
-    expect(result.counts).toEqual({ foods:0,foodLog:0,foodVersions:0,corrections:0,drafts:0,weightEntries: 1, exercises: 4, trainings: 4, sets: 6, settings: 2 });
+    expect(result.counts).toEqual({ foods:0,foodLog:0,foodVersions:0,corrections:0,foodDays:0,drafts:0,weightEntries: 1, exercises: 4, trainings: 4, sets: 6, settings: 2 });
     expect(result.data.sets.map(withoutTrainingId)).toEqual(source.data.sets);
     const trainingByDate = new Map(result.data.trainings.map((training) => [training.date, training]));
     expect(trainingByDate.size).toBe(4);
@@ -359,9 +359,9 @@ describe("backup persistence", () => {
     const exported = await exportData();
     const parsed = parseBackup(serializeBackup(exported));
     if (!parsed.ok) throw new Error(parsed.errors.join(" "));
-    expect(exported.schemaVersion).toBe(9);
-    expect(Object.keys(exported.data).sort()).toEqual(["corrections","drafts","exercises", "foodLog","foodVersions","foods","sets", "settings", "trainings", "weightEntries"]);
-    expect(parsed.counts).toEqual({ foods:0,foodLog:0,foodVersions:0,corrections:0,drafts:0,weightEntries: 1, exercises: 4, trainings: 4, sets: 4, settings: 2 });
+    expect(exported.schemaVersion).toBe(10);
+    expect(Object.keys(exported.data).sort()).toEqual(["corrections","drafts","exercises", "foodDays","foodLog","foodVersions","foods","sets", "settings", "trainings", "weightEntries"]);
+    expect(parsed.counts).toEqual({ foods:0,foodLog:0,foodVersions:0,corrections:0,foodDays:0,drafts:0,weightEntries: 1, exercises: 4, trainings: 4, sets: 4, settings: 2 });
     expect(Number.isFinite(Date.parse(parsed.exportedAt))).toBe(true);
     await wipeAllData();
     await restoreBackup(parsed.data);
@@ -387,7 +387,7 @@ describe("backup persistence", () => {
     const transaction = vi.spyOn(db, "transaction");
     await exportData();
     expect(transaction).toHaveBeenCalledExactlyOnceWith(
-      "r", [db.weightEntries, db.exercises, db.trainings, db.sets, db.settings,db.drafts,db.foods,db.foodLog,db.foodVersions,db.corrections], expect.any(Function),
+      "r", [db.weightEntries, db.exercises, db.trainings, db.sets, db.settings,db.drafts,db.foods,db.foodLog,db.foodVersions,db.corrections,db.foodDays], expect.any(Function),
     );
   });
 
@@ -411,7 +411,7 @@ describe("backup persistence", () => {
     try {
       expect((await exportData()).data).toEqual(before);
       await write;
-      expect((await exportData()).data).toEqual({ drafts:[],foods:[],foodLog:[],foodVersions:[],corrections:[],weightEntries: [], exercises: [], trainings: [], sets: [], settings: [] });
+      expect((await exportData()).data).toEqual({ drafts:[],foods:[],foodLog:[],foodVersions:[],corrections:[],foodDays:[],weightEntries: [], exercises: [], trainings: [], sets: [], settings: [] });
     } finally {
       other.close();
     }
@@ -449,7 +449,7 @@ describe("backup persistence", () => {
     expect(await getDataGeneration()).toBe(1);
     const add = vi.spyOn(db.weightEntries, "bulkAdd");
     await wipeAllData();
-    expect((await exportData()).data).toEqual({ drafts:[],foods:[],foodLog:[],foodVersions:[],corrections:[],weightEntries: [], exercises: [], trainings: [], sets: [], settings: [] });
+    expect((await exportData()).data).toEqual({ drafts:[],foods:[],foodLog:[],foodVersions:[],corrections:[],foodDays:[],weightEntries: [], exercises: [], trainings: [], sets: [], settings: [] });
     expect(await db.meta.toArray()).toEqual([{ key: "dataGeneration", value: 2 }]);
     expect(add).not.toHaveBeenCalled();
   });
@@ -471,7 +471,7 @@ describe("backup persistence", () => {
     replacement.exercises = [];
     replacement.settings = [{ key: "goalWeightKg", value: null }];
     await restoreBackup(replacement);
-    expect((await exportData()).data).toEqual({...replacement,drafts:[],foods:[],foodLog:[],foodVersions:[],corrections:[]});
+    expect((await exportData()).data).toEqual({...replacement,drafts:[],foods:[],foodLog:[],foodVersions:[],corrections:[],foodDays:[]});
     expect(await getDataGeneration()).toBe(2);
   });
 

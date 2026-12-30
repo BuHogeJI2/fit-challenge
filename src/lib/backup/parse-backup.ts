@@ -23,7 +23,7 @@ import { roundToHundredth, roundToTenth } from "../numbers";
 import type { TBackupData, TParseBackupResult } from "./backup.types";
 
 const MAX_ERRORS = 20;
-const SCHEMA_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const SCHEMA_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const LEGACY_TABLES = ["weightEntries", "exercises", "sets", "settings"];
 const TABLES = ["weightEntries", "exercises", "trainings", "sets", "settings"];
 const WEIGHT_FIELDS = ["id", "date", "weightKg", "note", "createdAt", "updatedAt"];
@@ -413,7 +413,7 @@ export const parseBackup = (text: string): TParseBackupResult => {
   }
   if (input.app !== "fit") report('Backup: app must be "fit".');
   if (!SCHEMA_VERSIONS.includes(input.schemaVersion as number))
-    report("Backup: schemaVersion must be 1, 2, 3, 4, 5, 6, 7, 8 or 9.");
+    report("Backup: schemaVersion must be 1, 2, 3, 4, 5, 6, 7, 8, 9 or 10.");
   if (!isTimestamp(input.exportedAt))
     report("Backup: exportedAt must be a UTC timestamp in YYYY-MM-DDTHH:mm:ss.sssZ form.");
   // Schemas 1 to 3 predate trainings: their sets get one training per date below.
@@ -425,6 +425,7 @@ export const parseBackup = (text: string): TParseBackupResult => {
         ...TABLES,
         ...(schema >= 6 ? ["drafts"] : []),
         ...(schema >= 7 ? ["foods", "foodLog"] : []),
+        ...(schema >= 10 ? ["foodDays"] : []),
         ...(schema >= 9 ? ["foodVersions", "corrections"] : []),
       ];
   if (!isRecord(input.data) || !hasFields(input.data, tables)) {
@@ -487,6 +488,20 @@ export const parseBackup = (text: string): TParseBackupResult => {
   const foods = schema >= 7 ? input.data.foods : [];
   const foodLog = schema >= 7 ? input.data.foodLog : [];
   const foodVersions = schema >= 9 ? input.data.foodVersions : foods;
+  const foodDays = schema >= 10 ? input.data.foodDays : [];
+  if (
+    !Array.isArray(foodDays) ||
+    foodDays.some(
+      (day) =>
+        !isRecord(day) ||
+        !hasFields(day, ["date", "incomplete"]) ||
+        day.incomplete !== true ||
+        typeof day.date !== "string" ||
+        !parseDateKey(day.date),
+    )
+  )
+    report("Invalid incomplete food day.");
+  else checkUnique(foodDays, "foodDays", "date", report);
   const corrections = schema >= 9 ? input.data.corrections : [];
   if (
     !Array.isArray(foodLog) ||
@@ -526,6 +541,7 @@ export const parseBackup = (text: string): TParseBackupResult => {
     trainings: linked.trainings,
     sets: linked.sets,
     foodVersions: foodVersions as TFood[],
+    foodDays: foodDays as TBackupData["foodDays"],
     corrections: corrections as TBackupData["corrections"],
     foods: foods as TFood[],
     foodLog: foodLog as TFoodEntry[],
@@ -541,6 +557,7 @@ export const parseBackup = (text: string): TParseBackupResult => {
       weightEntries: result.weightEntries.length,
       exercises: result.exercises.length,
       foodVersions: result.foodVersions?.length ?? 0,
+      foodDays: result.foodDays?.length ?? 0,
       corrections: result.corrections?.length ?? 0,
       foods: result.foods?.length ?? 0,
       foodLog: result.foodLog?.length ?? 0,

@@ -291,6 +291,7 @@ export function SettingsScreen() {
               {plural(importState.counts.drafts ?? 0, "workout draft")},{" "}
               {plural(importState.counts.settings, "setting")}.{" "}
               {plural(importState.counts.foodVersions ?? 0, "food version")},{" "}
+              {plural(importState.counts.foodDays ?? 0, "incomplete day")},{" "}
               {plural(importState.counts.corrections ?? 0, "correction")}.
             </p>
             <p className={classes.warning}>

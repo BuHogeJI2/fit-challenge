@@ -51,7 +51,7 @@ it("opens a populated Dexie 7 journal with the original shapes", async () => {
       const saved = await current.table(name).toArray();
       expect(saved).toHaveLength(rows.length);
       for (const row of rows)
-        expect(await current.table(name).get("key" in row ? row.key : row.id)).toEqual(row);
+        expect(await current.table(name).get("key" in row ? row.key : "id" in row ? row.id : row.date)).toEqual(row);
     }
   } finally {
     old.close();
@@ -83,4 +83,80 @@ it("rejects foreign versions, malformed measurements and corrupt correction reco
     expect(parseBackup(JSON.stringify({ ...file, data: { ...file.data, ...invalid } })).ok).toBe(false);
   }
   expect(parseBackup(JSON.stringify({ ...file, schemaVersion: 8 })).ok).toBe(false);
+});
+
+import { markFoodDay } from "../lib/db/food-days.repo";
+import { getDataGeneration } from "../lib/db";
+
+it("keeps automatic days in JSON 9 and validates, rolls back and restores explicit flags in JSON 10", async () => {
+  const old = parseBackup(JSON.stringify(legacyFoodJournal()));
+  if (!old.ok) throw Error(old.errors.join());
+  await restoreBackup(old.data);
+  const base = await exportData();
+  const legacy = structuredClone(base);
+  delete legacy.data.foodDays;
+  legacy.schemaVersion = 9;
+  const parsed = parseBackup(serializeBackup(legacy));
+  if (!parsed.ok) throw Error(parsed.errors.join());
+  expect(parsed.data).toEqual(base.data);
+  const date = "2026-12-27";
+  const generation = await getDataGeneration();
+  await markFoodDay(date, true, false, generation);
+  await expect(markFoodDay(date, true, false, generation)).rejects.toThrow();
+  const current = await exportData();
+  const flag = { date, incomplete: true } as const;
+  expect(current.data.foodDays).toEqual([flag]);
+  for (const foodDays of [
+    [flag, flag],
+    [{ date: "2026-02-29", incomplete: true }],
+    [{ date, incomplete: false }],
+    [{ ...flag, unknown: 0 }],
+    null,
+  ]) {
+    expect(parseBackup(JSON.stringify({ ...current, data: { ...current.data, foodDays } })).ok).toBe(false);
+  }
+  await expect(restoreBackup({ ...base.data, foodDays: [flag, flag] })).rejects.toThrow();
+  expect((await exportData()).data).toEqual(current.data);
+  const valid = parseBackup(serializeBackup(current));
+  if (!valid.ok) throw Error(valid.errors.join());
+  await restoreBackup(parsed.data);
+  expect(await db.foodDays.count()).toBe(0);
+  await restoreBackup(valid.data);
+  expect((await exportData()).data).toEqual(current.data);
+  await expect(markFoodDay(date, false, true, generation)).rejects.toThrow();
+});
+
+it("adds only the day store to a populated version 8 database", async () => {
+  const old = new Dexie("fit-day-migration");
+  old
+    .version(8)
+    .stores({
+      weightEntries: "id, &date",
+      exercises: "id",
+      sets: "id, exerciseId, trainingId, date, [exerciseId+date]",
+      trainings: "id, date",
+      settings: "key",
+      meta: "key",
+      drafts: "key",
+      foods: "id",
+      foodLog: "id, date, createdAt, batch, ref, templateId",
+      foodVersions: "[id+revision], id",
+      corrections: "id, source",
+    });
+  const current = new FitDatabase(old.name);
+  try {
+    const data = legacyFoodJournal().data;
+    for (const [name, rows] of Object.entries({ ...data, foodVersions: data.foods }))
+      await old.table(name).bulkAdd(rows);
+    const original = await Promise.all(
+      old.tables.map(async (t) => ({ name: t.name, rows: await t.toArray() })),
+    );
+    old.close();
+    await current.open();
+    for (const { name, rows } of original) expect(await current.table(name).toArray()).toEqual(rows);
+    expect(await current.foodDays.count()).toBe(0);
+  } finally {
+    old.close();
+    await current.delete();
+  }
 });

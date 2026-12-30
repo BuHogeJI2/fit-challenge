@@ -236,3 +236,10 @@ Four weeks means 28 days ending on the chosen date versus the preceding
 28 days. Each nutrient mean uses only days with a known total. Label
 energy is independent of macro energy. The shared day cursor has a single
 calendar axis, independent scales and no values across missing days.
+
+Dexie 9 adds foodDays keyed by local date. Only explicit Incomplete flags
+need a record. Automatic status requires no writes at midnight. JSON 10
+includes these flags alongside versioned foods and correction history.
+Readers keep the original formats for v1–9 and start with no exclusions.
+Export, restore and wipe include the day store in the same transaction.
+A failed restore preserves every table and the active data generation.
