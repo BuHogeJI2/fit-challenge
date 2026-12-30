@@ -1,3 +1,4 @@
+import { knownAmount } from "../../lib/nutrition/day-status";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getSettings } from "../../lib/db";
@@ -14,6 +15,10 @@ export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
   if (!rows || !settings) return <p role="status">Loading nutrition…</p>;
   const goal = settings.proteinGoal;
   const { values, remaining, shares } = dailyNutrition(rows, goal);
+  const reading = (key: "kcal" | "protein") => {
+    const value = values[key] ?? knownAmount(rows, key);
+    return displayAmount(value, key === "kcal" ? 0 : 1) + (value !== null && values[key] === null ? "*" : "");
+  };
   return (
     <section className={c.panel}>
       {compact && (
@@ -31,7 +36,7 @@ export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
           <div className={c.row}>
             <div>
               <span className={c.detail}>Calories</span>
-              <strong className={c.metric}>{displayAmount(values.kcal, 0)} kcal</strong>
+              <strong className={c.metric}>{reading("kcal")} kcal</strong>
             </div>
             <div className={c.right}>
               <span className={c.detail}>
@@ -47,7 +52,7 @@ export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
                 )}
               </span>
               <strong className={c.total}>
-                {displayAmount(values.protein)}
+                {reading("protein")}
                 {goal ? " / " + goal : ""} g
               </strong>
             </div>
@@ -63,14 +68,12 @@ export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
               <p className={c.small}>{displayAmount(remaining)} g remaining</p>
             </>
           )}
-          {Object.values(values).includes(null) && (
-            <p className={c.small}>Partial log · — missing label values</p>
-          )}
+          {Object.values(values).includes(null) && <p className={c.small}>* Partial total · — unknown</p>}
           {!compact && (
             <>
               {shares && <MacroBar shares={shares} />}
               <div className={c.row}>
-                <span className={c.proteinLabel}>P {displayAmount(values.protein)} g</span>
+                <span className={c.proteinLabel}>P {reading("protein")} g</span>
                 <span className={c.carbsLabel}>C {displayAmount(values.carbs)} g</span>
                 <span className={c.fatLabel}>F {displayAmount(values.fat)} g</span>
               </div>

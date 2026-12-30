@@ -1,6 +1,7 @@
 import { addDays, differenceInDays, getMonthKey, getMonthRange, getWeekStart, shiftMonth } from "../dates";
 import type { TSet, TExercise, TWeightEntry } from "../db";
 import type { TFoodEntry } from "../nutrition/food.types";
+import { dayStatus, knownAmount, type TDayFilter } from "../nutrition/day-status";
 import { sumPortions, macroEnergy } from "../nutrition/nutrients";
 
 type TInterval = "week" | "month" | "4w";
@@ -29,7 +30,13 @@ export function calendarBounds(anchor: string, today: string, unit: TInterval, o
   return { start: target.start, end: addDays(target.start, elapsed), pending, length: elapsed + 1 };
 }
 
-export function nutritionPeriod(rows: TFoodEntry[], goal: number | null, start: string, end: string) {
+export function nutritionPeriod(
+  rows: TFoodEntry[],
+  goal: number | null,
+  start: string,
+  end: string,
+  filter?: TDayFilter,
+) {
   const recorded = rows.filter((row) => row.date >= start && row.date <= end);
   const buckets = new Map<string, TFoodEntry[]>();
   for (const row of recorded) {
@@ -39,11 +46,29 @@ export function nutritionPeriod(rows: TFoodEntry[], goal: number | null, start: 
   }
   const days = [...buckets]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, items]) => ({ date, ...sumPortions(items) }));
-  const points = days.flatMap((day) =>
-    day.protein === null ? [] : [{ date: day.date, value: day.protein }],
-  );
-  const energy = days.flatMap((day) => (day.kcal === null ? [] : [{ date: day.date, value: day.kcal }]));
+    .map(([date, items]) => {
+      const status = filter ? dayStatus(date, filter.today, filter.incomplete.has(date)) : "Included";
+      return {
+        date,
+        ...sumPortions(items),
+        status,
+        eligible: !filter || filter.all || status === "Included",
+        knownKcal: knownAmount(items, "kcal"),
+        knownProtein: knownAmount(items, "protein"),
+      };
+    });
+  const eligible = days.filter((d) => d.eligible);
+  const series = (key: "protein" | "kcal") =>
+    days.flatMap((day) => {
+      const value = key === "protein" ? day.knownProtein : day.knownKcal;
+      return value === null
+        ? []
+        : [{ date: day.date, value, striped: day.status !== "Included", partial: day[key] === null }];
+    });
+  const points = series("protein");
+  const energy = series("kcal");
+  const protein = eligible.flatMap((d) => d.protein ?? []);
+  const kcal = eligible.flatMap((d) => d.kcal ?? []);
   const mean = (data: number[]) => (data.length ? data.reduce((a, b) => a + b, 0) / data.length : null);
   const totals = sumPortions(recorded);
   return {
@@ -52,13 +77,14 @@ export function nutritionPeriod(rows: TFoodEntry[], goal: number | null, start: 
     points,
     days,
     energy,
-    energyDays: energy.length,
-    carbDays: days.filter((day) => day.carbs !== null).length,
-    fatDays: days.filter((day) => day.fat !== null).length,
+    energyDays: kcal.length,
+    proteinDays: protein.length,
+    carbDays: eligible.filter((day) => day.carbs !== null).length,
+    fatDays: eligible.filter((day) => day.fat !== null).length,
     coverage: differenceInDays(end, start) + 1,
-    meanKcal: mean(energy.map((p) => p.value)),
-    meanProtein: mean(points.map((point) => point.value)),
-    reached: goal === null ? null : points.filter((point) => point.value >= goal).length,
+    meanKcal: mean(kcal),
+    meanProtein: mean(protein),
+    reached: goal === null ? null : protein.filter((value) => value >= goal).length,
   };
 }
 
@@ -69,6 +95,7 @@ export function periodOverview(
   start: string,
   end: string,
   goal: number | null,
+  filter?: TDayFilter,
 ) {
   const inRange = (row: { date: string }) => row.date >= start && row.date <= end;
   const measured = weights.filter(inRange);
@@ -89,7 +116,7 @@ export function periodOverview(
     training: [...markers].map(([date, ids]) => ({ date, value: ids.size })),
     meanKg,
     measured: measured.length,
-    food: nutritionPeriod(logs, goal, start, end),
+    food: nutritionPeriod(logs, goal, start, end, filter),
     sessions: new Set(sessions.map((s) => s.trainingId)).size,
     active: markers.size,
   };

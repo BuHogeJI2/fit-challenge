@@ -56,9 +56,14 @@ export const foodJournalClasses = {
   proteinLabel: clsx("border-l-4 border-accent pl-1 text-xs"),
   carbsLabel: clsx("border-l-4 border-carbs pl-1 text-xs"),
   fatLabel: clsx("border-l-4 border-fat pl-1 text-xs"),
-  dateBar: clsx("grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 text-xl"),
+  dayStatus: clsx("min-h-11 max-w-[34vw] text-xs font-semibold text-accent"),
+  pill: clsx("inline-block rounded-full bg-tint px-2 py-1"),
+  statusOption: clsx(
+    "flex flex-col gap-1 border border-rule rounded-xl p-3 text-left aria-pressed:bg-tint aria-pressed:border-accent",
+  ),
+  dateBar: clsx("grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)_auto_2.75rem] items-center gap-1 text-xl"),
   date: clsx(
-    "relative flex min-w-0 min-h-11 flex-1 items-center justify-center rounded-lg border border-rule bg-ground-raised text-base font-semibold focus-within:ring-2 focus-within:ring-accent",
+    "relative flex min-w-0 min-h-11 flex-1 items-center justify-center text-sm wrap-anywhere font-semibold focus-within:ring-2 focus-within:ring-accent",
   ),
   dateInput: clsx(
     "absolute inset-0 h-full min-w-0 w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full",

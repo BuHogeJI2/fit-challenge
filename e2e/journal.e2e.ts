@@ -433,13 +433,14 @@ test("reviewed calorie edits and undo refresh every period and preserve macro sh
     await expect(page.getByText("Protein 40.2%")).toBeVisible();
     await button(page, "Close").click();
     await page.goto("/#/progress/weekly");
+    await button(page, "All logged").click();
     await expect(page.getByText(current + " kcal", { exact: true })).toHaveCount(2);
     await expect(page.getByRole("slider")).toHaveAttribute(
       "aria-valuetext",
       new RegExp("Energy " + current + " kcal"),
     );
     await page.goto("/#/progress/nutrition?range=1W&until=2026-12-10");
-    await expect(page.getByText("Average " + prior + " kcal · 1 known day")).toBeVisible();
+    await expect(page.getByText(prior + " kcal avg")).toBeVisible();
     await page.goto("/#/food");
     await button(page, "Library").click();
     await button(page, "Dishes").click();

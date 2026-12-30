@@ -51,3 +51,10 @@ export interface IJournalRowProps {
   group?: () => void;
   remove: () => void;
 }
+
+export interface IDayStatusProps {
+  date: string;
+  today: string;
+  marked: boolean;
+  generation: number;
+}

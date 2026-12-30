@@ -1,13 +1,18 @@
 import clsx from "clsx";
 
 export const insightsClasses = {
+  nutrition: clsx("flex flex-col gap-2"),
+  nutrient: clsx("flex flex-col gap-1 border border-rule bg-ground-raised rounded-2xl px-3 py-2 text-sm"),
+  review: clsx(
+    "flex flex-col gap-1 p-3 text-sm font-semibold text-accent rounded-xl bg-ground-raised border border-rule",
+  ),
   plot: clsx(
     "flex flex-col gap-2 rounded-lg text-sm [touch-action:pan-y_pinch-zoom] focus-visible:outline-2 focus-visible:outline-focus",
   ),
   bars: clsx("block w-full text-accent"),
   energy: clsx("block w-full text-carbs"),
   guide: clsx("stroke-muted/60 [stroke-dasharray:3_3]"),
-  goal: clsx("stroke-fat"),
+  goal: clsx("stroke-fat [stroke-dasharray:4_3]"),
   axis: clsx("fill-muted text-[11px]"),
   summary: clsx("cursor-pointer py-3 text-sm font-medium text-accent"),
   selected: clsx("font-semibold text-accent"),

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { addDays, formatFullDate, useToday, parseDateKey } from "../../lib/dates";
 import { closeJournal, appHref, navigateApp, useAppSearch } from "../../lib/navigation";
-import { getDataGeneration } from "../../lib/db";
+import { DayStatus } from "./day-status";
+import { db, getDataGeneration } from "../../lib/db";
 import { journalOn, removePortion, restorePortion } from "../../lib/db/food.repo";
 import { displayAmount, sumPortions } from "../../lib/nutrition/nutrients";
 import { sections, startPortion } from "../../lib/nutrition/entry";
@@ -22,6 +23,7 @@ export function FoodJournal() {
   const selected = params.get("date");
   const date = selected && parseDateKey(selected) && selected <= today ? selected : today;
   const rows = useLiveQuery(() => journalOn(date), [date]);
+  const marked = useLiveQuery(async () => !!(await db.foodDays.get(date)), [date]);
   const previous = useLiveQuery(() => journalOn(addDays(date, -1)), [date]);
   const [copy, setCopy] = useState<{ source: TFoodEntry[]; date: string; generation: number } | null>(null);
   const yesterday = (previous ?? []).filter((r) => r.date === addDays(date, -1));
@@ -113,6 +115,11 @@ export function FoodJournal() {
                 onChange={(event) => change(event.target.value)}
               />
             </label>
+            {rows.length > 0 && marked !== undefined ? (
+              <DayStatus key={date} date={date} today={today} marked={marked} generation={generation} />
+            ) : (
+              <span />
+            )}
             <Button
               variant="quiet"
               disabled={date >= today}

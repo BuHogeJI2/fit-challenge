@@ -2,7 +2,14 @@ import { DailyPlot } from "./daily-plot";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "wouter";
 import { getSettings, listTrainings, listSets, listExercises, listWeightEntries, db } from "../../lib/db";
-import { addDays, formatDateRange, formatShortDate, parseDateKey, useToday } from "../../lib/dates";
+import {
+  formatFullDate,
+  addDays,
+  formatDateRange,
+  formatShortDate,
+  parseDateKey,
+  useToday,
+} from "../../lib/dates";
 import {
   getReturnPath,
   useRestoreView,
@@ -21,7 +28,7 @@ import {
 } from "../../lib/stats/overview";
 import { periods, startOfPeriod, readPeriod } from "../../lib/stats/trend";
 import { MacroShares } from "../food-journal";
-import { Button } from "../ui";
+import { Button, SegmentedControl } from "../ui";
 import { Range, PeriodNav } from "../charts/trend";
 import { insightsClasses as c } from "./insights.styles";
 import type { ICompareProps } from "./insights.types";
@@ -45,13 +52,33 @@ const usePeriodSearch = () => {
   return { end, params, today, set };
 };
 
+function useDayFilter(today: string, params: URLSearchParams) {
+  const flags = useLiveQuery(() => db.foodDays.toArray(), []);
+  return flags && { today, incomplete: new Set(flags.map((f) => f.date)), all: params.get("days") === "all" };
+}
+
+function DayFilter({ all, onChange }: { all: boolean; onChange: (all: boolean) => void }) {
+  return (
+    <SegmentedControl
+      label="Nutrition days"
+      value={all ? "all" : "full"}
+      options={[
+        { label: "Full days", value: "full" },
+        { label: "All logged", value: "all" },
+      ]}
+      onChange={(v) => onChange(v === "all")}
+    />
+  );
+}
+
 export function NutritionProgress() {
   const { params, today, end, set } = usePeriodSearch();
+  const filter = useDayFilter(today, params);
   const period = readPeriod(params.get("range"));
   const logs = useLiveQuery(() => db.foodLog.orderBy("date").toArray(), []);
   const settings = useLiveQuery(getSettings, []);
   useRestoreView(getAppPath(), !!logs && !!settings);
-  if (!logs || !settings) return <p>Loading food…</p>;
+  if (!filter || !logs || !settings) return <p>Loading food…</p>;
   const start = startOfPeriod(period, end, logs[0]?.date ?? end);
   const target = settings.proteinGoal;
   const {
@@ -61,19 +88,20 @@ export function NutritionProgress() {
     energy,
     days,
     energyDays,
+    proteinDays,
     carbDays,
     fatDays,
     meanKcal,
     meanProtein,
     reached,
     coverage,
-  } = nutritionPeriod(logs, target, start, end);
+  } = nutritionPeriod(logs, target, start, end, filter);
   const span = periods[period];
   const selected = selectedDay(params, start, end, days.at(-1)?.date ?? end);
   const day = days.find((d) => d.date === selected);
   const inspect = { start, end, selected, onSelect: (date: string) => set("selected", date) };
   return (
-    <section className={c.stack}>
+    <section className={c.nutrition}>
       <Range value={period} onChange={(value) => set("range", value)} />
       <PeriodNav
         label="Period end"
@@ -84,39 +112,58 @@ export function NutritionProgress() {
         next={span ? addDays(end, span) : undefined}
         onEnd={(date) => set("until", date)}
       />
-      <p className={c.small}>
-        {days.length} of {coverage} days logged · {coverage - days.length} unlogged
-      </p>
+      <DayFilter all={filter.all} onChange={(all) => set("days", all ? "all" : null)} />
+      <div className={c.small}>
+        {days.filter((d) => d.status === "Included").length} full ·{" "}
+        {days.filter((d) => d.status === "Incomplete").length} marked ·{" "}
+        {days.filter((d) => d.status === "In progress").length} in progress · {coverage - days.length} empty
+        <br />
+        Past logs count unless marked. Stripes {filter.all ? "included" : "excluded"}.
+      </div>
       {days.length ? (
         <>
-          <div className={c.panel}>
+          <div className={c.nutrient}>
             <div className={c.row}>
               <h2 className={c.title}>Protein</h2>
               <strong className={c.selected}>{displayAmount(meanProtein)} g avg</strong>
             </div>
-            {target !== null && (
+            {target === null ? (
+              <span className={c.small}>{proteinDays} days counted</span>
+            ) : (
               <p className={c.small}>
-                Goal {target} g · {reached} of {points.length} known days at goal
+                Goal {target} g · {reached} of {proteinDays} known days at goal
               </p>
             )}
             <DailyPlot
               {...inspect}
               series={[{ name: "Protein", unit: "g", points, goal: target, bars: true }]}
             />
-            <p className={c.small}>
-              {points.length} known · {days.length - points.length} incomplete
-            </p>
           </div>
-          <div className={c.panel}>
-            <h2 className={c.title}>Calories · label energy</h2>
-            <strong className={c.selected}>
-              Average {displayAmount(meanKcal)} kcal · {energyDays} known {energyDays === 1 ? "day" : "days"}
-            </strong>
+          <div className={c.nutrient}>
+            <div className={c.row}>
+              <h2 className={c.title}>Calories</h2>
+              <strong className={c.selected}>{displayAmount(meanKcal, 0)} kcal avg</strong>
+            </div>
+            <span className={c.small}>
+              {energyDays} {energyDays === 1 ? "day" : "days"} counted · label energy
+            </span>
             <DailyPlot
               {...inspect}
               series={[{ name: "Label energy", unit: "kcal", points: energy, bars: true, energy: true }]}
             />
           </div>
+          {(!energyDays || !proteinDays) && (
+            <p className={c.small}>— No eligible days with complete values for this metric.</p>
+          )}
+          <Link className={c.review} href={"/food?date=" + selected}>
+            {formatFullDate(selected)} · {day?.status ?? "No entries"} ›
+            {day && (
+              <span className={c.small}>
+                {displayAmount(day.knownKcal)} kcal{day.kcal === null ? " (partial)" : ""} ·{" "}
+                {displayAmount(day.knownProtein)} g protein{day.protein === null ? " (partial)" : ""}
+              </span>
+            )}
+          </Link>
           <div className={c.panel}>
             <div className={c.row}>
               <h2 className={c.title}>Macro energy</h2>
@@ -134,19 +181,16 @@ export function NutritionProgress() {
               <p>No food logged this day.</p>
             )}
             <p className={c.small}>
-              Known days in period · Protein {points.length} · Carbs {carbDays} · Fat {fatDays}
+              Known days in period · Protein {proteinDays} · Carbs {carbDays} · Fat {fatDays}
             </p>
             <details>
-              <summary className={c.summary}>Period totals and shares</summary>
+              <summary className={c.summary}>All logged totals and shares</summary>
               <p>
                 {displayAmount(totals.kcal)} kcal · {displayAmount(totals.protein)} g protein ·{" "}
                 {displayAmount(totals.carbs)} g carbs · {displayAmount(totals.fat)} g fat
               </p>
               <MacroShares ring shares={shares} kcal={totals.kcal} />
             </details>
-            <Link className={c.link} href={"/food?date=" + selected}>
-              Review day ›
-            </Link>
           </div>
         </>
       ) : (
@@ -186,6 +230,7 @@ function Comparison({ name, value, previous, unit, detail }: ICompareProps) {
 
 export function Overview() {
   const { params, today, end, set } = usePeriodSearch();
+  const filter = useDayFilter(today, params);
   const weights = useLiveQuery(listWeightEntries, []);
   const sets = useLiveQuery(listSets, []);
   const logs = useLiveQuery(() => db.foodLog.toArray(), []);
@@ -193,7 +238,8 @@ export function Overview() {
   const trainings = useLiveQuery(listTrainings, []);
   const settings = useLiveQuery(getSettings, []);
   useRestoreView(getAppPath(), !!(weights && sets && logs && settings && trainings && exercises));
-  if (!weights || !sets || !logs || !settings || !trainings || !exercises) return <p>Loading periods…</p>;
+  if (!filter || !weights || !sets || !logs || !settings || !trainings || !exercises)
+    return <p>Loading periods…</p>;
   const choice = params.get("period");
   const unit = choice === "month" || choice === "4w" ? choice : "week";
   const from = getReturnPath(params.toString(), "/progress/exercises");
@@ -206,7 +252,7 @@ export function Overview() {
   const previous = calendarBounds(end, today, unit, -1);
   const range = (bounds: typeof current) => formatDateRange(bounds.start, bounds.end, today);
   const summarize = (bounds: typeof current) =>
-    periodOverview(weights, logs, sets, bounds.start, bounds.end, settings.proteinGoal);
+    periodOverview(weights, logs, sets, bounds.start, bounds.end, settings.proteinGoal, filter);
   const a = summarize(current);
   const b = summarize(previous);
   const compare = (key: "meanKcal" | "meanProtein", days: number, old: number) => ({
@@ -244,6 +290,7 @@ export function Overview() {
         label="Compare period"
         onEnd={(date) => set("until", date)}
       />
+      <DayFilter all={filter.all} onChange={(all) => set("days", all ? "all" : null)} />
       <div className={c.panel}>
         <p className={c.small}>
           {current.pending && "Partial period · "}Compared with {range(previous)}
@@ -263,10 +310,11 @@ export function Overview() {
         <Comparison
           name="Mean protein"
           unit="g"
-          {...compare("meanProtein", a.food.points.length, b.food.points.length)}
+          {...compare("meanProtein", a.food.proteinDays, b.food.proteinDays)}
         />
         <p className={c.small}>
-          {a.food.days.length} food days · {a.food.days.length - a.food.points.length} with incomplete protein
+          {a.food.days.length} food days · {a.food.days.filter((d) => d.protein === null).length} with
+          incomplete protein
         </p>
         <Comparison
           name="Training"

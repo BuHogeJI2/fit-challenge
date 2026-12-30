@@ -14,7 +14,7 @@ export interface IDailyPlotProps {
   series: {
     name: string;
     unit: string;
-    points: { date: string; value: number }[];
+    points: { date: string; value: number; striped?: boolean; partial?: boolean }[];
     markers?: boolean;
     bars?: boolean;
     goal?: number | null;

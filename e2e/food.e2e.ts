@@ -104,3 +104,26 @@ test("repeat previews a changed breakfast and reverses the whole copy", async ({
   await expect(repeat).toBeVisible();
   expect(await read()).toEqual(original);
 });
+
+test("marked days stay visible across filters, reload and automatic rollover", async ({ page }) => {
+  await button(page, "Add to Breakfast").click();
+  await button(page, "Add Milk usual portion").click();
+  await expect(page.getByText(/Milk added/)).toBeVisible();
+  await button(page, "Close").click();
+  await button(page, "In progress").click();
+  await page.getByRole("button", { name: /^Incomplete/ }).click();
+  await button(page, "Done").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.clock.setFixedTime(new Date(2026, 11, 31, 9));
+  await page.goto("/#/progress/nutrition?range=1W");
+  await page.reload();
+  await expect(page.getByText("— g avg")).toBeVisible();
+  await expect(page.getByText(/30.12.2026 · Incomplete/)).toBeVisible();
+  await button(page, "All logged").click();
+  await expect(page.getByText("6.4 g avg")).toBeVisible();
+  await page.getByText(/30.12.2026 · Incomplete/).click();
+  await button(page, "Incomplete").click();
+  await page.getByRole("button", { name: /^Automatic/ }).click();
+  await button(page, "Done").click();
+  await expect(button(page, "Included")).toBeVisible();
+});

@@ -256,3 +256,9 @@ Not planned yet. Collected so they are not lost.
 - Multiple users, social features, sharing.
 - Additional languages.
 - A server or API of our own.
+
+Full days excludes today and manually marked dates. A logged day counts
+automatically after local midnight unless marked Incomplete in Food.
+All logged includes those dates. Both filters keep the same observations
+and scales. A missing label excludes only that nutrient from its mean
+and goal count. Known subtotals stay visible as partial values. Zero counts.

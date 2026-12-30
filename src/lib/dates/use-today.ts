@@ -14,11 +14,18 @@ export const useToday = () => {
       }
     };
 
-    const intervalId = window.setInterval(refresh, REFRESH_INTERVAL_MS);
+    let timer: number;
+    function schedule() {
+      refresh();
+      const now = new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = window.setTimeout(schedule, Math.min(REFRESH_INTERVAL_MS, midnight.getTime() - now.getTime()));
+    }
+    schedule();
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      window.clearInterval(intervalId);
+      window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);

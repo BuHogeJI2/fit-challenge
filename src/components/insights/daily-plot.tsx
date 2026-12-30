@@ -1,11 +1,6 @@
+import { useId } from "react";
 import type { PointerEvent } from "react";
-import {
-  addDays,
-  differenceInDays,
-  formatFullDate,
-  formatWeekdayShort,
-  formatShortDate,
-} from "../../lib/dates";
+import { addDays, differenceInDays, formatFullDate, formatShortDate } from "../../lib/dates";
 import { displayAmount } from "../../lib/nutrition/nutrients";
 import { dateTicks } from "../../lib/stats/trend";
 import { insightsClasses as c } from "./insights.styles";
@@ -13,6 +8,7 @@ import type { IDailyPlotProps } from "./insights.types";
 
 const width = 300;
 export function DailyPlot({ start, end, selected, onSelect, series }: IDailyPlotProps) {
+  const pattern = useId();
   const span = differenceInDays(end, start);
   const index = differenceInDays(selected, start);
   const x = (day: number) => ((day + 0.5) * width) / (span + 1);
@@ -29,7 +25,7 @@ export function DailyPlot({ start, end, selected, onSelect, series }: IDailyPlot
   const rows = series.map((item) => {
     const point = item.points.find((p) => p.date === selected);
     const unit = item.markers && point?.value === 1 ? "session" : item.unit;
-    const value = point ? displayAmount(point.value) + " " + unit : "—";
+    const value = point ? displayAmount(point.value) + " " + unit + (point.partial ? " partial" : "") : "—";
     return { ...item, value };
   });
   const readout = [formatFullDate(selected), ...rows.map((row) => row.name + " " + row.value)].join(" · ");
@@ -62,7 +58,7 @@ export function DailyPlot({ start, end, selected, onSelect, series }: IDailyPlot
       }}
     >
       {rows.map(({ name, value, points, goal, bars, energy, markers }) => {
-        const height = bars ? 80 : markers ? 18 : 40;
+        const height = bars ? 60 : markers ? 18 : 40;
         const min = bars || !points.length ? 0 : points.reduce((lo, p) => Math.min(lo, p.value), Infinity);
         const max = points.reduce((hi, p) => Math.max(hi, p.value), goal ?? 0);
         const y = (v: number) =>
@@ -84,11 +80,24 @@ export function DailyPlot({ start, end, selected, onSelect, series }: IDailyPlot
           .join(" ");
         return (
           <div key={name}>
-            <div className={c.row}>
-              <span>{bars ? formatFullDate(selected) : name}</span>
-              <strong>{value}</strong>
-            </div>
+            {!bars && (
+              <div className={c.row}>
+                <span>{name}</span>
+                <strong>{value}</strong>
+              </div>
+            )}
             <svg aria-hidden className={energy ? c.energy : c.bars} viewBox={`0 -2 300 ${height + 6}`}>
+              <defs>
+                <pattern
+                  id={pattern + name.replaceAll(" ", "")}
+                  patternUnits="userSpaceOnUse"
+                  width="5"
+                  height="5"
+                  patternTransform="rotate(45)"
+                >
+                  <rect width="2.5" height="5" fill="currentColor" />
+                </pattern>
+              </defs>
               <line x1={x(index)} x2={x(index)} y2={height} className={c.guide} />
               {!bars && !markers && <path d={path} fill="none" stroke="currentColor" strokeWidth="1.8" />}
               {coords.map((point) =>
@@ -100,7 +109,9 @@ export function DailyPlot({ start, end, selected, onSelect, series }: IDailyPlot
                     width={size}
                     height={height - point.y}
                     rx={Math.min(3, size / 3)}
-                    fill="currentColor"
+                    fill={point.striped ? "url(#" + pattern + name.replaceAll(" ", "") + ")" : "currentColor"}
+                    stroke={point.partial ? "currentColor" : "none"}
+                    strokeDasharray="2 2"
                     opacity={point.date === selected ? 1 : 0.72}
                   />
                 ) : (
@@ -127,7 +138,7 @@ export function DailyPlot({ start, end, selected, onSelect, series }: IDailyPlot
             textAnchor="middle"
             x={Math.max(17, Math.min(width - 17, x(differenceInDays(date, start))))}
           >
-            {span === 6 ? formatWeekdayShort(date) : formatShortDate(date)}
+            {formatShortDate(date)}
           </text>
         ))}
       </svg>
