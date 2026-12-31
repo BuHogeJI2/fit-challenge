@@ -1,5 +1,8 @@
 export interface IStepperProps {
   label: string;
+  hideLabel?: boolean;
+  approximate?: boolean;
+  adjustments?: { increase?: () => void; decrease?: () => void };
   value: string;
   onValue: (text: string) => void;
   onCommit?: (text: string) => void;

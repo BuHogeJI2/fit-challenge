@@ -25,3 +25,18 @@ it("scales a cooked batch by measured yield", () => {
   expect(measuredNutrition(meal, measure(300, "g", "g")).kcal).toBe(450);
   expect(() => cookedNutrition(parts, 0)).toThrow();
 });
+
+import { setResolved, stepPortion, quickAmounts, typePortion } from "../lib/nutrition/portion-value";
+
+it("steps from exact values and never selects a rounded equivalent", () => {
+  const value = setResolved({ text: "", resolved: null, factor: 55, basis: "g", unit: "pc" }, 100);
+  expect(value.text).toBe("1.82");
+  expect(quickAmounts(value, 110)).toEqual([27.5, 55, 110, 165]);
+  expect(stepPortion(stepPortion(value, 1)!, -1)).toEqual(value);
+  expect(stepPortion(typePortion(value, "0,5"), -1)).toBeNull();
+  expect(typePortion(value, "1,82").resolved).toBeCloseTo(100.1);
+  expect(typePortion(value, "0,").resolved).toBeNull();
+  const milk = setResolved({ ...value, unit: "ml", basis: "ml", factor: null }, 200);
+  expect(stepPortion(milk, 1)?.resolved).toBe(210);
+  expect(quickAmounts(milk, 200)).toEqual([100, 200, 250, 500]);
+});

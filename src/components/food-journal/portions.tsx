@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { measure } from "../../lib/nutrition/units";
-import { servingText } from "../../lib/nutrition/serving";
-import { parseDecimal } from "../../lib/numbers";
+import { applyPortion, portionValue } from "../../lib/nutrition/portion-value";
+import { servingText, usualIngredient } from "../../lib/nutrition/serving";
+import { PortionControl } from "./portion-control";
 import { displayAmount, sumPortions, validGrams } from "../../lib/nutrition/nutrients";
 import { sections } from "../../lib/nutrition/entry";
-import { Button, Field, Stepper } from "../ui";
+import { Button, Field } from "../ui";
 import { foodJournalClasses as c } from "./food-journal.styles";
 import type { IPortionsProps } from "./food-journal.types";
 
@@ -12,29 +12,19 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
   const [date, setDate] = useState(rows[0].date);
   const [section, choose] = useState(rows[0].section);
   const [custom, setCustom] = useState(sections.includes(section) ? "" : section);
-  const [portions, setPortions] = useState(rows.map((row) => String(row.measurement?.amount ?? row.grams)));
-  const [units, setUnits] = useState(rows.map((row) => row.measurement?.unit === "pc"));
+  const [portions, setPortions] = useState(() =>
+    rows.map((row) =>
+      portionValue(
+        row,
+        foods.find((f) => f.id === row.ref),
+      ),
+    ),
+  );
   const [omitted, exclude] = useState(new Set<string>());
-  const factor = (index: number) => {
-    const row = rows[index];
-    return row.measurement?.unit === "pc"
-      ? row.measurement.factor
-      : foods.find((f) => f.id === row.ref)?.gramsPerUnit;
-  };
   const chosen = sections.includes(section) ? section : custom.trim();
   const result = rows.map((row, i) => {
-    const food = foods.find((item) => item.id === row.ref);
-    const raw = parseDecimal(portions[i]);
-    const basis = row.measurement?.basis ?? food?.basis ?? "g";
-    if (
-      row.grams > 0 &&
-      raw === (row.measurement?.amount ?? row.grams) &&
-      units[i] === (row.measurement?.unit === "pc")
-    )
-      return { ...row, date, section: chosen };
     try {
-      const measurement = measure(raw ?? 0, units[i] ? "pc" : basis, basis, factor(i));
-      return { ...row, grams: measurement.resolved, measurement, date, section: chosen };
+      return { ...applyPortion(row, portions[i]), date, section: chosen };
     } catch {
       return { ...row, grams: 0, date, section: chosen };
     }
@@ -82,13 +72,12 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
       )}
       {rows.map((row, index) => {
         const food = foods.find((item) => item.id === row.ref);
-        const basis = row.measurement?.basis ?? food?.basis ?? "g";
-        const conversion = factor(index);
-        const change = (value: string) => setPortions(portions.map((v, i) => (i === index ? value : v)));
+        const value = portions[index];
         return (
           <div key={row.id} className={c.stack}>
             <div className={c.row}>
-              <strong>{row.name}</strong>
+              <strong className={c.title}>{row.name}</strong>
+              {food?.usual && <span className={c.small}>Usual · {servingText(usualIngredient(food))}</span>}
               {rows.length > 1 && (
                 <label>
                   <input
@@ -107,48 +96,18 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
             </div>
             {!omitted.has(row.id) && (
               <>
-                <Stepper
-                  label="Portion"
-                  value={portions[index]}
-                  precision={3}
-                  min={0.01}
-                  unit={units[index] ? food?.unit || "pc" : basis}
-                  step={units[index] ? 0.5 : 5}
-                  onValue={change}
+                <span className={c.small}>
+                  {displayAmount(row.snapshot.kcal)} kcal per 100 {value.basis}
+                </span>
+                <PortionControl
+                  value={value}
+                  usual={food?.usual}
+                  disabled={busy}
+                  change={(next) => setPortions(portions.map((v, i) => (i === index ? next : v)))}
                 />
-                {units[index] && result[index].grams > 0 && (
-                  <p className={c.small}>
-                    {servingText(result[index])} · 1 piece = {conversion} {basis}
-                  </p>
+                {edit && value.resolved !== row.grams && (
+                  <span className={c.equivalent}>Was {servingText(row)}</span>
                 )}
-                <div className={c.choices}>
-                  {[...new Set([row.grams, 100, 150, 200, food?.usual])].map((g) =>
-                    g ? (
-                      <Button
-                        key={g}
-                        size="sm"
-                        variant="soft"
-                        onClick={() => change(String(g / (units[index] && conversion ? conversion : 1)))}
-                      >
-                        {displayAmount(g, 2)} {basis}
-                      </Button>
-                    ) : null,
-                  )}
-                  {conversion && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        const amount = parseDecimal(portions[index]);
-                        if (amount && amount > 0)
-                          change(String(units[index] ? amount * conversion : amount / conversion));
-                        setUnits(units.map((flag, i) => (i === index ? !flag : flag)));
-                      }}
-                    >
-                      Use {units[index] ? basis : food?.unit || "pieces"}
-                    </Button>
-                  )}
-                </div>
               </>
             )}
           </div>
@@ -156,10 +115,12 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
       })}
       {values && (
         <div className={c.panel}>
-          <strong>{displayAmount(values.kcal)} kcal</strong>
+          <div className={c.row}>
+            <strong className={c.metric}>{displayAmount(values.kcal)} kcal</strong>
+            <strong className={c.section}>{displayAmount(values.protein)} g protein</strong>
+          </div>
           <span>
-            {displayAmount(values.protein)} g protein · {displayAmount(values.carbs)} g carbs ·{" "}
-            {displayAmount(values.fat)} g fat
+            {displayAmount(values.carbs)} g carbs · {displayAmount(values.fat)} g fat
           </span>
           {Object.values(values).includes(null) && <span className={c.small}>— missing nutrients</span>}
         </div>

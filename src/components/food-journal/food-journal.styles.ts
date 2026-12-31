@@ -78,6 +78,9 @@ export const foodJournalClasses = {
   log: clsx("flex flex-wrap justify-between border-t border-rule"),
   line: clsx("flex min-h-11 w-full items-center justify-between gap-3 text-left"),
   selector: clsx("min-h-11 w-full rounded-lg border border-rule-strong bg-ground-raised p-2 text-base"),
+  amounts: clsx("flex flex-wrap gap-1.5"),
+  preset: clsx("min-h-11 min-w-11 flex-1 wrap-anywhere rounded-xl border border-transparent bg-ground-sunken px-1 text-sm font-semibold tabular-nums aria-pressed:border-accent aria-pressed:bg-tint aria-pressed:text-accent"),
+  equivalent: clsx("text-right text-xs text-muted"),
   choices: clsx("flex flex-wrap gap-2"),
   detail: clsx("block text-xs text-muted"),
   pick: clsx(

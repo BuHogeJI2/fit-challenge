@@ -8,14 +8,14 @@ export function servingText(row: Pick<TIngredient, "measurement" | "grams">) {
   const m = row.measurement;
   const resolved = displayAmount(row.grams, 3) + " " + (m?.basis ?? "g");
   return m?.unit === "pc"
-    ? displayAmount(m.amount, 3) + (m.amount === 1 ? " pc" : " pcs") + " · " + resolved
+    ? (Number(m.amount.toFixed(2)) === m.amount ? "" : "≈ ") + displayAmount(m.amount, 2) + (m.amount === 1 ? " pc" : " pcs") + " · " + resolved
     : resolved;
 }
 export function usualIngredient(food: TFood) {
   const grams = food.usual ?? 100;
   const basis = food.basis ?? "g";
   const factor = food.usualUnit === "pc" && food.gramsPerUnit;
-  const measurement = factor ? measure(grams / factor, "pc", basis, factor) : measure(grams, basis, basis);
+  const measurement = factor ? { ...measure(grams / factor, "pc", basis, factor), resolved: grams } : measure(grams, basis, basis);
   return { ref: food.id, grams: measurement.resolved, measurement };
 }
 

@@ -41,7 +41,8 @@ function quantity(row: Record<string, unknown>) {
     return false;
   try {
     const actual = measure(m.amount, m.unit === "pc" ? "pc" : m.basis, m.basis, m.factor);
-    return m.resolved === row.grams && actual.resolved === m.resolved && actual.factor === m.factor;
+    return m.resolved === row.grams && actual.factor === m.factor &&
+      (actual.resolved === m.resolved || (m.unit === "pc" && m.amount === row.grams / m.factor));
   } catch {
     return false;
   }

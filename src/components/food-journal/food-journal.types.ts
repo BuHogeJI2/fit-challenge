@@ -1,4 +1,4 @@
-import type { TFood, TFoodEntry, TIngredient } from "../../lib/nutrition/food.types";
+import type { TPortionValue, TFood, TFoodEntry, TIngredient } from "../../lib/nutrition/food.types";
 
 export interface IFoodSummaryProps {
   date: string;
@@ -35,6 +35,16 @@ export interface IIngredientProps {
   text?: string;
   update: (part: TIngredient, value: string) => void;
   remove: () => void;
+}
+
+export interface IPortionControlProps {
+  value: TPortionValue;
+  change: (value: TPortionValue) => void;
+  usual?: number | null;
+  label?: string;
+  compact?: boolean;
+  expanded?: boolean;
+  disabled?: boolean;
 }
 
 export interface IPortionsProps {

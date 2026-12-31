@@ -35,3 +35,7 @@ Food pairs calories and protein above the goal and macro bars. Keep gram
 labels visible and place the macro formula and percentages behind the info
 button. Each meal has a subtotal, menu and add target. A row opens its
 editor. Swipe left for Repeat and Delete or use the same actions in the editor.
+
+Portion controls show the active unit outside the editable number.
+Use ≈ for rounded equivalents and a maximum of two decimal places.
+Steps and presets use the selected unit. Highlight an exact match only.

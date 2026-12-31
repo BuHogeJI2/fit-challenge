@@ -184,3 +184,31 @@ test("one editor reviews linked dates, saves once and restores the original afte
   await button(page, "Journal").click();
   await expect(page.getByText("672 kcal", { exact: true })).toBeVisible();
 });
+
+test("unit changes preserve the resolved amount through steps, blur and reload", async ({ page }) => {
+  await button(page, "Add to Breakfast").click();
+  await page.getByRole("button", { name: /^Eggs/ }).first().click();
+  await button(page, "Grams").click();
+  await button(page, "100").click();
+  const field = page.getByLabel("Portion", { exact: true });
+  for (let i = 0; i < 10; i++) {
+    await button(page, "Pieces").click();
+    await expect(field).toHaveValue("1.82");
+    await field.focus();
+    await field.blur();
+    await button(page, "Grams").click();
+    await expect(field).toHaveValue("100");
+  }
+  await button(page, "Pieces").click();
+  await button(page, "Increase Portion").click();
+  await expect(field).toHaveValue("2.32");
+  await expect(page.getByText(/127.5 g ·/)).toBeVisible();
+  await button(page, "Decrease Portion").click();
+  await expect(page.getByText("140 kcal", { exact: true })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Add to Breakfast", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: /^Eggs/ }).first().click();
+  await button(page, "Grams").click();
+  await expect(field).toHaveValue("100");
+});

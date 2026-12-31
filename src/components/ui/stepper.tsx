@@ -6,6 +6,9 @@ import type { IStepperProps } from "./stepper.types";
 
 export function Stepper({
   label,
+  hideLabel,
+  approximate,
+  adjustments,
   value,
   onValue,
   onCommit,
@@ -29,22 +32,23 @@ export function Stepper({
   };
   return (
     <div className={c.row}>
-      <label htmlFor={id} className={c.label}>
+      <label htmlFor={id} className={hideLabel ? c.hidden : c.label}>
         {label}
       </label>
       <div className={c.control}>
         <button
           type="button"
           className={c.step}
-          disabled={disabled}
+          disabled={disabled || (!!adjustments && !adjustments.decrease)}
           aria-label={`Decrease ${label}`}
-          onClick={() => adjust(-1)}
+          onClick={adjustments?.decrease ?? (() => adjust(-1))}
         >
           <Icon name="Minus" />
         </button>
+        {approximate && <span className={c.unit}>≈</span>}
         <input
           id={id}
-          className={c.input}
+          className={adjustments ? c.compact : c.input}
           inputMode={precision ? "decimal" : "numeric"}
           value={value}
           placeholder={placeholder}
@@ -68,9 +72,9 @@ export function Stepper({
         <button
           type="button"
           className={c.step}
-          disabled={disabled}
+          disabled={disabled || (!!adjustments && !adjustments.increase)}
           aria-label={`Increase ${label}`}
-          onClick={() => adjust(1)}
+          onClick={adjustments?.increase ?? (() => adjust(1))}
         >
           <Icon name="Plus" />
         </button>
