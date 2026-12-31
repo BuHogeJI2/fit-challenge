@@ -1,4 +1,7 @@
+import { useState } from "react";
+import { Sheet } from "../ui";
 import { Loading } from "../ui/loading";
+import { useProgressRange } from "../../lib/stats/use-progress-range";
 import { Icon } from "../ui/icon";
 import { DailyPlot } from "./daily-plot";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -28,7 +31,7 @@ import {
   periodOverview,
   breakdown,
 } from "../../lib/stats/overview";
-import { periods, startOfPeriod, readPeriod } from "../../lib/stats/trend";
+import { periods, startOfPeriod } from "../../lib/stats/trend";
 import { MacroShares } from "../food-journal";
 import { Button, SegmentedControl } from "../ui";
 import { Range, PeriodNav } from "../charts/trend";
@@ -76,9 +79,11 @@ function DayFilter({ all, onChange }: { all: boolean; onChange: (all: boolean) =
 export function NutritionProgress() {
   const { params, today, end, set } = usePeriodSearch();
   const filter = useDayFilter(today, params);
-  const period = readPeriod(params.get("range"));
+  const { period, selectRange, error, settings } = useProgressRange("nutritionRange", params, (value) =>
+    set("range", value),
+  );
+  const [info, explain] = useState(false);
   const logs = useLiveQuery(() => db.foodLog.orderBy("date").toArray(), []);
-  const settings = useLiveQuery(getSettings, []);
   useRestoreView(getAppPath(), !!logs && !!settings);
   if (!filter || !logs || !settings) return <Loading label="nutrition progress" />;
   const start = startOfPeriod(period, end, logs[0]?.date ?? end);
@@ -98,13 +103,23 @@ export function NutritionProgress() {
     reached,
     coverage,
   } = nutritionPeriod(logs, target, start, end, filter);
+  const included = days.filter((d) => d.eligible).length;
+  const counts = [
+    [included, included === 1 ? "day included" : "days included"],
+    [days.filter((d) => d.status === "Incomplete").length, "marked"],
+    [days.filter((d) => d.status === "In progress").length, "in progress"],
+    [coverage - days.length, "empty"],
+  ]
+    .filter(([n]) => n)
+    .map(([count, label]) => count + " " + label);
   const span = periods[period];
   const selected = selectedDay(params, start, end, days.at(-1)?.date ?? end);
   const day = days.find((d) => d.date === selected);
   const inspect = { start, end, selected, onSelect: (date: string) => set("selected", date) };
   return (
     <section className={c.nutrition}>
-      <Range value={period} onChange={(value) => set("range", value)} />
+      <Range value={period} onChange={selectRange} />
+      {error && <p role="alert">{error}</p>}
       <PeriodNav
         label="Period end"
         start={start}
@@ -115,13 +130,25 @@ export function NutritionProgress() {
         onEnd={(date) => set("until", date)}
       />
       <DayFilter all={filter.all} onChange={(all) => set("days", all ? "all" : null)} />
-      <div className={c.small}>
-        {days.filter((d) => d.status === "Included").length} full ·{" "}
-        {days.filter((d) => d.status === "Incomplete").length} marked ·{" "}
-        {days.filter((d) => d.status === "In progress").length} in progress · {coverage - days.length} empty
-        <br />
-        Past logs count unless marked. Stripes {filter.all ? "included" : "excluded"}.
+      <div className={c.row}>
+        <span className={c.small}>{counts.join(" · ")}</span>
+        <Button variant="quiet" aria-label="Which days count" onClick={() => explain(true)}>
+          ⓘ
+        </Button>
       </div>
+      <Sheet open={info} title="Which days count" onClose={() => explain(false)}>
+        <strong>{counts.join(" · ")}</strong>
+        <p>
+          Full days counts past logs unless marked Incomplete. Today stays in progress. All logged includes
+          both.
+        </p>
+        <p>Striped days are {filter.all ? "included" : "excluded"}. Empty days never count.</p>
+        <p>
+          Known calories on {energyDays} days · protein on {proteinDays} days. Each average includes known
+          zeros and skips missing values.
+        </p>
+        <Button onClick={() => explain(false)}>Done</Button>
+      </Sheet>
       {days.length ? (
         <>
           <div className={c.nutrient}>
@@ -160,6 +187,7 @@ export function NutritionProgress() {
           {(!energyDays || !proteinDays) && (
             <p className={c.small}>— No eligible days with complete values for this metric.</p>
           )}
+          <span className={c.small}>Striped days {filter.all ? "included" : "excluded"}</span>
           <Link className={c.review} href={"/food?date=" + selected}>
             {formatFullDate(selected)} · {day?.status ?? "No entries"} <Icon name="Right" />
             {day && (

@@ -1,28 +1,31 @@
+import { useProgressRange } from "../../lib/stats/use-progress-range";
 import { Icon } from "../ui/icon";
 import { Link } from "wouter";
 import { formatDateInContext, addDays, parseDateKey } from "../../lib/dates";
 import { appHref, getAppPath, navigateApp, useAppSearch } from "../../lib/navigation";
 import { formatDuration } from "../../lib/numbers";
 import { exerciseRecords } from "../../lib/stats/records";
-import { periods, readPeriod, startOfPeriod } from "../../lib/stats/trend";
+import { periods, startOfPeriod } from "../../lib/stats/trend";
 import { PeriodNav, Range, Trend } from "../charts/trend";
 import { exerciseProgressClasses as c } from "./exercise-progress.styles";
 import type { IExerciseProgressProps } from "./exercise-progress.types";
 
 export function ExerciseProgress({ exercise, sets, today, trainings }: IExerciseProgressProps) {
   const params = new URLSearchParams(useAppSearch());
-  const period = readPeriod(params.get("range"), "3M");
+  const update = (key: string, value: string) => {
+    params.delete("selected");
+    params.set(key, value);
+    navigateApp(appHref(getAppPath().split("?")[0], Object.fromEntries(params)), { replace: true });
+  };
+  const { period, selectRange, error } = useProgressRange("exerciseRange", params, (value) =>
+    update("range", value),
+  );
   const span = periods[period];
   const picked = params.get("selected");
   const rawEnd = params.get("until");
   const end = rawEnd && parseDateKey(rawEnd) && rawEnd <= today ? rawEnd : today;
   const first = sets.reduce((date, row) => (row.date < date ? row.date : date), end);
   const start = startOfPeriod(period, end, first);
-  const update = (key: string, value: string) => {
-    params.delete("selected");
-    params.set(key, value);
-    navigateApp(appHref(getAppPath().split("?")[0], Object.fromEntries(params)), { replace: true });
-  };
   const { metric } = exercise;
   const activity = metric === "session";
   const monthly = params.get("bucket") === "month";
@@ -89,7 +92,8 @@ export function ExerciseProgress({ exercise, sets, today, trainings }: IExercise
           </select>
         )}
       </div>
-      <Range value={period} onChange={(value) => update("range", value)} />
+      <Range value={period} onChange={selectRange} />
+      {error && <p role="alert">{error}</p>}
       <PeriodNav
         start={start}
         end={end}

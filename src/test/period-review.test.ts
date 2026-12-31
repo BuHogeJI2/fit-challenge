@@ -144,3 +144,18 @@ it("separates eligibility, known totals, and plotted observations", () => {
     reached: null,
   });
 });
+
+it("keeps the week and scales while changing the days in the averages", () => {
+  const rows = [food(60, "2026-12-29"), food(31.6, "2026-12-30"), food(19.6, "2026-12-31")];
+  rows.forEach((row, i) => { row.snapshot.kcal = [672, 374, 254][i]; });
+  const result = (all: boolean) => nutritionPeriod(rows, null, "2026-12-25", "2026-12-31", {
+    today: "2026-12-31", incomplete: new Set<string>(), all,
+  });
+  const full = result(false), logged = result(true);
+  expect(full.meanKcal).toBe(523);
+  expect(full.meanProtein).toBeCloseTo(45.8);
+  expect(Math.round(logged.meanKcal!)).toBe(433);
+  expect(logged.meanProtein!.toFixed(1)).toBe("37.1");
+  expect(logged.energy).toEqual(full.energy);
+  expect(logged.points).toEqual(full.points);
+});

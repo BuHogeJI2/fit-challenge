@@ -1,15 +1,18 @@
+import { useProgressRange } from "../../lib/stats/use-progress-range";
 import { Icon } from "../ui/icon";
 import { useState } from "react";
 import { addDays, formatDateInContext, parseDateKey } from "../../lib/dates";
 import { formatSignedWeightValue, formatWeightValue } from "../../lib/numbers";
-import { periods, readPeriod, weightTrend } from "../../lib/stats/trend";
+import { periods, weightTrend } from "../../lib/stats/trend";
 import { PeriodNav, Range, Trend } from "../charts/trend";
 import { Button } from "../ui";
 import { weightTrendClasses as c } from "./weight-trend.styles";
 import type { IWeightTrendProps } from "./weight-trend.types";
 
 export function WeightTrend({ entries, today, goal, params, update, edit, log }: IWeightTrendProps) {
-  const period = readPeriod(params.get("range"));
+  const { period, selectRange, error } = useProgressRange("weightRange", params, (range) =>
+    update({ range }),
+  );
   const span = periods[period];
   const until = params.get("until");
   const end = until && parseDateKey(until) && until <= today ? until : today;
@@ -35,7 +38,8 @@ export function WeightTrend({ entries, today, goal, params, update, edit, log }:
         <p className={c.change}>
           {change == null ? "—" : formatSignedWeightValue(change) + " kg"} · Period change
         </p>
-        <Range value={period} onChange={(range) => update({ range })} />
+        <Range value={period} onChange={selectRange} />
+        {error && <p role="alert">{error}</p>}
         <PeriodNav
           start={start}
           end={end}

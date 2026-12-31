@@ -267,3 +267,10 @@ automatically after local midnight unless marked Incomplete in Food.
 All logged includes those dates. Both filters keep the same observations
 and scales. A missing label excludes only that nutrient from its mean
 and goal count. Known subtotals stay visible as partial values. Zero counts.
+
+## Progress ranges
+
+Nutrition starts at one week, Weight at one month and Exercises at three
+months. Each remembers its last selection on the device. A range in a
+link overrides the saved value for that view. Both nutrition charts share
+the day cursor and filter. Stripes identify partial days in both modes.

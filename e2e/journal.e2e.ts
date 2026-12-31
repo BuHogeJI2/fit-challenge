@@ -699,3 +699,24 @@ test("a newly created product stays searchable after changing the selection", as
   await expect(sheet).toHaveCount(0);
   await expect(button(page, "Add to Breakfast")).toBeFocused();
 });
+
+test("progress ranges persist independently with explicit links taking precedence", async ({page}) => {
+  const tabs = [
+    ["weight","1M","3M"],
+    ["exercises/x0","3M","1W"],
+    ["progress/nutrition","1W","1M"],
+  ];
+  for (const [tab,initial,next] of tabs) {
+    await page.goto("/#/" + tab);
+    await expect(button(page, initial)).toHaveAttribute("aria-pressed","true");
+    await button(page, next).click();
+    await expect(button(page, next)).toHaveAttribute("aria-pressed","true");
+  }
+  for (const [tab,,next] of tabs) {
+    await page.goto("/#/" + tab);
+    await page.reload();
+    await expect(button(page, next)).toHaveAttribute("aria-pressed","true");
+  }
+  await page.goto("/#/progress/nutrition?range=All");
+  await expect(button(page,"All")).toHaveAttribute("aria-pressed","true");
+});
