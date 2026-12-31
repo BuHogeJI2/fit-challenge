@@ -1,3 +1,4 @@
+import { formatFullDate } from "../../lib/dates";
 import { Loading } from "../ui/loading";
 import { knownAmount } from "../../lib/nutrition/day-status";
 import { useState } from "react";
@@ -40,18 +41,7 @@ export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
               <strong className={c.metric}>{reading("kcal")} kcal</strong>
             </div>
             <div className={c.right}>
-              <span className={c.detail}>
-                Protein
-                {!compact && (
-                  <button
-                    className={c.explain}
-                    aria-label="How macro energy is calculated"
-                    onClick={() => show(true)}
-                  >
-                    ⓘ
-                  </button>
-                )}
-              </span>
+              <span className={c.detail}>Protein</span>
               <strong className={c.total}>
                 {reading("protein")}
                 {goal ? " / " + goal : ""} g
@@ -72,15 +62,56 @@ export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
           {Object.values(values).includes(null) && <p className={c.small}>* Partial total · — unknown</p>}
           {!compact && (
             <>
-              {shares && <MacroBar shares={shares} />}
-              <div className={c.row}>
-                <span className={c.proteinLabel}>P {reading("protein")} g</span>
-                <span className={c.carbsLabel}>C {displayAmount(values.carbs)} g</span>
-                <span className={c.fatLabel}>F {displayAmount(values.fat)} g</span>
-              </div>
-              {!shares && <p className={c.small}>Split needs complete macros and positive energy.</p>}
+              <button
+                type="button"
+                className={c.macroAction}
+                aria-label="How macro energy is calculated"
+                aria-haspopup="dialog"
+                onClick={() => show(true)}
+              >
+                {shares && <MacroBar shares={shares} />}
+                <span className={c.row}>
+                  <span className={c.proteinLabel}>P {reading("protein")} g</span>
+                  <span className={c.carbsLabel}>C {displayAmount(values.carbs)} g</span>
+                  <span className={c.fatLabel}>F {displayAmount(values.fat)} g</span>
+                  <span aria-hidden>ⓘ</span>
+                </span>
+              </button>
               <Sheet open={info} title="Macro energy" onClose={() => show(false)}>
-                <MacroShares shares={shares} kcal={values.kcal} />
+                <div className={c.row}>
+                  <strong>{formatFullDate(date)}</strong>
+                  <strong>{reading("kcal")} kcal</strong>
+                </div>
+                {shares ? (
+                  <MacroBar shares={shares} />
+                ) : (
+                  <p>
+                    {[values.protein, values.carbs, values.fat].includes(null)
+                      ? "The split needs all three macros. Missing amounts are shown as —."
+                      : "The split is unavailable because macro energy is zero."}
+                  </p>
+                )}
+                <div>
+                  {(["protein", "carbs", "fat"] as const).map((key, index) => (
+                    <div className={c.macroRow} key={key}>
+                      <span className={[c.proteinLabel, c.carbsLabel, c.fatLabel][index]}>
+                        {["Protein", "Carbs", "Fat"][index]}
+                      </span>
+                      <span>{displayAmount(values[key])} g</span>
+                      <strong>{shares ? displayAmount(shares[key]) + "%" : "—"}</strong>
+                    </div>
+                  ))}
+                </div>
+                <div className={c.ingredient}>
+                  <strong>How the split is calculated</strong>
+                  <p className={c.small}>
+                    Protein and carbs supply 4 kcal/g each, fat 9 kcal/g. Percentages use their combined
+                    energy. Daily calories use food labels.
+                  </p>
+                </div>
+                <Button variant="outline" onClick={() => show(false)}>
+                  Done
+                </Button>
               </Sheet>
             </>
           )}

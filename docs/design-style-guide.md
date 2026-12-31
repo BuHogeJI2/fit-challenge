@@ -32,8 +32,8 @@ its labels. Verify the status bar and home indicator in an installed iOS
 build before release. Browser emulation cannot confirm system chrome.
 
 Food pairs calories and protein above the goal and macro bars. Keep gram
-labels visible and place the macro formula and percentages behind the info
-button. Each meal has a subtotal, menu and add target. A row opens its
+labels visible and use the macro bar and round legend markers as one button
+that opens the date, grams, energy shares and calculation method. Each meal has a subtotal, menu and add target. A row opens its
 editor. Swipe left for Repeat and Delete or use the same actions in the editor.
 
 Portion controls show the active unit outside the editable number.

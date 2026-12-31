@@ -298,3 +298,18 @@ test("undoing a source keeps unsaved fields, even incomplete input", async ({ pa
   await button(page, "Cancel").click();
   await expect(page.getByText("672 kcal", { exact: true })).toBeVisible();
 });
+
+test("the entire macro legend opens the selected day and keeps label calories", async ({page}) => {
+  await button(page, "Add to Breakfast").click();
+  for (const food of ["Milk", "Eggs", "Yogurt"]) {
+    await button(page, "Add " + food + " usual portion").click();
+    await expect(button(page, "Undo")).toBeEnabled();
+  }
+  await button(page, "Close").click();
+  await page.getByText("C 21.4 g", { exact:true }).click();
+  const sheet = page.getByRole("dialog");
+  for (const value of ["30.12.2026", "374 kcal", "33.8%", "22.9%", "43.3%"])
+    await expect(sheet.getByText(value, { exact:true })).toBeVisible();
+  await button(page, "Done").click();
+  await expect(button(page, "How macro energy is calculated")).toBeFocused();
+});
