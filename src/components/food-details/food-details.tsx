@@ -1,10 +1,10 @@
 import { Icon } from "../ui/icon";
-import { formatFullDate, getDateKey } from "../../lib/dates";
+import { formatFullDate } from "../../lib/dates";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useState } from "react";
+
 import { db } from "../../lib/db";
-import { ChangedPortions } from "./correction";
-import { listCorrections, undoCorrection } from "../../lib/db/corrections.repo";
+
+import { listCorrections } from "../../lib/db/corrections.repo";
 import { displayAmount, nutrientKeys } from "../../lib/nutrition/nutrients";
 import { servingText, foodTitle, servingSummary } from "../../lib/nutrition/serving";
 
@@ -12,35 +12,12 @@ import { Button } from "../ui";
 import { foodJournalClasses as c } from "../food-journal/food-journal.styles";
 import type { IDetails } from "./food-details.types";
 
-export function FoodDetails({
-  food,
-  foods,
-  edit,
-  add,
-  archive,
-  pin,
-  duplicate,
-  back,
-  generation,
-  notice: initial,
-}: IDetails) {
-  const [notice, notify] = useState(initial);
+export function FoodDetails({ food, foods, edit, add, archive, pin, duplicate, back, history }: IDetails) {
   const logs = useLiveQuery(() => db.foodLog.where("ref").equals(food.id).toArray(), [food.id]);
   const changes = useLiveQuery(() => listCorrections(food.id), [food.id]);
   const summary = servingSummary(food, foods);
   const basis = food.basis ?? "g";
 
-  async function undo(id: string) {
-    try {
-      notify(
-        (await undoCorrection(id, generation))
-          ? "Previous values restored."
-          : "Entries changed. Undo unavailable.",
-      );
-    } catch {
-      notify("Could not undo. Try again.");
-    }
-  }
   return (
     <div className={c.stack}>
       <div className={c.row}>
@@ -71,35 +48,6 @@ export function FoodDetails({
           </div>
         </details>
       </div>
-      {notice && <p role="status">{notice}</p>}
-      {changes?.map((change, index) => (
-        <details key={change.id} className={c.panel} open={index === 0 && !change.undone}>
-          <summary className={c.history}>
-            <small>
-              Saved {formatFullDate(getDateKey(new Date(change.createdAt)))} · {change.after.foodLog.length}{" "}
-              {change.after.foodLog.length === 1 ? "entry" : "entries"}
-            </small>
-          </summary>
-          {change.undone ? (
-            "Reverted"
-          ) : (
-            <Button size="sm" variant="outline" onClick={() => void undo(change.id)}>
-              Undo
-            </Button>
-          )}
-          {[...new Set(change.before.foodLog.map((r) => r.date))]
-            .sort()
-            .reverse()
-            .map((date) => (
-              <div className={c.ingredient} key={date}>
-                <a className={c.line} href={"#/food?date=" + date}>
-                  {formatFullDate(date)} <Icon name="Right" />
-                </a>
-                <ChangedPortions impact={change} date={date} />
-              </div>
-            ))}
-        </details>
-      ))}
       <section className={c.panel}>
         <h3 className={c.title}>
           {food.name} {food.brand}
@@ -138,19 +86,29 @@ export function FoodDetails({
             </span>
           </div>
         )}
+      </div>
+      {!food.archived && <Button onClick={() => add(food)}>Add to meal</Button>}
+      <Button variant="outline" onClick={() => edit(food)}>
+        Edit
+      </Button>
+      <div className={c.panel}>
         <details>
-          <summary className={c.section}>Used in journal · {logs?.length ?? 0}</summary>
+          <summary className={c.history}>Used in journal · {logs?.length ?? 0}</summary>
           {logs?.map((row) => (
             <a key={row.id} className={c.line} href={"#/food?date=" + row.date}>
               {formatFullDate(row.date)} · {row.section} · {servingText(row)}
             </a>
           ))}
         </details>
+        {food.kind !== "meal" && (
+          <button className={c.line} onClick={history}>
+            Change history{" "}
+            <strong>
+              {changes?.length ?? 0} <Icon name="Right" />
+            </strong>
+          </button>
+        )}
       </div>
-      {!food.archived && <Button onClick={() => add(food)}>Add to meal</Button>}
-      <Button variant="outline" onClick={() => edit(food)}>
-        Edit
-      </Button>
     </div>
   );
 }

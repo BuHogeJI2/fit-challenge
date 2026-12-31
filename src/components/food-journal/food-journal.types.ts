@@ -19,7 +19,7 @@ export interface IFoodLogProps {
 
 export interface IFoodEditorProps {
   generation: number;
-  corrected: (count: number) => void;
+  corrected: (record: import("../../lib/nutrition/food.types").TCorrection) => void;
   duplicate: (food: TFood) => void;
   food: TFood;
   items: TFood[];

@@ -2,6 +2,7 @@ import { Loading } from "../ui/loading";
 import { Icon } from "../ui/icon";
 import { formatFullDate } from "../../lib/dates";
 import { navigateApp, appHref } from "../../lib/navigation";
+import { ChangeHistory } from "../food-details/change-history";
 import { FoodDetails } from "../food-details";
 import { foodTitle, usualRows } from "../../lib/nutrition/serving";
 import { FoodPicker } from "../food-picker";
@@ -46,7 +47,16 @@ export function FoodLog({
   const [rows, setRows] = useState(initial ?? null);
   const [busy, wait] = useState(false);
   const [error, setError] = useState("");
-  const [notice, notifyChange] = useState("");
+  const [history, showHistory] = useState<string | null>(null);
+  const position = useRef(0);
+  const historyView = (value: string | null) => {
+    const sheet = document.querySelector("dialog[open]");
+    if (sheet && history === null) position.current = sheet.scrollTop;
+    showHistory(value);
+    requestAnimationFrame(() => {
+      if (sheet) sheet.scrollTop = value === null ? position.current : 0;
+    });
+  };
   const [dirty, mark] = useState(false);
   if (!foods || !recent || generation === undefined)
     return (
@@ -153,21 +163,26 @@ export function FoodLog({
       toast.show({ message: food.archived ? "Food restored." : "Food archived." });
     });
   const picker = !creating && !edit && !selected && !browse && !rows && !library;
-  const title = edit
-    ? (edit.revision ? "Edit " : "New ") + foodTitle(edit).toLowerCase()
-    : rows?.[0]?.revision
-      ? "Edit portion"
-      : selected && !rows
-        ? foodTitle(selected) + " details"
-        : (creating || library) && !rows
-          ? "Create food"
-          : rows
-            ? "Choose portion"
-            : browse
-              ? "Library"
-              : meal
-                ? "Add to " + meal
-                : "Add food";
+  const title =
+    history !== null
+      ? history
+        ? "Correction saved"
+        : "Change history"
+      : edit
+        ? (edit.revision ? "Edit " : "New ") + foodTitle(edit).toLowerCase()
+        : rows?.[0]?.revision
+          ? "Edit portion"
+          : selected && !rows
+            ? foodTitle(selected) + " details"
+            : (creating || library) && !rows
+              ? "Create food"
+              : rows
+                ? "Choose portion"
+                : browse
+                  ? "Library"
+                  : meal
+                    ? "Add to " + meal
+                    : "Add food";
   return (
     <Sheet open dirty={dirty} title={title} onClose={dismiss}>
       {!library && (
@@ -226,8 +241,8 @@ export function FoodLog({
             key={edit.id}
             generation={generation}
             duplicate={duplicate}
-            corrected={(count) => {
-              notifyChange(count === 1 ? "1 entry updated." : count + " entries updated.");
+            corrected={(record) => {
+              historyView(record.id);
               mark(false);
               setEdit(null);
               details(edit.id);
@@ -294,21 +309,22 @@ export function FoodLog({
               </>
             )}
           </>
+        ) : selected && history !== null ? (
+          <ChangeHistory food={selected} generation={generation} saved={history} show={historyView} />
         ) : selected ? (
           <FoodDetails
             key={selected.id}
             food={selected}
             foods={foods}
-            generation={generation}
+            history={() => historyView("")}
             edit={setEdit}
             add={add}
             back={() => {
-              notifyChange("");
               if (library) close();
               else details(undefined);
               mark(false);
             }}
-            notice={notice}
+
             archive={(f) => void archive(f)}
             duplicate={duplicate}
             pin={(f) =>

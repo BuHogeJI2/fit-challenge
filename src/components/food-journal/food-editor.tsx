@@ -114,7 +114,7 @@ export function FoodEditor({
     try {
       if (review) {
         const record = await commitCorrection(review, generation, operation);
-        corrected(record.after.foodLog.length);
+        corrected(record);
       } else {
         const state = await readFoodState();
         show(previewCorrection(state, draft.id, draft.nutrients, draft));

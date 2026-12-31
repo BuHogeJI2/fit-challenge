@@ -375,6 +375,7 @@ test("review skips unknown recipes, retries a failed correction and undoes after
   await button(page, "Close").click();
   await page.reload();
   await details();
+  await page.getByRole("button", { name: /^Change history/ }).click();
   await button(page, "Undo").click();
   await expect(page.getByText("Previous values restored.")).toBeVisible();
   expect(await calories()).toEqual([160, 168, 168]);
@@ -458,6 +459,7 @@ test("reviewed calorie edits and undo refresh every period and preserve macro sh
   await expect(page.getByText("3 entries updated.")).toBeVisible();
   await button(page, "Close").click();
   await check("1,336", "360");
+  await page.getByRole("button", { name: /^Change history/ }).click();
   await button(page, "Undo").click();
   await expect(page.getByText("Previous values restored.")).toBeVisible();
   await button(page, "Close").click();

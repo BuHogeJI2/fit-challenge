@@ -60,6 +60,7 @@ it("saves once and restores a correction on a fresh install", async () => {
   await commitCorrection(impact, 0, "update");
   await commitCorrection(impact, 0, "update");
   expect(await db.corrections.count()).toBe(1);
+  expect((await db.corrections.get("update"))?.dates).toEqual(impact.dates);
   const file = await exportData();
   const parsed = parseBackup(serializeBackup(file));
   if (!parsed.ok) throw Error(parsed.errors.join());

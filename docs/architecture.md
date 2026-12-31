@@ -261,3 +261,8 @@ unchanged. JSON 11 includes these drafts, optional local workout start times,
 independent progress ranges and optional daily totals on correction records.
 The v1–10 readers retain their original table sets. A restore replaces
 drafts and committed data together and advances the data generation.
+
+Each new correction stores the reviewed day and meal totals in the same
+transaction as the food versions. Change history displays these snapshots
+even after later journal edits. Reverting records a separate timestamp.
+Older events show only the known entries and values.

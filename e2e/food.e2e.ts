@@ -178,7 +178,10 @@ test("one editor reviews linked dates, saves once and restores the original afte
   await expect(page.getByText("720 kcal", { exact: true })).toBeVisible();
   await button(page, "Library").click();
   await page.getByRole("button", { name: /^Bake II/ }).click();
+  await page.getByRole("button", { name: /^Change history/ }).click();
+  await expect(page.getByText(/Day total · 672 → 720/)).toBeVisible();
   await button(page, "Undo").click();
+  await expect(page.getByText(/Reverted on/)).toBeVisible();
   await expect(page.getByText("Previous values restored.")).toBeVisible();
   await button(page, "Close").click();
   await button(page, "Journal").click();
