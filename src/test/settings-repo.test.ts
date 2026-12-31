@@ -12,7 +12,7 @@ describe("settings repository", () => {
   });
 
   it("returns defaults when nothing is stored", async () => {
-    expect(await getSettings()).toEqual({ presets:[],proteinGoal:null,appearance:"system", goalWeightKg: null, lastExportAt: null });
+    expect(await getSettings()).toEqual({ nutritionRange:"1W",weightRange:"1M",exerciseRange:"3M",presets:[],proteinGoal:null,appearance:"system", goalWeightKg: null, lastExportAt: null });
   });
 
   it("stores and clears the goal weight", async () => {
@@ -20,7 +20,7 @@ describe("settings repository", () => {
     await setLastExportAt("2026-10-19T08:00:00.000Z");
 
     expect(await getSettings()).toEqual({
-      presets:[],proteinGoal:null,appearance:"system", goalWeightKg: 80,
+      nutritionRange:"1W",weightRange:"1M",exerciseRange:"3M",presets:[],proteinGoal:null,appearance:"system", goalWeightKg: 80,
       lastExportAt: "2026-10-19T08:00:00.000Z",
     });
 

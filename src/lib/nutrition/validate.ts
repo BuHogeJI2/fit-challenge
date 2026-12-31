@@ -1,4 +1,4 @@
-import type { TFood, TFoodEntry, TNutrients, TFoodState } from "./food.types";
+import type { TPortionDraft, TFood, TFoodEntry, TNutrients, TFoodState } from "./food.types";
 import { validGrams, nutrientKeys, sumPortions } from "./nutrients";
 import { parseDateKey } from "../dates";
 import { measure } from "./units";
@@ -220,12 +220,45 @@ function paired(before: TFoodState, after: TFoodState, source: string, extended:
   );
 }
 
+export function validPortionDraft(d: unknown): d is TPortionDraft {
+  if (
+    !exact(d, "custom date focus id original revision route scroll section sourceFactor value") ||
+    !validFoodEntry(d.original) || d.original.id !== d.id || !revision(d.revision) ||
+    typeof d.date !== "string" || (d.date !== "" && !parseDateKey(d.date)) ||
+    typeof d.section !== "string" || typeof d.custom !== "string" ||
+    typeof d.route !== "string" || typeof d.focus !== "string" || !Number.isFinite(d.scroll) ||
+    !(d.sourceFactor === null || validGrams(d.sourceFactor))
+  ) return false;
+  const v = d.value;
+  return exact(v, "basis factor resolved text unit") && typeof v.text === "string" &&
+    v.basis === (d.original.measurement?.basis ?? "g") &&
+    (v.factor === null || validGrams(v.factor)) &&
+    (v.unit === v.basis || (v.unit === "pc" && validGrams(v.factor))) &&
+    (v.resolved === null || validGrams(v.resolved));
+}
+
+function validDays(days: unknown, rows: TFoodEntry[]) {
+  if (!Array.isArray(days)) return false;
+  const dates = new Set(rows.map((r) => r.date));
+  return days.every((day) => {
+    if (!exact(day, "after before date meals") || typeof day.date !== "string" ||
+        !dates.delete(day.date) || !nutrients(day.before) || !nutrients(day.after) ||
+        !Array.isArray(day.meals)) return false;
+    const sections = new Set(rows.filter((r) => r.date === day.date).map((r) => r.section));
+    return day.meals.every((meal) =>
+      exact(meal, "after before section") && typeof meal.section === "string" &&
+      sections.delete(meal.section) && nutrients(meal.before) && nutrients(meal.after)
+    ) && !sections.size;
+  }) && !dates.size;
+}
+
 export function validHistory(
   foods: TFood[],
   entries: unknown[],
   versions: unknown,
   corrections: unknown,
   extended = true,
+  snapshots = true,
 ) {
   const logs = entries as TFoodEntry[];
   if (
@@ -250,7 +283,8 @@ export function validHistory(
   return (
     corrections.every(
       (c) =>
-        exact(c, "after before createdAt id source undone") &&
+        fields(c, "after before createdAt id source undone", "dates revertedAt", !snapshots) &&
+        (!("revertedAt" in c) || (c.undone === true && time(c.revertedAt))) &&
         name(c.id) &&
         name(c.source) &&
         defs.has(c.source) &&
@@ -258,6 +292,7 @@ export function validHistory(
         typeof c.undone === "boolean" &&
         stateShape(c.before) &&
         stateShape(c.after) &&
+        (!("dates" in c) || validDays(c.dates, c.before.foodLog)) &&
         paired(c.before, c.after, c.source, extended) &&
         [c.before, c.after].every(
           (state) =>

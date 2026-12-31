@@ -28,6 +28,7 @@ export type TExercise = {
 };
 
 export type TTraining = {
+  startTime?: string;
   id: string;
   date: string;
   durationSeconds?: number;
@@ -55,7 +56,9 @@ export type TSet = {
   updatedAt: string;
 };
 
-export type TSettingValues = {
+export type TRangeKey = "nutritionRange" | "weightRange" | "exerciseRange";
+
+export type TSettingValues = Record<TRangeKey, import("../stats/trend").TPeriod> & {
   goalWeightKg: number | null;
   lastExportAt: string | null;
   proteinGoal: number | null;

@@ -1,7 +1,8 @@
 import { validPresets } from "../timer/rounds";
-import { validHistory, validFoodData } from "../nutrition/validate";
+import { periods, type TPeriod } from "../stats/trend";
+import { validPortionDraft, validHistory, validFoodData } from "../nutrition/validate";
 import type { TFood, TFoodEntry } from "../nutrition/food.types";
-import { validDraft } from "../workout/draft";
+import { validDraft, validStartTime } from "../workout/draft";
 import type { TDraft } from "../workout/workout.types";
 import { parseDateKey } from "../dates";
 import {
@@ -23,7 +24,7 @@ import { roundToHundredth, roundToTenth } from "../numbers";
 import type { TBackupData, TParseBackupResult } from "./backup.types";
 
 const MAX_ERRORS = 20;
-const SCHEMA_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const SCHEMA_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 const LEGACY_TABLES = ["weightEntries", "exercises", "sets", "settings"];
 const TABLES = ["weightEntries", "exercises", "trainings", "sets", "settings"];
 const WEIGHT_FIELDS = ["id", "date", "weightKg", "note", "createdAt", "updatedAt"];
@@ -300,6 +301,11 @@ const readSetting = (value: unknown, report: TReport, schema: number): TSettingR
     report("expected exactly key and value.");
     return null;
   }
+  if (
+    schema >= 11 &&
+    (value.key === "nutritionRange" || value.key === "weightRange" || value.key === "exerciseRange") &&
+    typeof value.value === "string" && Object.hasOwn(periods, value.value)
+  ) return { key: value.key, value: value.value as TPeriod };
   if (schema >= 8 && value.key === "presets" && validPresets(value.value)) {
     return { key: value.key, value: value.value };
   }
@@ -413,7 +419,7 @@ export const parseBackup = (text: string): TParseBackupResult => {
   }
   if (input.app !== "fit") report('Backup: app must be "fit".');
   if (!SCHEMA_VERSIONS.includes(input.schemaVersion as number))
-    report("Backup: schemaVersion must be 1, 2, 3, 4, 5, 6, 7, 8, 9 or 10.");
+    report("Backup: schemaVersion must be 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 or 11.");
   if (!isTimestamp(input.exportedAt))
     report("Backup: exportedAt must be a UTC timestamp in YYYY-MM-DDTHH:mm:ss.sssZ form.");
   // Schemas 1 to 3 predate trainings: their sets get one training per date below.
@@ -425,6 +431,7 @@ export const parseBackup = (text: string): TParseBackupResult => {
         ...TABLES,
         ...(schema >= 6 ? ["drafts"] : []),
         ...(schema >= 7 ? ["foods", "foodLog"] : []),
+        ...(schema >= 11 ? ["portionDrafts"] : []),
         ...(schema >= 10 ? ["foodDays"] : []),
         ...(schema >= 9 ? ["foodVersions", "corrections"] : []),
       ];
@@ -459,7 +466,7 @@ export const parseBackup = (text: string): TParseBackupResult => {
   const parsedTrainings = readTable(
     trainings,
     "trainings",
-    withOptions(readTraining, extended ? { durationSeconds: isDuration } : {}),
+    withOptions(readTraining, schema >= 11 ? { durationSeconds: isDuration, startTime: validStartTime } : extended ? { durationSeconds: isDuration } : {}),
     report,
   );
   const parsedSets = readTable(
@@ -506,16 +513,22 @@ export const parseBackup = (text: string): TParseBackupResult => {
   if (
     !Array.isArray(foodLog) ||
     !validFoodData(foods, foodLog, schema < 9) ||
-    !validHistory(foods, foodLog, foodVersions, corrections, schema >= 10)
+    !validHistory(foods, foodLog, foodVersions, corrections, schema >= 10, schema >= 11)
   )
     report("Invalid food definitions, portions or references.");
+  const portionDrafts = schema >= 11 ? input.data.portionDrafts : [];
+  if (
+    !Array.isArray(portionDrafts) ||
+    !portionDrafts.every(validPortionDraft) ||
+    new Set(portionDrafts.map((draft) => draft.id)).size !== portionDrafts.length
+  ) report("Invalid portion drafts.");
   const drafts = schema >= 6 ? input.data.drafts : [];
   if (
     !Array.isArray(drafts) ||
     drafts.length > 1 ||
     drafts.some(
       (draft) =>
-        !validDraft(draft, parsedExercises) ||
+        !validDraft(draft, parsedExercises, schema >= 11) ||
         parsedTrainings.some((row) => row.id === draft.id) ||
         draft.blocks.some((block) => block.rows.some((row) => parsedSets.some((set) => set.id === row.id))),
     )
@@ -546,6 +559,7 @@ export const parseBackup = (text: string): TParseBackupResult => {
     foods: foods as TFood[],
     foodLog: foodLog as TFoodEntry[],
     settings: parsedSettings,
+    portionDrafts: portionDrafts as TBackupData["portionDrafts"],
     drafts: drafts as TDraft[],
   };
 
@@ -561,6 +575,7 @@ export const parseBackup = (text: string): TParseBackupResult => {
       corrections: result.corrections?.length ?? 0,
       foods: result.foods?.length ?? 0,
       foodLog: result.foodLog?.length ?? 0,
+      portionDrafts: result.portionDrafts?.length ?? 0,
       drafts: result.drafts?.length ?? 0,
       trainings: result.trainings.length,
       sets: result.sets.length,

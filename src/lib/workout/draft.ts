@@ -78,7 +78,10 @@ const exact = (object: unknown, keys: string): object is Record<string, unknown>
   !Array.isArray(object) &&
   Object.keys(object!).sort().join(" ") === keys;
 
-export function validDraft(value: unknown, exercises: TExercise[]): value is TDraft {
+export const validStartTime = (time: unknown): time is string =>
+  typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+
+export function validDraft(value: unknown, exercises: TExercise[], timed = true): value is TDraft {
   const used = new Set<string>();
   const unique = (id: unknown) => {
     if (typeof id !== "string" || !id.trim() || used.has(id)) return false;
@@ -86,7 +89,8 @@ export function validDraft(value: unknown, exercises: TExercise[]): value is TDr
     return true;
   };
   if (
-    !exact(value, "blocks date id key name note revision") ||
+    !(exact(value, "blocks date id key name note revision") ||
+      (timed && exact(value, "blocks date id key name note revision startTime") && validStartTime(value.startTime))) ||
     value.key !== "active" ||
     !unique(value.id) ||
     !Number.isSafeInteger(value.revision) ||

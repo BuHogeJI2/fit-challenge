@@ -9,6 +9,9 @@ export const DEFAULT_SETTINGS: TSettingValues = {
   appearance: "system",
   proteinGoal: null,
   presets: [],
+  nutritionRange: "1W",
+  weightRange: "1M",
+  exerciseRange: "3M",
 };
 
 export const toSettingValues = (records: TSettingRecord[]): TSettingValues =>

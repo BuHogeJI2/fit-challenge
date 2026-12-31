@@ -1,4 +1,4 @@
-import type { TFoodDay, TCorrection, TFood, TFoodEntry } from "../nutrition/food.types";
+import type { TPortionDraft, TFoodDay, TCorrection, TFood, TFoodEntry } from "../nutrition/food.types";
 import type { TDraft } from "../workout/workout.types";
 import Dexie, { type EntityTable, type Transaction } from "dexie";
 import type {
@@ -47,6 +47,7 @@ export class FitDatabase extends Dexie {
   trainings!: EntityTable<TTraining, "id">;
   settings!: EntityTable<TSettingRecord, "key">;
   foods!: EntityTable<TFood, "id">;
+  portionDrafts!: EntityTable<TPortionDraft, "id">;
   foodDays!: EntityTable<TFoodDay, "date">;
   foodLog!: EntityTable<TFoodEntry, "id">;
   foodVersions!: Dexie.Table<TFood, [string, number]>;
@@ -103,6 +104,7 @@ export class FitDatabase extends Dexie {
           });
       });
     this.version(9).stores({ foodDays: "date" });
+    this.version(10).stores({ portionDrafts: "id" });
   }
 }
 

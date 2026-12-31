@@ -19,6 +19,7 @@ export type TDraftBlock = {
 };
 
 export type TDraft = {
+  startTime?: string;
   key: "active";
   id: string;
   revision: number;

@@ -95,6 +95,7 @@ it("keeps automatic days in JSON 9 and validates, rolls back and restores explic
   const base = await exportData();
   const legacy = structuredClone(base);
   delete legacy.data.foodDays;
+  delete legacy.data.portionDrafts;
   legacy.schemaVersion = 9;
   const parsed = parseBackup(serializeBackup(legacy));
   if (!parsed.ok) throw Error(parsed.errors.join());
@@ -126,7 +127,7 @@ it("keeps automatic days in JSON 9 and validates, rolls back and restores explic
   await expect(markFoodDay(date, false, true, generation)).rejects.toThrow();
 });
 
-it("adds only the day store to a populated version 8 database", async () => {
+it.each([8, 9])("preserves every table when upgrading version %i", async (version) => {
   const old = new Dexie("fit-day-migration");
   old
     .version(8)
@@ -143,8 +144,10 @@ it("adds only the day store to a populated version 8 database", async () => {
       foodVersions: "[id+revision], id",
       corrections: "id, source",
     });
+  if (version === 9) old.version(9).stores({ foodDays: "date" });
   const current = new FitDatabase(old.name);
   try {
+    if (version === 9) await old.table("foodDays").add({ date: "2026-12-27", incomplete: true });
     const data = legacyFoodJournal().data;
     for (const [name, rows] of Object.entries({ ...data, foodVersions: data.foods }))
       await old.table(name).bulkAdd(rows);
@@ -154,9 +157,42 @@ it("adds only the day store to a populated version 8 database", async () => {
     old.close();
     await current.open();
     for (const { name, rows } of original) expect(await current.table(name).toArray()).toEqual(rows);
-    expect(await current.foodDays.count()).toBe(0);
+    expect(await current.portionDrafts.count()).toBe(0);
   } finally {
     old.close();
     await current.delete();
   }
+});
+
+it("restores v10 and retains unfinished fields, times and preferences through v11", async () => {
+  const legacy = parseBackup(JSON.stringify(legacyFoodJournal()));
+  if (!legacy.ok) throw Error(legacy.errors.join());
+  await restoreBackup(legacy.data);
+  const old = await exportData();
+  delete old.data.portionDrafts;
+  old.schemaVersion = 10;
+  expect(parseBackup(serializeBackup(old)).ok).toBe(true);
+  const original = old.data.foodLog![0];
+  const draft = {
+    id: original.id, revision: 1, original, date: original.date, section: "Custom",
+    custom: original.section, route: "/food", scroll: 12, focus: "Portion", sourceFactor: 250,
+    value: { text: "", resolved: null, factor: 250, unit: "g", basis: "g" } as const,
+  };
+  await db.portionDrafts.add(draft);
+  await db.settings.put({ key: "weightRange", value: "All" });
+  await db.drafts.update("active", { startTime: "18:10" });
+  const file = await exportData();
+  const result = parseBackup(serializeBackup(file));
+  if (!result.ok) throw Error(result.errors.join());
+  expect(result.data.drafts?.[0].startTime).toBe("18:10");
+  await restoreBackup(result.data);
+  await expect(restoreBackup({ ...result.data, portionDrafts: [draft, draft] })).rejects.toThrow();
+  expect((await exportData()).data).toEqual(file.data);
+  file.data.portionDrafts![0].id = "foreign";
+  expect(parseBackup(serializeBackup(file)).ok).toBe(false);
+  file.data.portionDrafts = [];
+  file.data.drafts![0].startTime = "24:00";
+  expect(parseBackup(serializeBackup(file)).ok).toBe(false);
+  await restoreBackup(legacy.data);
+  expect(await db.portionDrafts.count()).toBe(0);
 });

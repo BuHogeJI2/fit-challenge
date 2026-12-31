@@ -255,3 +255,9 @@ restores the recorded definitions and entries together after rechecking
 revisions, references and the data generation. A later repeat that uses a
 corrected source version prevents rollback while it depends on that version.
 Undo for a deleted portion also checks the source recorded at deletion.
+
+Dexie 10 adds portionDrafts keyed by journal entry ID. Existing rows stay
+unchanged. JSON 11 includes these drafts, optional local workout start times,
+independent progress ranges and optional daily totals on correction records.
+The v1–10 readers retain their original table sets. A restore replaces
+drafts and committed data together and advances the data generation.

@@ -46,7 +46,34 @@ export type TFoodEntry = {
 export type TFoodDay = { date: string; incomplete: true };
 
 export type TFoodState = { foods: TFood[]; foodLog: TFoodEntry[]; foodVersions: TFood[] };
+export type TPortionValue = {
+  text: string;
+  unit: TUnit;
+  basis: TBasis;
+  factor: number | null;
+  resolved: number | null;
+};
+
+export type TPortionDraft = {
+  id: string;
+  revision: number;
+  original: TFoodEntry;
+  date: string;
+  section: string;
+  custom: string;
+  value: TPortionValue;
+  scroll: number;
+  focus: string;
+  route: string;
+  sourceFactor: number | null;
+};
+
+type TTotals = { before: TNutrients; after: TNutrients };
+export type TImpactDay = TTotals & { date: string; meals: (TTotals & { section: string })[] };
+
 export type TCorrection = {
+  dates?: TImpactDay[];
+  revertedAt?: string;
   id: string;
   source: string;
   createdAt: string;
