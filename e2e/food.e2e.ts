@@ -11,13 +11,13 @@ test.beforeEach(async ({ page }) => {
       const { db } = await import(paths.db);
       const { blankFood } = await import(paths.entry);
       const foods = [
-        ["Eggs", 110, 140, 12],
-        ["Milk", 200, 50, 3.2],
-        ["Yogurt", 150, 80, 8],
-      ].map(([name, usual, kcal, protein], i) => ({
+        ["Eggs", 110, 140, 12, 0.5, 10],
+        ["Milk", 200, 50, 3.2, 4.8, 2],
+        ["Yogurt", 150, 80, 8, 7.5, 2],
+      ].map(([name, usual, kcal, protein, carbs, fat], i) => ({
         ...blankFood("product", name),
         usual,
-        nutrients: { kcal, protein, carbs: 0, fat: 0 },
+        nutrients: { kcal, protein, carbs, fat },
         basis: i === 1 ? "ml" : "g",
         usualUnit: i === 0 ? "pc" : i === 1 ? "ml" : "g",
         gramsPerUnit: i === 0 ? 55 : null,

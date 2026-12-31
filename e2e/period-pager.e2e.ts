@@ -128,36 +128,40 @@ test("vertical touch scroll stays vertical and arrows still work afterwards", as
   await expect(currentHeading(page)).toHaveText(before!);
 });
 
-test("reduced motion and an empty month between recorded months remain navigable", async ({ page }) => {
-  await openJournal(page);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.evaluate(() => new Promise<void>((resolve) => {
-    const request = indexedDB.open("fit");
-    request.onsuccess = () => {
-      const tx = request.result.transaction("weightEntries", "readwrite");
-      const date = new Date(); date.setMonth(date.getMonth() - 1);
-      const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-      const store = tx.objectStore("weightEntries");
-      const cursor = store.openCursor();
-      cursor.onsuccess = () => { const row = cursor.result; if (!row) return; if (row.value.date.startsWith(month)) row.delete(); row.continue(); };
-      tx.oncomplete = () => { request.result.close(); resolve(); };
-    };
-  }));
-  await page.reload();
-  await expect(page.locator("[data-carousel-ready]")).toBeVisible();
-  const latest = await currentHeading(page).textContent();
-  await swipe(page, currentPage(page).locator("p").first(), 1);
-  await expect(currentPage(page).getByText("Nothing logged in this month.")).toBeVisible();
-  await swipe(page, currentPage(page).locator("p").first(), 1);
-  await expect(currentPage(page).getByRole("list", { name: "Weigh-ins" })).toBeVisible();
-  const older = await currentHeading(page).textContent();
-  await page.getByRole("button", { name: "Next month" }).evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top + element.getBoundingClientRect().height / 2 - innerHeight / 2));
-  await page.getByRole("button", { name: "Next month" }).tap();
-  await expect(currentHeading(page)).not.toHaveText(older!);
-  await page.getByRole("button", { name: "Next month" }).evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top + element.getBoundingClientRect().height / 2 - innerHeight / 2));
-  await page.getByRole("button", { name: "Next month" }).tap();
-  await expect(currentHeading(page)).toHaveText(latest!);
-});
+for (const [year, month, day] of [[2026, 12, 31], [2024, 3, 31], [2027, 1, 1]]) {
+  test(`reduced motion and an empty month remain navigable on ${year}-${month}-${day}`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(year, month - 1, day, 12));
+    await openJournal(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      const request = indexedDB.open("fit");
+      request.onsuccess = () => {
+        const tx = request.result.transaction("weightEntries", "readwrite");
+        const date = new Date();
+        date.setMonth(date.getMonth() - 1, 1);
+        const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+        const store = tx.objectStore("weightEntries");
+        const cursor = store.openCursor();
+        cursor.onsuccess = () => { const row = cursor.result; if (!row) return; if (row.value.date.startsWith(month)) row.delete(); row.continue(); };
+        tx.oncomplete = () => { request.result.close(); resolve(); };
+      };
+    }));
+    await page.reload();
+    await expect(page.locator("[data-carousel-ready]")).toBeVisible();
+    const latest = await currentHeading(page).textContent();
+    await swipe(page, currentPage(page).locator("p").first(), 1);
+    await expect(currentPage(page).getByText("Nothing logged in this month.")).toBeVisible();
+    await swipe(page, currentPage(page).locator("p").first(), 1);
+    await expect(currentPage(page).getByRole("list", { name: "Weigh-ins" })).toBeVisible();
+    const older = await currentHeading(page).textContent();
+    await page.getByRole("button", { name: "Next month" }).evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top + element.getBoundingClientRect().height / 2 - innerHeight / 2));
+    await page.getByRole("button", { name: "Next month" }).tap();
+    await expect(currentHeading(page)).not.toHaveText(older!);
+    await page.getByRole("button", { name: "Next month" }).evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top + element.getBoundingClientRect().height / 2 - innerHeight / 2));
+    await page.getByRole("button", { name: "Next month" }).tap();
+    await expect(currentHeading(page)).toHaveText(latest!);
+  });
+}
 
 test("a boundary drag still permits an arrow tap, expansion and another swipe", async ({ page }) => {
   await openJournal(page);
