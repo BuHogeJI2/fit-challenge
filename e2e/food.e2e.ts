@@ -343,3 +343,96 @@ test("date shortcuts preserve day status and return to today", async ({ page }) 
   await expect(page.getByLabel("Journal date")).toHaveValue("2026-12-30");
   await expect(button(page, "Go to today")).toHaveCount(0);
 });
+
+test("a changed or deleted entry cannot silently overwrite a recovered draft", async ({ page }) => {
+  await seedDish(page);
+  await page.getByRole("button", { name: /^Bake 150/ }).click();
+  const amount = page.getByLabel("Portion", { exact: true });
+  await amount.fill("200");
+  await button(page, "Edit source").click();
+  await button(page, "Cancel").click();
+  await page.evaluate(async (path) => {
+    const { db } = await import(path);
+    await db.foodLog.update("row1", { grams: 175, revision: 2 });
+  }, "/src/lib/db/db.ts");
+  await expect(page.getByText(/Saved entry changed/)).toContainText("175 g");
+  await expect(button(page, "Save entry")).toBeDisabled();
+  await page.evaluate(async (path) => {
+    const { db } = await import(path);
+    await db.foodLog.delete("row1");
+  }, "/src/lib/db/db.ts");
+  await page.reload();
+  await expect(amount).toHaveValue("200");
+  await button(page, "Save as new entry").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const result = await page.evaluate(async (path) => {
+    const { db } = await import(path);
+    return [await db.foodLog.get("row1"), await db.foodLog.count(), await db.portionDrafts.count()];
+  }, "/src/lib/db/db.ts");
+  expect(result).toEqual([undefined, 2, 0]);
+  await expect(page.getByText("756 kcal", { exact: true })).toBeVisible();
+});
+
+for (const keepCount of [true, false]) {
+  test("a change from 55 to 60 g per piece preserves " + (keepCount ? "count" : "mass"), async ({ page }) => {
+    await button(page, "Add to Breakfast").click();
+    await button(page, "Add Eggs usual portion").click();
+    await expect(page.getByRole("dialog").getByRole("status")).toContainText("Eggs");
+    await button(page, "Close").click();
+    await page.getByRole("button", { name: /^Eggs/ }).first().click();
+    await button(page, "Edit source").click();
+    await page.getByLabel("Weight per piece", { exact: true }).fill("60");
+    await button(page, "Save changes").click();
+    await expect(page.getByText("Amount per piece changed")).toBeVisible();
+    await expect(button(page, "Save entry")).toBeDisabled();
+    await page.reload();
+    await page.getByRole("button", { name: keepCount ? /^Keep 2 pcs/ : /^Keep 110 g/ }).click();
+    if (!keepCount) {
+      await button(page, "Pieces").click();
+      await expect(page.getByLabel("Portion", { exact: true })).toHaveValue("1.83");
+    }
+    await button(page, "Save entry").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const entries = await page.evaluate(async (path) => {
+      const { db } = await import(path);
+      return db.foodLog.toArray();
+    }, "/src/lib/db/db.ts");
+    expect(entries).toMatchObject([{ grams: keepCount ? 120 : 110, measurement: { factor: 60 } }]);
+  });
+}
+
+test("six long meal items keep their actions reachable on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addStyleTag({ content: "html { font-size: 125% }" });
+  await page.evaluate(async (path) => {
+    const { db } = await import(path);
+    const yogurt = (await db.foods.toArray()).find((food: { name: string }) => food.name === "Yogurt");
+    const rows = Array.from({ length: 6 }, (_, index) => ({
+      id: "yogurt" + index,
+      name: "Greek yogurt with vanilla, roasted almonds and blueberries " + index,
+      date: "2026-12-29",
+      section: "Breakfast",
+      ref: yogurt.id,
+      sourceVersion: 1,
+      snapshot: yogurt.nutrients,
+      grams: 150,
+      createdAt: new Date(2026, 11, 29, 8, index).toISOString(),
+      batch: null,
+      revision: 1,
+    }));
+    await db.foodLog.bulkAdd(rows);
+  }, "/src/lib/db/db.ts");
+  await button(page, "Repeat yesterday’s breakfast").click();
+  const dialog = page.getByRole("dialog");
+  const save = button(page, "Add 6 items to Breakfast");
+  await expect(save).toBeInViewport({ ratio: 1 });
+  const last = dialog.getByRole("textbox", { name: /blueberries 5 portion$/ });
+  await last.scrollIntoViewIfNeeded();
+  await last.fill("125,5");
+  await expect(last).toHaveValue("125,5");
+  await expect(save).toBeEnabled();
+  await expect(save).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await button(page, "Cancel").click();
+  await expect(button(page, "Repeat yesterday’s breakfast")).toBeVisible();
+});

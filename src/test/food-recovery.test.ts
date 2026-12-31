@@ -155,6 +155,19 @@ it.each([8, 9])("preserves every table when upgrading version %i", async (versio
       old.tables.map(async (t) => ({ name: t.name, rows: await t.toArray() })),
     );
     old.close();
+
+    const interrupted = new FitDatabase(old.name);
+    interrupted.version(10).upgrade(async (transaction) => {
+      await transaction.table("foodLog").clear();
+      throw Error("Interrupted upgrade");
+    });
+    await expect(interrupted.open()).rejects.toThrow("Interrupted upgrade");
+    interrupted.close();
+    await old.open();
+    expect(old.verno).toBe(version);
+    for (const { name, rows } of original) expect(await old.table(name).toArray()).toEqual(rows);
+    old.close();
+
     await current.open();
     for (const { name, rows } of original) expect(await current.table(name).toArray()).toEqual(rows);
     expect(await current.portionDrafts.count()).toBe(0);

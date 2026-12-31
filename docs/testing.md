@@ -155,3 +155,11 @@ meal and a repeat across New Year. Compare Full days with All logged after
 marking a date incomplete. Review source corrections, reload, then undo
 and compare both the journal and Progress. Finish a draft with three bench
 sets and one more from Progress. Boxing stays in a separate session.
+
+For an upgrade check, load the previous build with a synthetic journal and
+export a backup. Serve the new build on the same origin and accept the
+service worker update. Compare IDs, values, links, history and incomplete
+dates against the export. Change the Nutrition range and leave a portion
+unfinished. Reload offline and check the range, draft quantity and active
+workout. Export again and restore the file into a fresh profile. Compare
+every table except the export timestamp.

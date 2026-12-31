@@ -47,6 +47,29 @@ it("recomputes shared ingredients using recorded versions and skips unknown hist
   expect(impact.skipped.map((r) => r.entry.id)).toEqual(["l0"]);
   expect(impact.after.foodLog.map((r) => r.snapshot.kcal)).toEqual([180, 180]);
 });
+it("recomputes each recipe with its own yield and rejects cyclic ingredients", () => {
+  const { foods, foodLog } = legacyFoodJournal().data;
+  const linked = foods.map((food) =>
+    food.kind === "recipe"
+      ? { ...food, ingredients: [{ ref: "p", grams: 250, sourceVersion: 2 }], yieldGrams: food.id === "r" ? 250 : 125 }
+      : food,
+  );
+  const state = {
+    foods: linked,
+    foodVersions: linked,
+    foodLog: ["r", "s"].map((ref) => ({ ...foodLog[0], id: ref, ref, sourceVersion: 2 })),
+  };
+  const nutrition = { ...foods[0].nutrients, kcal: 180 };
+  const impact = previewCorrection(state, "p", nutrition);
+  expect(impact.dependent.sort()).toEqual(["r", "s"]);
+  expect(impact.after.foodLog.map((row) => row.snapshot.kcal)).toEqual([180, 360]);
+
+  const cyclic = linked.map((food) => food.kind === "recipe"
+    ? { ...food, ingredients: [{ ref: food.id === "r" ? "s" : "r", grams: 100, sourceVersion: 2 }] }
+    : food);
+  expect(() => previewCorrection({ ...state, foods: cyclic }, "p", nutrition)).toThrow(/links/);
+});
+
 async function setup() {
   await resetDatabase();
   const data = correctionFixture();

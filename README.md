@@ -19,9 +19,17 @@ for a quick entry. The gear opens appearance, goals and data management.
 
 In Food, tap the plus beside a food to log its usual portion. The picker stays
 open and offers Undo. Tap the name to change the portion. An empty meal can
-copy yesterday’s entries for review. Full days excludes today and dates marked
-Incomplete. All logged includes both. Editing a portion affects one entry.
-Editing a source shows the affected dates before a nutrition change is saved.
+copy yesterday’s entries for review. Adjust the quantities before adding the
+group. Undo removes the group together. Switching units keeps the exact amount.
+
+Editing a portion affects one entry. Use Edit source to review a correction
+across linked meals. Returning to the portion keeps its draft until Save entry
+or Cancel. Change history in the food library shows past corrections and
+whether Undo is available.
+
+Each Progress tab remembers its range. In Nutrition, Full days excludes today
+and dates marked Incomplete. All logged includes both. Each average counts
+only dates with a known value for that nutrient.
 
 ## Stack
 
