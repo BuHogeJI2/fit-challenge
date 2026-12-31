@@ -277,6 +277,7 @@ test("Progress adds the fourth set to the draft without absorbing Boxing", async
     .getByRole("button", { name: /^Repeat / })
     .last()
     .click();
+  await page.getByRole("button", {name: /^Active workout/}).click();
   await button(page, "Add to active workout").click();
   await expect(page.getByText("Added to active workout.")).toBeVisible();
   const pending = await snapshot(page);
@@ -719,4 +720,38 @@ test("progress ranges persist independently with explicit links taking precedenc
   }
   await page.goto("/#/progress/nutrition?range=All");
   await expect(button(page,"All")).toHaveAttribute("aria-pressed","true");
+});
+
+test("same-day session labels match and a fourth set goes to 18:10 alone", async ({page}) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 29, 19));
+  await page.reload();
+  await page.evaluate(async path => {
+    const { db } = await import(path);
+    for (const [index,startTime] of ["18:10","18:42"].entries()) {
+      const id = "work" + index;
+      await db.trainings.add({...await db.trainings.get("t0"), id, name:null,date:"2026-12-29",startTime});
+      for (let i=0;i<(index ? 1 : 3);i++)
+        await db.sets.add({...await db.sets.get("s0"),id:id+i,trainingId:id,date:"2026-12-29"});
+    }
+  }, "/src/lib/db/db.ts");
+  await page.goto("/#/exercises/x0");
+  await expect(page.getByRole("link",{name:/Bench press · 18:10.*3 sets/})).toBeVisible();
+  await expect(page.getByRole("link",{name:/Bench press · 18:42.*1 set/})).toBeVisible();
+  await button(page,"Log set").click();
+  await page.getByRole("button",{name:/Bench press · 18:10.*3 sets/}).click();
+  await button(page,"Add to 18:10 training").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const data = await snapshot(page);
+  expect(data.sets.filter(s=>s.trainingId==="work0")).toHaveLength(4);
+  expect(data.sets.filter(s=>s.trainingId==="work1")).toHaveLength(1);
+});
+
+test("workout start time is editable and persists across reload", async ({page}) => {
+  await button(page,"Start workout").click();
+  const time = input(page,"Start time, optional");
+  await expect(time).toHaveValue("15:00");
+  await time.fill("14:12");
+  await expect.poll(async () => (await snapshot(page)).drafts?.[0].startTime).toBe("14:12");
+  await page.reload();
+  await expect(time).toHaveValue("14:12");
 });

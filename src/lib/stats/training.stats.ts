@@ -94,7 +94,7 @@ export function trainingDestination(
   const groups = getTrainingExercises(rows, exercises, false);
   const names = groups.map((group) => group.exercise?.name).filter(Boolean);
   const label = names.slice(0, 2).join(" + ") + (names.length > 2 ? " +" + (names.length - 2) : "");
-  const title = training.name || label || "Training";
+  const title = [training.name || label || "Training", training.startTime].filter(Boolean).join(" · ");
   const details: string[] = [];
   if (training.name && label) details.push(label);
 
@@ -115,6 +115,8 @@ export function trainingDestination(
     const count = rows.length - sessions;
     if (count) details.push(count + (count === 1 ? " set" : " sets"));
     if (sessions) details.push(sessions + (sessions === 1 ? " session" : " sessions"));
+    const weighted = groups.find((group) => group.exercise?.metric === "reps_weight");
+    if (weighted) details.push(formatSetValues("reps_weight", weighted.sets.at(-1)!));
   }
   if (training.durationSeconds) details.push(formatDuration(training.durationSeconds) + " total");
   if (training.note) details.push(training.note);

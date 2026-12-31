@@ -1,3 +1,4 @@
+import { getDateKey } from "../dates";
 import { db } from "./db";
 import { getDataGeneration } from "./data-generation";
 import { now, normalizeNote, assertDateKey } from "./record-fields";
@@ -20,6 +21,8 @@ export const startWorkout = (date: string) =>
     const existing = await db.drafts.get("active");
     if (existing) return existing;
     const draft = emptyDraft(date);
+    const start = new Date();
+    if (date === getDateKey(start)) draft.startTime = start.toTimeString().slice(0, 5);
     await db.drafts.add(draft);
     return draft;
   });
@@ -71,6 +74,7 @@ export const finishWorkout = (draft: TDraft, generation: number) =>
     const training: TTraining = {
       id: saved.id,
       date: saved.date,
+      ...(saved.startTime && { startTime: saved.startTime }),
       name: normalizeNote(saved.name),
       note: normalizeNote(saved.note),
       createdAt: stamp,

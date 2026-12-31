@@ -127,7 +127,7 @@ export const undoAddSet = ({ record, training, generation }: TSetUndo) =>
       const currentTraining = await db.trainings.get(training.id);
       const isTrainingUnchanged =
         currentTraining !== undefined &&
-        (["date", "name", "note", "durationSeconds"] as const).every(
+        (["date", "name", "note", "durationSeconds", "startTime"] as const).every(
           (field) => currentTraining[field] === training[field],
         );
       const hasEntries = (await db.sets.where("trainingId").equals(training.id).count()) > 0;

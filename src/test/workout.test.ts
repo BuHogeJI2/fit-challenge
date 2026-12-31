@@ -123,3 +123,18 @@ it("appends only to the last matching block and guards undo and stale targets", 
   await discardWorkout((await readWorkout()).draft!, generation);
   await expect(append()).rejects.toThrow();
 });
+
+it("keeps an explicit local start through finish and restore without deriving it from creation", async () => {
+  const draft = await prepare();
+  const generation = await getDataGeneration();
+  await expect(saveWorkout({...draft,startTime:"24:01"},generation)).rejects.toThrow();
+  const saved = await saveWorkout({...draft,startTime:"18:10"}, generation);
+  expect((await finishWorkout(saved,generation)).startTime).toBe("18:10");
+  const file = await exportData();
+  const parsed = parseBackup(serializeBackup(file));
+  if (!parsed.ok) throw Error(parsed.errors.join());
+  await restoreBackup(parsed.data);
+  expect((await db.trainings.get(saved.id))?.startTime).toBe("18:10");
+  file.data.trainings[0].startTime="12:70";
+  expect(parseBackup(serializeBackup(file)).ok).toBe(false);
+});

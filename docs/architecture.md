@@ -275,3 +275,9 @@ the editor keeps the draft accessible from Food. Cancel discards it.
 A source correction commits independently and refreshes the saved baseline
 of the pending edit. Changing the amount per piece requires a choice between
 the measured amount and the piece count.
+
+A workout started today records the local start time as HH:mm. The field
+is editable and optional. A date change in the active draft clears the
+time for manual entry. Finish carries the value into the training.
+The exercise chart and destination picker use the same session summary.
+Missing times remain unknown. Selection and navigation use training IDs.

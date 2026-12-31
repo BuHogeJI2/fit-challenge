@@ -5,6 +5,7 @@ import type { ITrainingFormSheetProps } from "./training-form-sheet.types";
 import { trainingFormSheetClasses as classes } from "./training-form-sheet.styles";
 
 function TrainingForm({ training, todayKey, entryCount, onSaved, onDelete }: ITrainingFormSheetProps) {
+  const [startTime, setTime] = useState(training?.startTime ?? "");
   const [duration, setDuration] = useState(
     training?.durationSeconds ? String(Math.round((training.durationSeconds * 100) / 60) / 100) : "",
   );
@@ -33,6 +34,7 @@ function TrainingForm({ training, todayKey, entryCount, onSaved, onDelete }: ITr
           name,
           date,
           note,
+          startTime: startTime || null,
           durationSeconds: duration.trim() ? Math.round(Number(duration.replace(",", ".")) * 60) : null,
         }),
       );
@@ -73,6 +75,12 @@ function TrainingForm({ training, todayKey, entryCount, onSaved, onDelete }: ITr
         required
         hint="Changing the date moves every entry in this training."
         onChange={(event) => setDate(event.target.value)}
+      />
+      <Field
+        label="Start time, optional"
+        type="time"
+        value={startTime}
+        onChange={(e) => setTime(e.target.value)}
       />
       <Stepper
         label="Training duration"

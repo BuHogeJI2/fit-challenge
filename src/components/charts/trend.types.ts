@@ -7,6 +7,7 @@ export interface ITrendProps {
   metric: string;
   unit: string;
   compact?: boolean;
+  plotHeight?: number;
   picked?: string | null;
   includeGoal?: boolean;
   onInspect?: (date: string) => void;

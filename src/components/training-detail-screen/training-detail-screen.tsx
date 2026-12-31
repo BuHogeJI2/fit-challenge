@@ -112,6 +112,7 @@ export function TrainingDetailScreen({ trainingId }: ITrainingDetailScreenProps)
       </div>
       <h1 className={classes.title}>{getTrainingTitle(training, sets, exercises)}</h1>
       <p className={classes.meta}>{formatDayHeading(training.date, todayKey)}</p>
+      {training.startTime && <p>Started · {training.startTime}</p>}
       {training.durationSeconds && <p>Training time · {formatDuration(training.durationSeconds)}</p>}
       {training.note ? <p className={classes.note}>{training.note}</p> : null}
       {groups.length ? (

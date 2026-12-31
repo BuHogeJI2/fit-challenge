@@ -33,7 +33,7 @@ describe("choosing a training", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Choose a training");
     expect(await db.sets.count()).toBe(0);
     await user.click(within(sheet).getByRole("button", { name: "Evening" }));
-    await user.click(within(sheet).getByRole("button", { name: "Log set" }));
+    await user.click(within(sheet).getByRole("button", { name: "Add to Evening" }));
     await screen.findByText("Set logged.");
     expect((await db.sets.toArray())[0].trainingId).toBe(evening.id);
   });
@@ -54,7 +54,7 @@ describe("choosing a training", () => {
     expect(within(sheet).getByLabelText("Date")).toHaveValue("2026-10-18");
     expect(within(sheet).getByRole("button", { name: "Home", pressed: true })).toBeInTheDocument();
     await user.type(within(sheet).getByLabelText("Reps"), "20");
-    await user.click(within(sheet).getByRole("button", { name: "Log set" }));
+    await user.click(within(sheet).getByRole("button", { name: "Add to Home" }));
     await screen.findByText("Set logged.");
     expect((await db.sets.toArray())[0]).toMatchObject({ exerciseId: sitUps.id, trainingId: home.id });
   });
@@ -72,7 +72,7 @@ describe("choosing a training", () => {
     expect(await within(sheet).findByLabelText("Reps")).toHaveValue("12");
     expect(await db.sets.count()).toBe(1);
     await user.click(within(sheet).getByRole("button", { name: "Evening" }));
-    await user.click(within(sheet).getByRole("button", { name: "Log set" }));
+    await user.click(within(sheet).getByRole("button", { name: "Add to Evening" }));
     await user.click(await screen.findByRole("button",{name:"Advanced"}));
     await screen.findByText("19.10 · 12 reps");
     expect(await db.sets.where("trainingId").equals(evening.id).count()).toBe(1);

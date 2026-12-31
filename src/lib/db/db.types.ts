@@ -38,7 +38,7 @@ export type TTraining = {
   updatedAt: string;
 };
 
-export type TTrainingTarget = { trainingId: string } | { newTraining: true };
+export type TTrainingTarget = { trainingId: string } | { newTraining: true; startTime?: string };
 
 export type TSet = {
   blockIndex?: number;

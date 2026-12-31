@@ -76,6 +76,7 @@ export function Trend({
   goal,
   gapDays,
   bars,
+  plotHeight = 144,
   precision = 1,
 }: ITrendProps) {
   if (!points.length) return compact ? null : <p className={c.readout}>No records in this period.</p>;
@@ -84,7 +85,7 @@ export function Trend({
   const current = points[position];
   const span = differenceInDays(end, start);
   const width = compact ? 300 : 248;
-  const height = compact ? 56 : 144;
+  const height = compact ? 56 : plotHeight;
   let low = includeGoal && goal != null ? goal : points[0].value;
   let high = low;
   for (const point of points) {
@@ -134,7 +135,7 @@ export function Trend({
   return (
     <>
       <svg
-        viewBox={compact ? "-4 -6 308 68" : "-5 -12 309 190"}
+        viewBox={compact ? "-4 -6 308 68" : "-5 -12 309 " + (height + 46)}
         className={compact ? c.mini : c.plot}
         role={compact ? "img" : "slider"}
         aria-label={metric + " (" + unit + ")"}

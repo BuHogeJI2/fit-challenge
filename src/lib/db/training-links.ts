@@ -1,3 +1,4 @@
+import { validStartTime } from "../workout/draft";
 import { db } from "./db";
 import type { TTraining, TTrainingTarget } from "./db.types";
 import { createId } from "./record-fields";
@@ -10,7 +11,7 @@ type TTrainingForEntry = {
 };
 
 const isDisposable = (training: TTraining) =>
-  training.name === null && training.note === null && training.durationSeconds == null;
+  training.name === null && training.note === null && training.durationSeconds == null && !training.startTime;
 
 /**
  * Returns the training an entry on `date` belongs to, creating it when the
@@ -34,7 +35,10 @@ export const takeTrainingForEntry = async (
     return { training, created: false };
   }
 
+  if (resolved.startTime !== undefined && !validStartTime(resolved.startTime))
+    throw new RepositoryError("invalid_input", "Check the start time.");
   const training: TTraining = {
+    ...(resolved.startTime && { startTime: resolved.startTime }),
     id: createId(),
     date,
     name: null,

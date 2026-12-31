@@ -4,13 +4,21 @@ import { Link } from "wouter";
 import { formatDateInContext, addDays, parseDateKey } from "../../lib/dates";
 import { appHref, getAppPath, navigateApp, useAppSearch } from "../../lib/navigation";
 import { formatDuration } from "../../lib/numbers";
+import { trainingDestination } from "../../lib/stats";
 import { exerciseRecords } from "../../lib/stats/records";
 import { periods, startOfPeriod } from "../../lib/stats/trend";
 import { PeriodNav, Range, Trend } from "../charts/trend";
 import { exerciseProgressClasses as c } from "./exercise-progress.styles";
 import type { IExerciseProgressProps } from "./exercise-progress.types";
 
-export function ExerciseProgress({ exercise, sets, today, trainings }: IExerciseProgressProps) {
+export function ExerciseProgress({
+  exercise,
+  sets,
+  today,
+  trainings,
+  allSets,
+  exercises,
+}: IExerciseProgressProps) {
   const params = new URLSearchParams(useAppSearch());
   const update = (key: string, value: string) => {
     params.delete("selected");
@@ -103,6 +111,7 @@ export function ExerciseProgress({ exercise, sets, today, trainings }: IExercise
         onEnd={(until) => update("until", until)}
       />
       <Trend
+        plotHeight={98}
         key={period + end + monthly + volume}
         points={points}
         metric={label}
@@ -129,12 +138,29 @@ export function ExerciseProgress({ exercise, sets, today, trainings }: IExercise
                 : "Daily " + label.toLowerCase()}
         </p>
       )}
-      {active?.ids.map((id) => (
-        <Link className={c.training} key={id} href={appHref("/trainings/" + id, { from: getAppPath() })}>
-          {trainings.find((row) => row.id === id)?.name ?? exercise.name} ·{" "}
-          {date(sets.find((set) => set.trainingId === id)!.date)} <Icon name="Right" />
-        </Link>
-      ))}
+      {active && !activity && (
+        <div className={c.row}>
+          <strong>{date(active.date)}</strong>
+          <span>
+            {active.ids.length} {active.ids.length === 1 ? "session" : "sessions"} ·{" "}
+            {sets.filter((s) => s.date === active.date).length} sets
+          </span>
+        </div>
+      )}
+      {active?.ids.map((id) => {
+        const training = trainings.find((row) => row.id === id);
+        if (!training) return null;
+        const { title, detail } = trainingDestination(training, allSets, exercises);
+        return (
+          <Link className={c.training} key={id} href={appHref("/trainings/" + id, { from: getAppPath() })}>
+            <span>
+              {title} · {date(training.date)}
+              <span className={c.detail}>{detail}</span>
+            </span>
+            <Icon name="Right" />
+          </Link>
+        );
+      })}
     </section>
   );
 }

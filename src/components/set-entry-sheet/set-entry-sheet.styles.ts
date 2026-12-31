@@ -1,6 +1,6 @@
 import clsx from "clsx";
 
-const form = clsx("flex flex-col gap-5");
+const form = clsx("flex flex-col gap-3 [&_input]:scroll-mb-20");
 
 const sentence = clsx("text-base leading-normal tracking-tight");
 
@@ -30,7 +30,7 @@ const hint = clsx("m-0 text-sm text-ink-soft");
 
 const error = clsx("m-0 text-sm font-medium");
 
-const actions = clsx("flex flex-col gap-2");
+const actions = clsx("sticky bottom-0 flex flex-col gap-2 bg-ground-raised py-2");
 const trainingPicker = clsx("m-0 min-w-0 border-0 p-0");
 const trainingLabel = clsx("mb-2 text-sm text-muted");
 const trainingOptions = clsx("grid gap-2");
@@ -50,6 +50,7 @@ export const setEntrySheetClasses = {
   trainingPicker,
   trainingLabel,
   trainingOptions,
+  summary: clsx("cursor-pointer min-h-11 py-3 text-sm text-accent"),
   destination: clsx(
     "relative flex flex-col justify-center min-h-11 border border-rule rounded-xl pl-3 pr-9 py-2 text-left text-sm wrap-anywhere aria-pressed:bg-tint aria-pressed:border-accent group",
   ),

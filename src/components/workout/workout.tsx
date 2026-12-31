@@ -149,7 +149,22 @@ function WorkoutEditor({ initial, generation, exercises, sets, revision }: IWork
             value={draft.date}
             onChange={(event) => {
               const date = event.target.value;
-              if (date && date <= today) update({ ...draft, date });
+              if (date && date <= today) {
+                const next = { ...draft, date };
+                if (date !== draft.date) delete next.startTime;
+                update(next);
+              }
+            }}
+          />
+          <Field
+            label="Start time, optional"
+            type="time"
+            value={draft.startTime ?? ""}
+            onChange={(event) => {
+              const next = { ...draft };
+              if (event.target.value) next.startTime = event.target.value;
+              else delete next.startTime;
+              update(next);
             }}
           />
         </div>

@@ -3,7 +3,7 @@ import { appendWorkoutSet, readWorkout, undoWorkoutSet } from "../../lib/db/work
 import { useToast } from "../ui";
 import { ExerciseFilters } from "../exercise-filters";
 import { filterExercises } from "../../lib/stats/library";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { formatDateInContext } from "../../lib/dates";
@@ -79,6 +79,7 @@ function SetEntryForm({
   const [secondsText, setSecondsText] = useState(
     initial?.seconds != null ? String(initial.seconds % 60).padStart(2, "0") : "",
   );
+  const [noteVisible, showNote] = useState(Boolean(set));
   const [note, setNote] = useState(set?.note ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -95,10 +96,15 @@ function SetEntryForm({
     .filter((row) => row.completed).length;
   const resolvedTarget =
     target ??
-    matching ??
-    (!dayTrainings.length || isSession || dayTrainings.length === 1
+    (matching && !dayTrainings.length ? matching : undefined) ??
+    (!matching && (!dayTrainings.length || isSession || dayTrainings.length === 1)
       ? { newTraining: true as const }
       : undefined);
+  const selectedDestination = destinations.find(
+    ({ training }) =>
+      resolvedTarget && "trainingId" in resolvedTarget && resolvedTarget.trainingId === training.id,
+  );
+  const [startTime, setStartTime] = useState("");
   const [duration, setDuration] = useState(
     initial?.durationSeconds ? String(Math.round((initial.durationSeconds * 100) / 60) / 100) : "",
   );
@@ -201,7 +207,10 @@ function SetEntryForm({
             exerciseId: exercise.id,
             date,
             note,
-            target: resolvedTarget,
+            target:
+              "newTraining" in resolvedTarget && startTime
+                ? { ...resolvedTarget, startTime }
+                : resolvedTarget,
             ...result.values,
           });
       onSaved(saved);
@@ -314,7 +323,10 @@ function SetEntryForm({
         max={todayKey}
         required
         disabled={fixedTraining}
-        onChange={(event) => onDateChange(event.target.value)}
+        onChange={(event) => {
+          setStartTime("");
+          onDateChange(event.target.value);
+        }}
       />
 
       <fieldset className={setEntrySheetClasses.trainingPicker}>
@@ -331,7 +343,8 @@ function SetEntryForm({
                 onClick={() => onTargetChange(matching)}
               >
                 <Icon name="Check" className={setEntrySheetClasses.selected} />
-                Active workout · {completed} completed
+                Active workout {matching.draft.startTime && "· " + matching.draft.startTime} · {completed}{" "}
+                completed
               </button>
             )}
             {destinations.map(({ training, title, detail }) => {
@@ -343,22 +356,40 @@ function SetEntryForm({
                 resolvedTarget && "trainingId" in resolvedTarget && resolvedTarget.trainingId === training.id,
               );
               return (
-                <button
-                  key={training.id}
-                  type="button"
-                  disabled={fixedTraining}
-                  aria-label={[title, matching.length > 1 ? ordinal : "", detail].filter(Boolean).join(" · ")}
-                  aria-pressed={isSelected}
-                  className={setEntrySheetClasses.destination}
-                  onClick={() => onTargetChange({ trainingId: training.id })}
-                >
-                  <Icon name="Check" className={setEntrySheetClasses.selected} />
-                  <strong>
-                    {title}
-                    {matching.length > 1 ? ` · ${ordinal}` : ""}
-                  </strong>
-                  {detail && <span className={setEntrySheetClasses.destinationDetail}>{detail}</span>}
-                </button>
+                <Fragment key={training.id}>
+                  <button
+                    type="button"
+                    disabled={fixedTraining}
+                    aria-label={[title, matching.length > 1 ? ordinal : "", detail]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    aria-pressed={isSelected}
+                    className={setEntrySheetClasses.destination}
+                    onClick={() => onTargetChange({ trainingId: training.id })}
+                  >
+                    <Icon name="Check" className={setEntrySheetClasses.selected} />
+                    <strong>
+                      {title}
+                      {matching.length > 1 ? ` · ${ordinal}` : ""}
+                    </strong>
+                    {detail && <span className={setEntrySheetClasses.destinationDetail}>{detail}</span>}
+                  </button>
+                  {matching.length > 1 && (
+                    <details>
+                      <summary className={setEntrySheetClasses.summary}>Session {ordinal} details</summary>
+                      {sets
+                        .filter((s) => s.trainingId === training.id)
+                        .map((s) => {
+                          const item = exercises.find((e) => e.id === s.exerciseId);
+                          return (
+                            <p key={s.id} className={setEntrySheetClasses.hint}>
+                              {item?.name} · {item && formatSetValues(item.metric, s)} {s.note}
+                            </p>
+                          );
+                        })}
+                    </details>
+                  )}
+                </Fragment>
               );
             })}
             {!fixedTraining ? (
@@ -377,14 +408,28 @@ function SetEntryForm({
           <p className={setEntrySheetClasses.hint}>Starts a new training on this date.</p>
         )}
       </fieldset>
+      {!set && resolvedTarget && "newTraining" in resolvedTarget && date !== todayKey && (
+        <Field
+          label="Start time, optional"
+          type="time"
+          value={startTime}
+          onChange={(event) => setStartTime(event.target.value)}
+        />
+      )}
 
-      <Field
-        label="Note, optional"
-        value={note}
-        placeholder="How did it feel?"
-        maxLength={140}
-        onChange={(event) => setNote(event.target.value)}
-      />
+      {noteVisible || isSession ? (
+        <Field
+          label="Note, optional"
+          value={note}
+          placeholder="How did it feel?"
+          maxLength={140}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      ) : (
+        <Button variant="quiet" onClick={() => showNote(true)}>
+          Add note
+        </Button>
+      )}
 
       {error ? (
         <p role="alert" className={setEntrySheetClasses.error}>
@@ -396,11 +441,16 @@ function SetEntryForm({
         <Button type="submit" disabled={isSaving || !ready}>
           {resolvedTarget && "draft" in resolvedTarget
             ? "Add to active workout"
-            : set
-              ? "Save"
-              : chooseActivity
-                ? "Save activity"
-                : `Log ${noun}`}
+            : selectedDestination && !set && !fixedTraining
+              ? "Add to " +
+                (selectedDestination.training.startTime
+                  ? selectedDestination.training.startTime + " training"
+                  : selectedDestination.title)
+              : set
+                ? "Save"
+                : chooseActivity
+                  ? "Save activity"
+                  : `Log ${noun}`}
         </Button>
         {set && onDelete ? (
           <Button variant="quiet" onClick={handleDelete} disabled={isSaving}>

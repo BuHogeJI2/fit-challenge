@@ -1,3 +1,4 @@
+import { validStartTime } from "../workout/draft";
 import { getDataGeneration } from "./data-generation";
 import { db } from "./db";
 import type { TTraining, TTrainingTarget, TTrainingUndo } from "./db.types";
@@ -15,6 +16,7 @@ export type TTrainingInput = {
 
 export type TTrainingUpdate = {
   durationSeconds?: number | null;
+  startTime?: string | null;
   date: string;
   name: string | null;
   note: string | null;
@@ -99,6 +101,11 @@ export const updateTraining = async (id: string, update: TTrainingUpdate) => {
     }
 
     const next: TTraining = { ...training, date: update.date, name, note, updatedAt: timestamp };
+    if (update.startTime === null) delete next.startTime;
+    else if (update.startTime !== undefined) {
+      if (!validStartTime(update.startTime)) throw new RepositoryError("invalid_input", "Check the start time.");
+      next.startTime = update.startTime;
+    }
     if (update.durationSeconds === null) delete next.durationSeconds;
     else if (update.durationSeconds !== undefined) {
       if (!Number.isSafeInteger(update.durationSeconds) || update.durationSeconds <= 0) {
