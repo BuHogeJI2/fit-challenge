@@ -4,7 +4,7 @@ import { formatFullDate } from "../../lib/dates";
 import { navigateApp, appHref } from "../../lib/navigation";
 import { ChangeHistory } from "../food-details/change-history";
 import { FoodDetails } from "../food-details";
-import { foodTitle, usualRows } from "../../lib/nutrition/serving";
+import { foodTitle, usualRows, servingText } from "../../lib/nutrition/serving";
 import { FoodPicker } from "../food-picker";
 import { FoodLibrary } from "../food-library";
 import { useState, useRef } from "react";
@@ -39,7 +39,7 @@ export function FoodLog({
   const [meal, choose] = useState(section);
   const [creating, create] = useState(false);
   const [browse, setBrowse] = useState(false);
-  const [feedback, notify] = useState<TToast>();
+  const [feedback, notify] = useState<TToast & { announcement?: string }>();
   const retry = useRef<{ food: TFoodEntry[]; key: string } | null>(null);
   const pending = useRef(false);
   const [checked, check] = useState("");
@@ -133,7 +133,17 @@ export function FoodLog({
       };
     mark(false);
     if (quick) {
-      notify(notice);
+      const amount = items.length > 1 ? items.length + " items" : servingText(items[0]).split(" · ")[0];
+      notify({
+        ...notice,
+        message: "Added · " + amount,
+        announcement:
+          items.map((item) => item.name + " · " + servingText(item)).join(", ") +
+          " added to " +
+          items[0].section +
+          " · " +
+          formatFullDate(items[0].date),
+      });
       check(items[0].templateId ?? items[0].ref);
       clearTimeout(timer.current);
       timer.current = window.setTimeout(() => check(""), 850);
@@ -367,8 +377,13 @@ export function FoodLog({
         )}
       </div>
       {picker && (
-        <div className={c.feedback} role="status">
-          <span className={c.message}>{feedback?.message}</span>
+        <div className={c.feedback}>
+          <span className={c.message} aria-hidden>
+            {feedback?.message ?? "Tap a name to change the portion."}
+          </span>
+          <span className={c.live} role="status" aria-atomic="true">
+            {feedback?.announcement ?? feedback?.message}
+          </span>
           {feedback?.action && (
             <Button
               variant="quiet"

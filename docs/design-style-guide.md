@@ -39,3 +39,8 @@ editor. Swipe left for Repeat and Delete or use the same actions in the editor.
 Portion controls show the active unit outside the editable number.
 Use ≈ for rounded equivalents and a maximum of two decimal places.
 Steps and presets use the selected unit. Highlight an exact match only.
+
+Keep the food picker order and feedback height fixed while adding items.
+The short confirmation shows the amount. The live region announces the
+name, quantity, meal and date. The date row includes Today only on other
+dates. Move the status to its own line when the controls no longer fit.

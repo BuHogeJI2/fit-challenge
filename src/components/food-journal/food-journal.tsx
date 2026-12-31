@@ -133,6 +133,16 @@ export function FoodJournal() {
             ) : (
               <span />
             )}
+            {date !== today && (
+              <Button
+                variant="quiet"
+                className={c.today}
+                aria-label="Go to today"
+                onClick={() => change(today)}
+              >
+                Today
+              </Button>
+            )}
             <Button
               variant="quiet"
               disabled={date >= today}
@@ -142,11 +152,6 @@ export function FoodJournal() {
               <Icon name="Right" />
             </Button>
           </div>
-          {date !== today && (
-            <Button variant="quiet" onClick={() => change(today)}>
-              Go to today
-            </Button>
-          )}
           <FoodSummary date={date} log={() => open("")} />
           {drafts.map((draft) => (
             <Button key={draft.id} variant="soft" onClick={() => open(draft.section, [draft.original])}>

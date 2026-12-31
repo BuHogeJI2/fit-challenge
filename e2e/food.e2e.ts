@@ -42,12 +42,12 @@ test("adding several usual portions preserves targets and undoes only the last o
   const before = await milk.boundingBox();
   for (const food of ["Milk", "Eggs", "Yogurt"]) {
     await button(page, "Add " + food + " usual portion").click();
-    await expect(page.getByText(food + " added", { exact: false })).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("status")).toContainText(food + " · ");
     expect(await milk.boundingBox()).toEqual(before);
   }
   await expect(page.getByText("374 kcal", { exact: true })).toBeAttached();
   await button(page, "Undo").click();
-  await expect(page.getByText("Addition undone.")).toBeVisible();
+  await expect(page.getByText("Addition undone.").first()).toBeVisible();
   expect(await milk.boundingBox()).toEqual(before);
   await button(page, "Close").click();
   await expect(page.getByText("254 kcal", { exact: true })).toBeVisible();
@@ -108,7 +108,7 @@ test("repeat previews a changed breakfast and reverses the whole copy", async ({
 test("marked days stay visible across filters, reload and automatic rollover", async ({ page }) => {
   await button(page, "Add to Breakfast").click();
   await button(page, "Add Milk usual portion").click();
-  await expect(page.getByText(/Milk added/)).toBeVisible();
+  await expect(page.getByText("Added · 200 ml")).toBeVisible();
   await button(page, "Close").click();
   await button(page, "In progress").click();
   await page.getByRole("button", { name: /^Incomplete/ }).click();
@@ -299,17 +299,47 @@ test("undoing a source keeps unsaved fields, even incomplete input", async ({ pa
   await expect(page.getByText("672 kcal", { exact: true })).toBeVisible();
 });
 
-test("the entire macro legend opens the selected day and keeps label calories", async ({page}) => {
+test("the entire macro legend opens the selected day and keeps label calories", async ({ page }) => {
   await button(page, "Add to Breakfast").click();
   for (const food of ["Milk", "Eggs", "Yogurt"]) {
     await button(page, "Add " + food + " usual portion").click();
     await expect(button(page, "Undo")).toBeEnabled();
   }
   await button(page, "Close").click();
-  await page.getByText("C 21.4 g", { exact:true }).click();
+  await page.getByText("C 21.4 g", { exact: true }).click();
   const sheet = page.getByRole("dialog");
   for (const value of ["30.12.2026", "374 kcal", "33.8%", "22.9%", "43.3%"])
-    await expect(sheet.getByText(value, { exact:true })).toBeVisible();
+    await expect(sheet.getByText(value, { exact: true })).toBeVisible();
   await button(page, "Done").click();
   await expect(button(page, "How macro energy is calculated")).toBeFocused();
+});
+
+test("rapid quick add preserves the ranked list, announces context and writes once", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await button(page, "Add to Breakfast").click();
+  const add = button(page, "Add Yogurt usual portion");
+  await add.waitFor();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  const before = await add.boundingBox();
+  await add.evaluate((node: HTMLButtonElement) => {
+    node.click();
+    node.click();
+  });
+  await expect(page.getByText("Added · 150 g")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+    "Yogurt · 150 g added to Breakfast · 30.12.2026",
+  );
+  expect(await add.boundingBox()).toEqual(before);
+  expect(
+    await page.evaluate(async (path) => (await import(path)).db.foodLog.count(), "/src/lib/db/db.ts"),
+  ).toBe(1);
+});
+
+test("date shortcuts preserve day status and return to today", async ({ page }) => {
+  await expect(button(page, "Go to today")).toHaveCount(0);
+  await button(page, "Previous day").click();
+  await expect(page.getByLabel("Journal date")).toHaveValue("2026-12-29");
+  await button(page, "Go to today").click();
+  await expect(page.getByLabel("Journal date")).toHaveValue("2026-12-30");
+  await expect(button(page, "Go to today")).toHaveCount(0);
 });

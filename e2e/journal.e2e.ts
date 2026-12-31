@@ -523,12 +523,12 @@ test("quick add targets a backdated Snack and undoes only the saved portion", as
   await button(page, "Add to Snack").click();
   await button(page, "Add Eggs usual portion").click();
   const sheet = page.getByRole("dialog");
-  await expect(sheet.getByText(/Eggs added/)).toBeVisible();
+  await expect(sheet.getByText("Added · 2 pcs")).toBeVisible();
   expect((await snapshot(page)).foodLog).toMatchObject([
     { date: "2026-12-20", section: "Snack", grams: 110 },
   ]);
   await sheet.getByRole("button", { name: "Undo" }).click();
-  await expect(sheet.getByText("Addition undone.")).toBeVisible();
+  await expect(sheet.getByText("Addition undone.").first()).toBeVisible();
   expect((await snapshot(page)).foodLog).toEqual([]);
   await sheet.getByRole("button", { name: /^Eggs Farm/ }).click();
   await input(page, "Portion").fill("1");

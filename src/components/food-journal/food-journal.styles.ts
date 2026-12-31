@@ -26,7 +26,8 @@ export const foodJournalClasses = {
   catalog: clsx(
     "max-h-[min(42dvh,max(7rem,calc(var(--sheet-height,100dvh)-21rem)))] overflow-y-auto overscroll-contain [overflow-anchor:none]",
   ),
-  message: clsx("truncate"),
+  live: clsx("sr-only"),
+  message: clsx("truncate text-sm"),
   feedback: clsx(
     "sticky bottom-0 z-10 flex h-12 items-center justify-between rounded-xl px-2 text-sm text-accent has-[button]:bg-tint bg-ground-raised",
   ),
@@ -61,13 +62,16 @@ export const foodJournalClasses = {
   proteinLabel: clsx("inline-flex items-center gap-1 text-xs before:size-2 before:shrink-0 before:rounded-full before:bg-accent"),
   carbsLabel: clsx("inline-flex items-center gap-1 text-xs before:size-2 before:shrink-0 before:rounded-full before:bg-carbs"),
   fatLabel: clsx("inline-flex items-center gap-1 text-xs before:size-2 before:shrink-0 before:rounded-full before:bg-fat"),
-  dayStatus: clsx("min-h-11 max-w-[34vw] @max-[18.5rem]:max-w-full text-xs font-semibold text-accent"),
+  dayStatus: clsx("min-h-11 max-w-[34vw] @max-[20rem]:max-w-full text-xs font-semibold text-accent"),
   pill: clsx("inline-block rounded-full bg-tint px-2 py-1"),
   statusOption: clsx(
     "flex flex-col gap-1 border border-rule rounded-xl p-3 text-left aria-pressed:bg-tint aria-pressed:border-accent",
   ),
+  today: clsx("text-xs font-semibold text-accent"),
   dateBar: clsx(
-    "grid min-w-0 grid-cols-[2.75rem_minmax(0,1fr)_auto_2.75rem] @max-[18.5rem]:grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] @max-[18.5rem]:[&>:nth-child(3)]:col-span-full @max-[18.5rem]:[&>:nth-child(3)]:row-start-2 @max-[18.5rem]:[&>:nth-child(3)]:justify-self-center items-center gap-1 text-xl",
+    "grid grid-cols-[2.75rem_minmax(0,1fr)_auto_auto_2.75rem] items-center gap-1 text-xl [&>:last-child]:col-start-5",
+    "@max-[20rem]:grid-cols-[2.75rem_minmax(0,1fr)_auto_2.75rem] @max-[20rem]:[&>:last-child]:col-start-4",
+    "@max-[20rem]:[&>:nth-child(3)]:col-span-full @max-[20rem]:[&>:nth-child(3)]:row-start-2 @max-[20rem]:[&>:nth-child(3)]:justify-self-center",
   ),
   date: clsx(
     "relative flex min-w-0 min-h-11 flex-1 items-center justify-center text-sm wrap-anywhere font-semibold focus-within:ring-2 focus-within:ring-accent",
