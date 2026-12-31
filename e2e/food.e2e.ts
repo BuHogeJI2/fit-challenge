@@ -128,9 +128,7 @@ test("marked days stay visible across filters, reload and automatic rollover", a
   await expect(button(page, "Included")).toBeVisible();
 });
 
-test("one editor reviews linked dates, saves once and restores the original after reload", async ({
-  page,
-}) => {
+async function seedDish(page: Page) {
   await page.evaluate(async (path) => {
     const { db } = await import(path);
     const food = {
@@ -164,8 +162,15 @@ test("one editor reviews linked dates, saves once and restores the original afte
   }, "/src/lib/db/db.ts");
   await page.goto("/#/food?date=2026-12-29");
   await expect(page.getByText("672 kcal", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: /^Bake 250/ }).click();
-  await button(page, "Edit source").click();
+}
+
+test("one editor reviews linked dates, saves once and restores the original after reload", async ({
+  page,
+}) => {
+  await seedDish(page);
+  await button(page, "Library").click();
+  await page.getByRole("button", { name: /^Bake/ }).click();
+  await button(page, "Edit").click();
   await page.getByLabel("Calories", { exact: true }).fill("180");
   await page.getByLabel("Name", { exact: true }).fill("Bake II");
   await button(page, "Review changes").click();
@@ -175,6 +180,7 @@ test("one editor reviews linked dates, saves once and restores the original afte
   await expect(page.getByText(/Saved 30.12.2026/)).toBeVisible();
   await button(page, "Close").click();
   await page.reload();
+  await button(page, "Journal").click();
   await expect(page.getByText("720 kcal", { exact: true })).toBeVisible();
   await button(page, "Library").click();
   await page.getByRole("button", { name: /^Bake II/ }).click();
@@ -238,4 +244,57 @@ test("repeat crosses New Year and edits only the copy", async ({ page }) => {
   await expect(page.getByText("297 kcal", { exact: true })).toBeVisible();
   await button(page, "Undo").click();
   await expect(button(page, "Repeat yesterday’s breakfast")).toBeVisible();
+});
+
+for (const save of [true, false]) {
+  test(
+    "portion survives editing the source and reload before " + (save ? "save" : "cancel"),
+    async ({ page }) => {
+      await seedDish(page);
+      await page.getByRole("button", { name: /^Bake 150/ }).click();
+      const field = page.getByLabel("Portion", { exact: true });
+      await field.fill("200");
+      await expect(page.getByText("336 kcal", { exact: true })).toBeVisible();
+      await button(page, "Edit source").click();
+      await page.getByLabel("Calories", { exact: true }).fill("180");
+      await button(page, "Review changes").click();
+      await button(page, "Back to edit").click();
+      await button(page, "Review changes").click();
+      await button(page, "Save and update all").click();
+      await expect(field).toHaveValue("200");
+      await expect(page.getByText("360 kcal", { exact: true })).toBeVisible();
+      await expect(field).toBeFocused();
+      await page.reload();
+      await expect(field).toHaveValue("200");
+      await expect(page.getByText("360 kcal", { exact: true })).toBeVisible();
+      await button(page, save ? "Save entry" : "Cancel").click();
+      await expect(page.getByText(save ? "810 kcal" : "720 kcal", { exact: true })).toBeVisible();
+      const result = await page.evaluate(async (path) => {
+        const { db } = await import(path);
+        return [await db.foodLog.get("row1"), await db.portionDrafts.count()];
+      }, "/src/lib/db/db.ts");
+      expect(result).toMatchObject([{ grams: save ? 200 : 150, section: "Lunch", date: "2026-12-29" }, 0]);
+    },
+  );
+}
+
+test("undoing a source keeps unsaved fields, even incomplete input", async ({ page }) => {
+  await seedDish(page);
+  await page.getByRole("button", { name: /^Bake 150/ }).click();
+  const field = page.getByLabel("Portion", { exact: true });
+  await field.fill("2,");
+  await button(page, "Edit source").click();
+  await button(page, "Cancel").click();
+  await expect(field).toHaveValue("2,");
+  await expect(button(page, "Save entry")).toBeDisabled();
+  await field.fill("200");
+  await button(page, "Edit source").click();
+  await page.getByLabel("Calories", { exact: true }).fill("180");
+  await button(page, "Review changes").click();
+  await button(page, "Save and update all").click();
+  await button(page, "Undo").click();
+  await expect(field).toHaveValue("200");
+  await expect(page.getByText("336 kcal", { exact: true })).toBeVisible();
+  await button(page, "Cancel").click();
+  await expect(page.getByText("672 kcal", { exact: true })).toBeVisible();
 });

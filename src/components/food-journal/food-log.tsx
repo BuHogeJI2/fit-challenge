@@ -15,6 +15,7 @@ import { blankFood, startPortion } from "../../lib/nutrition/entry";
 import type { TFood, TFoodEntry } from "../../lib/nutrition/food.types";
 import { Button, Sheet, useToast, type TToast } from "../ui";
 import { FoodEditor } from "./food-editor";
+import { PortionSession } from "./portion-session";
 import { Portions } from "./portions";
 import { foodJournalClasses as c } from "./food-journal.styles";
 import type { IFoodLogProps } from "./food-journal.types";
@@ -24,6 +25,7 @@ export function FoodLog({
   today,
   section = "",
   initial,
+  restored,
   remove,
   source,
   library = false,
@@ -63,6 +65,20 @@ export function FoodLog({
       <Sheet open title="Food" onClose={close}>
         <Loading label="food picker" />
       </Sheet>
+    );
+  if (rows?.[0]?.revision)
+    return (
+      <PortionSession
+        row={rows[0]}
+        restored={restored}
+        foods={foods}
+        recent={recent}
+        generation={generation}
+        today={today}
+        close={close}
+        remove={remove}
+        repeat={(row) => setRows(startPortion([row], today, row.section))}
+      />
     );
   const selected = foods.find((f) => f.id === detail);
   const dismiss = () => {
@@ -170,19 +186,17 @@ export function FoodLog({
         : "Change history"
       : edit
         ? (edit.revision ? "Edit " : "New ") + foodTitle(edit).toLowerCase()
-        : rows?.[0]?.revision
-          ? "Edit portion"
-          : selected && !rows
-            ? foodTitle(selected) + " details"
-            : (creating || library) && !rows
-              ? "Create food"
-              : rows
-                ? "Choose portion"
-                : browse
-                  ? "Library"
-                  : meal
-                    ? "Add to " + meal
-                    : "Add food";
+        : selected && !rows
+          ? foodTitle(selected) + " details"
+          : (creating || library) && !rows
+            ? "Create food"
+            : rows
+              ? "Choose portion"
+              : browse
+                ? "Library"
+                : meal
+                  ? "Add to " + meal
+                  : "Add food";
   return (
     <Sheet open dirty={dirty} title={title} onClose={dismiss}>
       {!library && (
@@ -269,14 +283,6 @@ export function FoodLog({
             {" "}
             <Portions
               key={rows[0].id}
-              onSource={(id) => {
-                if (!dirty || confirm("Discard portion edits?")) {
-                  mark(false);
-                  setRows(null);
-                  details(id);
-                  setEdit(foods.find((f) => f.id === id) ?? null);
-                }
-              }}
               rows={rows}
               foods={foods}
               today={today}
@@ -284,30 +290,6 @@ export function FoodLog({
               cancel={cancel}
               save={(items) => run(() => record(items))}
             />
-            {!!rows[0].revision && (
-              <>
-                <Button
-                  disabled={busy}
-                  variant="outline"
-                  onClick={() => {
-                    setRows(startPortion(rows, today, rows[0].section));
-                    mark(false);
-                  }}
-                >
-                  Repeat entry
-                </Button>
-                {remove && (
-                  <Button
-                    disabled={busy}
-                    variant="quiet"
-                    className={c.error}
-                    onClick={() => void run(() => remove(rows[0]))}
-                  >
-                    Delete entry
-                  </Button>
-                )}
-              </>
-            )}
           </>
         ) : selected && history !== null ? (
           <ChangeHistory food={selected} generation={generation} saved={history} show={historyView} />

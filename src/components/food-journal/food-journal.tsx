@@ -26,6 +26,7 @@ export function FoodJournal() {
   const date = selected && parseDateKey(selected) && selected <= today ? selected : today;
   const rows = useLiveQuery(() => journalOn(date), [date]);
   const marked = useLiveQuery(async () => !!(await db.foodDays.get(date)), [date]);
+  const drafts = useLiveQuery(() => db.portionDrafts.toArray(), []);
   const previous = useLiveQuery(() => journalOn(addDays(date, -1)), [date]);
   const [copy, setCopy] = useState<{ source: TFoodEntry[]; date: string; generation: number } | null>(null);
   const yesterday = (previous ?? []).filter((r) => r.date === addDays(date, -1));
@@ -33,7 +34,7 @@ export function FoodJournal() {
   const [picked, setPicked] = useState<TFoodEntry[] | null>(null);
   const section = params.get("meal") ?? "";
   const toast = useToast();
-  if (!rows || marked === undefined || !previous || generation === undefined)
+  if (!drafts || !rows || marked === undefined || !previous || generation === undefined)
     return <Loading label="food journal" />;
   const library = params.has("library");
   const change = (date: string) => {
@@ -42,7 +43,13 @@ export function FoodJournal() {
   const open = (section: string, entries: TFoodEntry[] | null = null) => {
     setPicked(entries);
     navigateApp(
-      appHref("/food", { date, log: "food", meal: section || null, entries: entries ? "1" : null }),
+      appHref("/food", {
+        date,
+        log: "food",
+        meal: section || null,
+        entries: entries ? "1" : null,
+        entry: entries?.[0]?.revision ? entries[0].id : null,
+      }),
       { state: { journal: true } },
     );
   };
@@ -68,6 +75,9 @@ export function FoodJournal() {
       toast.show({ message: "Could not delete. Reload and retry." });
     }
   };
+  const entry = params.get("entry");
+  const restored = drafts.find((d) => d.id === entry);
+  const target = restored?.original ?? rows.find((r) => r.id === entry);
   const ordered = [...rows].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const groups = new Set([
     ...sections,
@@ -138,6 +148,11 @@ export function FoodJournal() {
             </Button>
           )}
           <FoodSummary date={date} log={() => open("")} />
+          {drafts.map((draft) => (
+            <Button key={draft.id} variant="soft" onClick={() => open(draft.section, [draft.original])}>
+              Resume {draft.original.name} · {formatFullDate(draft.original.date)}
+            </Button>
+          ))}
           <div className={c.meals}>
             {[...groups].map((name) => {
               const items = ordered.filter((row) => row.section === name);
@@ -225,7 +240,8 @@ export function FoodJournal() {
       ) : null}
       {(params.get("log") === "food" || params.get("log") === "manage") && (
         <FoodLog
-          key={date}
+          key={date + entry + generation}
+          restored={restored}
           today={today}
           date={date}
           section={section}
@@ -233,7 +249,7 @@ export function FoodJournal() {
             await remove(row);
             close();
           }}
-          initial={params.has("entries") ? picked : null}
+          initial={target ? [target] : params.has("entries") ? picked : null}
           library={params.get("log") === "manage"}
           source={params.get("source") ?? undefined}
           close={close}

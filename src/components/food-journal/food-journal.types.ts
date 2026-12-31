@@ -1,4 +1,11 @@
-import type { TPortionValue, TFood, TFoodEntry, TIngredient } from "../../lib/nutrition/food.types";
+import type {
+  TPortionDraft,
+  TCorrection,
+  TPortionValue,
+  TFood,
+  TFoodEntry,
+  TIngredient,
+} from "../../lib/nutrition/food.types";
 
 export interface IFoodSummaryProps {
   date: string;
@@ -7,6 +14,7 @@ export interface IFoodSummaryProps {
 }
 
 export interface IFoodLogProps {
+  restored?: TPortionDraft;
   today: string;
   date: string;
   section?: string;
@@ -19,7 +27,7 @@ export interface IFoodLogProps {
 
 export interface IFoodEditorProps {
   generation: number;
-  corrected: (record: import("../../lib/nutrition/food.types").TCorrection) => void;
+  corrected: (record: TCorrection) => void;
   duplicate: (food: TFood) => void;
   food: TFood;
   items: TFood[];
@@ -48,7 +56,13 @@ export interface IPortionControlProps {
 }
 
 export interface IPortionsProps {
-  onSource: (id: string) => void;
+  session?: {
+    draft: TPortionDraft;
+    change: (patch: Partial<TPortionDraft>) => void;
+    onSource: () => void;
+    blocked: boolean;
+    deleted: boolean;
+  };
   rows: TFoodEntry[];
   foods: TFood[];
   today: string;
@@ -70,4 +84,12 @@ export interface IDayStatusProps {
   today: string;
   marked: boolean;
   generation: number;
+}
+
+export interface IPortionSessionProps extends Pick<IFoodLogProps, "close" | "remove" | "restored" | "today"> {
+  row: TFoodEntry;
+  foods: TFood[];
+  recent: TFoodEntry[];
+  generation: number;
+  repeat: (row: TFoodEntry) => void;
 }

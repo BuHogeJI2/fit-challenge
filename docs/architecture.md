@@ -266,3 +266,12 @@ Each new correction stores the reviewed day and meal totals in the same
 transaction as the food versions. Change history displays these snapshots
 even after later journal edits. Reverting records a separate timestamp.
 Older events show only the known entries and values.
+
+A journal entry can have one local editing draft per ID. The editor keeps
+the raw number and exact amount separate and queues writes in input order.
+Each write compares the preceding draft and data generation. Save compares
+the original entry and removes the draft in the same transaction. Closing
+the editor keeps the draft accessible from Food. Cancel discards it.
+A source correction commits independently and refreshes the saved baseline
+of the pending edit. Changing the amount per piece requires a choice between
+the measured amount and the piece count.

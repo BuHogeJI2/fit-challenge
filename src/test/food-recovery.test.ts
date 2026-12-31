@@ -196,3 +196,25 @@ it("restores v10 and retains unfinished fields, times and preferences through v1
   await restoreBackup(legacy.data);
   expect(await db.portionDrafts.count()).toBe(0);
 });
+
+import { finishPortionDraft, storePortionDraft } from "../lib/db/portion-drafts.repo";
+import { portionValue } from "../lib/nutrition/portion-value";
+
+it("rejects stale draft writes, concurrent entry updates and pre-restore operations", async () => {
+  const legacy = parseBackup(JSON.stringify(legacyFoodJournal()));
+  if (!legacy.ok) throw Error(legacy.errors.join());
+  await restoreBackup(legacy.data);
+  const original = legacy.data.foodLog![0];
+  const generation = await getDataGeneration();
+  const draft = {
+    original, id:original.id, revision:1, date:original.date, section:original.section,
+    custom:"", route:"/food", focus:"Portion", scroll:0, sourceFactor:250, value:portionValue(original),
+  };
+  await storePortionDraft(draft, undefined, generation);
+  await expect(storePortionDraft(draft, undefined, generation)).rejects.toThrow(/another window/);
+  await db.foodLog.update(original.id, {revision:2});
+  await expect(finishPortionDraft(original,draft,generation,original)).rejects.toThrow(/changed/);
+  expect(await db.portionDrafts.get(original.id)).toEqual(draft);
+  await restoreBackup(legacy.data);
+  await expect(storePortionDraft(draft, undefined, generation)).rejects.toThrow(/replaced/);
+});

@@ -8,11 +8,14 @@ import { Button, Field } from "../ui";
 import { foodJournalClasses as c } from "./food-journal.styles";
 import type { IPortionsProps } from "./food-journal.types";
 
-export function Portions({ onSource, rows, foods, today, save, cancel, busy }: IPortionsProps) {
-  const [date, setDate] = useState(rows[0].date);
-  const [section, choose] = useState(rows[0].section);
-  const [custom, setCustom] = useState(sections.includes(section) ? "" : section);
-  const [portions, setPortions] = useState(() =>
+export function Portions({ session, rows, foods, today, save, cancel, busy }: IPortionsProps) {
+  const [localDate, setDate] = useState(rows[0].date);
+  const [localSection, choose] = useState(rows[0].section);
+  const [localCustom, setCustom] = useState(sections.includes(localSection) ? "" : localSection);
+  const date = session?.draft.date ?? localDate;
+  const section = session?.draft.section ?? localSection;
+  const custom = session?.draft.custom ?? localCustom;
+  const [localValues, setPortions] = useState(() =>
     rows.map((row) =>
       portionValue(
         row,
@@ -20,6 +23,7 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
       ),
     ),
   );
+  const portions = session ? [session.draft.value] : localValues;
   const [omitted, exclude] = useState(new Set<string>());
   const chosen = sections.includes(section) ? section : custom.trim();
   const result = rows.map((row, i) => {
@@ -30,7 +34,12 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
     }
   });
   const selected = result.filter((row) => !omitted.has(row.id));
-  const valid = selected.length > 0 && selected.every((row) => validGrams(row.grams));
+  const valid =
+    !session?.blocked &&
+    !!date &&
+    date <= today &&
+    selected.length > 0 &&
+    selected.every((row) => validGrams(row.grams));
   const values = valid ? sumPortions(selected) : null;
   const edit = Boolean(rows[0].revision);
   return (
@@ -41,21 +50,21 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
         if (valid && chosen && !busy) void save(selected);
       }}
     >
-      <div className={c.row}>
+      <fieldset disabled={busy} className={c.row}>
         <Field
           label="Date"
           type="date"
           value={date}
           max={today}
           required
-          onChange={(e) => setDate(e.target.value)}
+          onChange={(e) => (session ? session.change({ date: e.target.value }) : setDate(e.target.value))}
         />
         <label>
           Meal
           <select
             className={c.selector}
             value={!section ? "" : sections.includes(section) ? section : "Custom"}
-            onChange={(e) => choose(e.target.value)}
+            onChange={(e) => (session ? session.change({ section: e.target.value }) : choose(e.target.value))}
           >
             <option value="" disabled>
               Choose meal
@@ -66,9 +75,14 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
             <option>Custom</option>
           </select>
         </label>
-      </div>
+      </fieldset>
       {section && !sections.includes(section) && (
-        <Field label="Meal name" value={custom} required onChange={(e) => setCustom(e.target.value)} />
+        <Field
+          label="Meal name"
+          value={custom}
+          required
+          onChange={(e) => (session ? session.change({ custom: e.target.value }) : setCustom(e.target.value))}
+        />
       )}
       {rows.map((row, index) => {
         const food = foods.find((item) => item.id === row.ref);
@@ -77,7 +91,18 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
           <div key={row.id} className={c.stack}>
             <div className={c.row}>
               <strong className={c.title}>{row.name}</strong>
-              {food?.usual && <span className={c.small}>Usual · {servingText(usualIngredient(food))}</span>}
+              {session && (
+                <Button
+                  variant="quiet"
+                  disabled={busy || row.unresolved || !food || session.deleted}
+                  onClick={session.onSource}
+                >
+                  Edit source
+                </Button>
+              )}
+              {!edit && food?.usual && (
+                <span className={c.small}>Usual · {servingText(usualIngredient(food))}</span>
+              )}
               {rows.length > 1 && (
                 <label>
                   <input
@@ -103,7 +128,11 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
                   value={value}
                   usual={food?.usual}
                   disabled={busy}
-                  change={(next) => setPortions(portions.map((v, i) => (i === index ? next : v)))}
+                  change={(next) =>
+                    session
+                      ? session.change({ value: next })
+                      : setPortions(portions.map((v, i) => (i === index ? next : v)))
+                  }
                 />
                 {edit && value.resolved !== row.grams && (
                   <span className={c.equivalent}>Was {servingText(row)}</span>
@@ -127,11 +156,17 @@ export function Portions({ onSource, rows, foods, today, save, cancel, busy }: I
       )}
       <div className={c.footer}>
         <Button disabled={!valid || !chosen || busy || date > today} type="submit">
-          {edit ? "Save entry" : chosen ? "Add to " + chosen : "Choose meal"}
+          {session?.deleted
+            ? "Save as new entry"
+            : edit
+              ? "Save entry"
+              : chosen
+                ? "Add to " + chosen
+                : "Choose meal"}
         </Button>
         {edit ? (
-          <Button variant="quiet" disabled={busy || rows[0].unresolved} onClick={() => onSource(rows[0].ref)}>
-            Edit source
+          <Button variant="quiet" disabled={busy} onClick={cancel}>
+            Cancel
           </Button>
         ) : (
           <Button variant="quiet" disabled={busy} onClick={cancel}>
