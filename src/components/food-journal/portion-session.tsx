@@ -40,7 +40,9 @@ export function PortionSession({
   const { original, value } = draft;
   const conflict = current && !same(current, original);
   const factor = food?.gramsPerUnit ?? null;
-  const conversion = value.unit === "pc" && draft.sourceFactor !== factor;
+  const factorChanged = draft.sourceFactor !== factor;
+  const conversion = value.unit === "pc" && factorChanged;
+  const displayDraft = factorChanged && !conversion ? { ...draft, value: { ...value, factor } } : draft;
   const count = value.resolved && value.factor ? value.resolved / value.factor : null;
 
   useEffect(() => {
@@ -252,10 +254,13 @@ export function PortionSession({
               today={today}
               busy={busy}
               session={{
-                draft,
+                draft: displayDraft,
                 change: (patch) =>
                   change({
                     ...patch,
+                    ...(factorChanged && patch.value && (!conversion || patch.value.unit !== "pc")
+                      ? { value: { ...patch.value, factor }, sourceFactor: factor }
+                      : {}),
                     focus: focus.current,
                     scroll: document.querySelector("dialog[open]")?.scrollTop ?? 0,
                   }),

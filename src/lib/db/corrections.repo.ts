@@ -22,7 +22,7 @@ export function listCorrections(id: string) {
   return db.corrections.where("source").equals(id).reverse().sortBy("createdAt");
 }
 
-async function writeChanges(changes: TFoodState) {
+async function writeChanges(changes: TFoodState, record?: TCorrection) {
   await db.foodVersions.bulkPut(changes.foodVersions);
   await db.foodVersions.bulkAdd(changes.foods);
   await db.foods.bulkPut(changes.foods);
@@ -30,7 +30,7 @@ async function writeChanges(changes: TFoodState) {
   const updated = await readState();
   if (
     !validFoodData(updated.foods, updated.foodLog) ||
-    !validHistory(updated.foods, updated.foodLog, updated.foodVersions, [])
+    !validHistory(updated.foods, updated.foodLog, updated.foodVersions, record ? [record] : [])
   )
     throw Error("Invalid nutrition update.");
 }
@@ -54,7 +54,7 @@ export function commitCorrection(impact: TImpact, generation: number, id: string
       after: actual.after,
       undone: false,
     };
-    await writeChanges(actual.after);
+    await writeChanges(actual.after, record);
     await db.corrections.add(record);
     return record;
   });

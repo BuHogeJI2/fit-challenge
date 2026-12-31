@@ -521,7 +521,13 @@ export const parseBackup = (text: string): TParseBackupResult => {
     !Array.isArray(portionDrafts) ||
     !portionDrafts.every(validPortionDraft) ||
     new Set(portionDrafts.map((draft) => draft.id)).size !== portionDrafts.length
-  ) report("Invalid portion drafts.");
+  ) {
+    report("Invalid portion drafts.");
+  } else if (portionDrafts.length) {
+    const originals = portionDrafts.map((draft) => draft.original);
+    if (!validFoodData(foods, originals) || !validHistory(foods, originals, foodVersions, []))
+      report("Invalid source in a portion draft.");
+  }
   const drafts = schema >= 6 ? input.data.drafts : [];
   if (
     !Array.isArray(drafts) ||

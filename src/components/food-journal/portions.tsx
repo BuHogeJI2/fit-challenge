@@ -4,6 +4,7 @@ import { servingText, usualIngredient } from "../../lib/nutrition/serving";
 import { PortionControl } from "./portion-control";
 import { displayAmount, sumPortions, validGrams } from "../../lib/nutrition/nutrients";
 import { sections } from "../../lib/nutrition/entry";
+import { Icon } from "../ui/icon";
 import { Button, Field } from "../ui";
 import { foodJournalClasses as c } from "./food-journal.styles";
 import type { IPortionsProps } from "./food-journal.types";
@@ -50,7 +51,7 @@ export function Portions({ session, rows, foods, today, save, cancel, busy }: IP
         if (valid && chosen && !busy) void save(selected);
       }}
     >
-      <fieldset disabled={busy} className={c.row}>
+      <fieldset disabled={busy} className={c.destination}>
         <Field
           label="Date"
           type="date"
@@ -59,10 +60,10 @@ export function Portions({ session, rows, foods, today, save, cancel, busy }: IP
           required
           onChange={(e) => (session ? session.change({ date: e.target.value }) : setDate(e.target.value))}
         />
-        <label>
+        <label className={c.mealLabel}>
           Meal
           <select
-            className={c.selector}
+            className={c.mealSelect}
             value={!section ? "" : sections.includes(section) ? section : "Custom"}
             onChange={(e) => (session ? session.change({ section: e.target.value }) : choose(e.target.value))}
           >
@@ -74,6 +75,7 @@ export function Portions({ session, rows, foods, today, save, cancel, busy }: IP
             ))}
             <option>Custom</option>
           </select>
+          <Icon name="Down" className={c.mealArrow} />
         </label>
       </fieldset>
       {section && !sections.includes(section) && (

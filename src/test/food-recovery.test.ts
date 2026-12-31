@@ -188,7 +188,16 @@ it("restores v10 and retains unfinished fields, times and preferences through v1
   await restoreBackup(result.data);
   await expect(restoreBackup({ ...result.data, portionDrafts: [draft, draft] })).rejects.toThrow();
   expect((await exportData()).data).toEqual(file.data);
-  file.data.portionDrafts![0].id = "foreign";
+  const saved = file.data.portionDrafts![0];
+  saved.value = { ...saved.value, unit: "pc", factor: 55, text: "1.82", resolved: 100 };
+  expect(parseBackup(serializeBackup(file)).ok).toBe(true);
+  saved.value.text = "2";
+  expect(parseBackup(serializeBackup(file)).ok).toBe(false);
+  saved.value.text = "1.82";
+  saved.original.sourceVersion = 999;
+  expect(parseBackup(serializeBackup(file)).ok).toBe(false);
+  delete saved.original.sourceVersion;
+  saved.id = "foreign";
   expect(parseBackup(serializeBackup(file)).ok).toBe(false);
   file.data.portionDrafts = [];
   file.data.drafts![0].startTime = "24:00";

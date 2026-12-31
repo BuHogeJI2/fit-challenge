@@ -2,6 +2,8 @@ import type { TPortionDraft, TFood, TFoodEntry, TNutrients, TFoodState } from ".
 import { validGrams, nutrientKeys, sumPortions } from "./nutrients";
 import { parseDateKey } from "../dates";
 import { measure } from "./units";
+import { equivalent } from "./portion-value";
+import { parseDecimal } from "../numbers";
 
 export const exact = (object: unknown, keys: string): object is Record<string, unknown> =>
   Boolean(object) &&
@@ -231,11 +233,20 @@ export function validPortionDraft(d: unknown): d is TPortionDraft {
     !(d.sourceFactor === null || validGrams(d.sourceFactor))
   ) return false;
   const v = d.value;
-  return exact(v, "basis factor resolved text unit") && typeof v.text === "string" &&
-    v.basis === (d.original.measurement?.basis ?? "g") &&
-    (v.factor === null || validGrams(v.factor)) &&
-    (v.unit === v.basis || (v.unit === "pc" && validGrams(v.factor))) &&
-    (v.resolved === null || validGrams(v.resolved));
+  if (
+    !exact(v, "basis factor resolved text unit") || typeof v.text !== "string" ||
+    v.basis !== (d.original.measurement?.basis ?? "g") ||
+    !(v.factor === null || validGrams(v.factor)) ||
+    !(v.unit === v.basis || (v.unit === "pc" && validGrams(v.factor)))
+  ) return false;
+  if (v.resolved === null) return true;
+  if (!validGrams(v.resolved)) return false;
+
+  const factor = v.unit === "pc" ? Number(v.factor) : 1;
+  const amount = parseDecimal(v.text);
+  const converted = v.resolved / factor;
+  return (validGrams(amount) && amount * factor === v.resolved) ||
+    (validGrams(converted) && equivalent(converted).text === v.text);
 }
 
 function validDays(days: unknown, rows: TFoodEntry[]) {

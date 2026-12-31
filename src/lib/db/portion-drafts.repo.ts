@@ -41,7 +41,7 @@ export function finishPortionDraft(
           throw Error("This entry changed. Compare the saved portion.");
         if (
           previous?.value.unit === "pc" &&
-          (await db.foods.get(original.ref))?.gramsPerUnit !== previous.sourceFactor
+          ((await db.foods.get(original.ref))?.gramsPerUnit ?? null) !== previous.sourceFactor
         )
           throw Error("Check the new amount per piece.");
         await savePortions([entry], generation);
