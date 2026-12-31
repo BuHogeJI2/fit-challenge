@@ -1,3 +1,4 @@
+import { addDays } from "../dates";
 import { db } from "./db";
 import { getDataGeneration } from "./data-generation";
 import { recipeValues, emptyNutrients } from "../nutrition/nutrients";
@@ -47,7 +48,11 @@ export const saveFood = (food: TFood, generation: number) =>
     return next;
   });
 
-export const savePortions = (rows: TFoodEntry[], generation: number, options?: { emptyMeal: true }) =>
+export const savePortions = (
+  rows: TFoodEntry[],
+  generation: number,
+  options?: { emptyMeal: true; source?: TFoodEntry[] },
+) =>
   db.transaction("rw", [db.foods, db.foodLog, db.foodVersions, db.meta], async () => {
     await assertGeneration(generation);
     const definitions = await db.foods.toArray();
@@ -81,6 +86,15 @@ export const savePortions = (rows: TFoodEntry[], generation: number, options?: {
         )
       )
         throw Error("Review unavailable meal items.");
+      if (options.source) {
+        const previous = (await journalOn(addDays(date, -1))).filter((r) => r.section === section);
+        if (
+          !previous.length ||
+          previous.length !== options.source.length ||
+          options.source.some((row) => !previous.some((r) => JSON.stringify(r) === JSON.stringify(row)))
+        )
+          throw Error("Yesterday’s meal changed. Reopen the journal.");
+      }
       if ((await journalOn(date)).some((r) => r.section === section))
         throw Error("This meal already has entries. Reopen the journal.");
     }

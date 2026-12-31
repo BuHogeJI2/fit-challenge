@@ -91,7 +91,7 @@ test("repeat previews a changed breakfast and reverses the whole copy", async ({
   await button(page, "Cancel").click();
   expect(await read()).toEqual(original);
   await repeat.click();
-  await page.getByLabel("Portion 1", { exact: true }).fill("150");
+  await page.getByLabel("Bake portion", { exact: true }).fill("150");
   await button(page, "Add item").click();
   await page.getByRole("button", { name: /^Milk/ }).click();
   await expect(page.getByText("352 kcal", { exact: true })).toBeVisible();
@@ -211,4 +211,28 @@ test("unit changes preserve the resolved amount through steps, blur and reload",
   await page.getByRole("button", { name: /^Eggs/ }).first().click();
   await button(page, "Grams").click();
   await expect(field).toHaveValue("100");
+});
+
+test("repeat crosses New Year and edits only the copy", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 31, 10));
+  await page.reload();
+  await button(page, "Add to Breakfast").click();
+  for (const food of ["Milk", "Eggs", "Yogurt"]) {
+    await button(page, "Add " + food + " usual portion").click();
+    await expect(button(page, "Undo")).toBeEnabled();
+  }
+  await button(page, "Close").click();
+  await expect(page.getByText("374 kcal", { exact: true })).toBeVisible();
+  await page.clock.setFixedTime(new Date(2027, 0, 1, 10));
+  await page.reload();
+  await button(page, "Repeat yesterday’s breakfast").click();
+  await expect(page.getByText(/^Was /)).toHaveCount(0);
+  await page.getByLabel("Eggs portion", { exact: true }).fill("1");
+  await expect(page.getByText("Was 2 pcs")).toBeVisible();
+  await expect(page.getByText("297 kcal", { exact: true })).toBeVisible();
+  await expect(page.getByText("25 g protein", { exact: true })).toBeVisible();
+  await button(page, "Add 3 items to Breakfast").click();
+  await expect(page.getByText("297 kcal", { exact: true })).toBeVisible();
+  await button(page, "Undo").click();
+  await expect(button(page, "Repeat yesterday’s breakfast")).toBeVisible();
 });
