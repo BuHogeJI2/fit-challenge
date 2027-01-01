@@ -7,6 +7,7 @@ import { insightsClasses as c } from "./insights.styles";
 
 export function Coverage({ report, filter, start, end }: ICoverageProps) {
   const [open, show] = useState(false);
+  const [offset, setOffset] = useState(0);
   const counts = report.tracking;
   if (!counts) return null;
   const { completed, full, partial, paused, empty, limited, percent } = counts;
@@ -19,10 +20,20 @@ export function Coverage({ report, filter, start, end }: ICoverageProps) {
   ] as const;
   const logged = new Set(report.days.map((d) => d.date));
   const status = (date: string) => resolveDay(date, filter.today, logged.has(date), filter);
-  const dates = open && completed <= 31 ? Array.from({ length: completed }, (_, i) => addDays(start, i)) : [];
+  const last = Math.max(0, completed - offset);
+  const first = Math.max(0, last - 31);
+  const dates = open ? Array.from({ length: last - first }, (_, i) => addDays(start, first + i)) : [];
+  const long = completed > 31;
   return (
     <>
-      <button className={c.coverage} onClick={() => show(true)} aria-haspopup="dialog">
+      <button
+        className={c.coverage}
+        onClick={() => {
+          setOffset(0);
+          show(true);
+        }}
+        aria-haspopup="dialog"
+      >
         <span className={c.row}>
           <strong>Tracking coverage</strong>
           <strong className={c.selected}>{caption} ⓘ</strong>
@@ -52,21 +63,36 @@ export function Coverage({ report, filter, start, end }: ICoverageProps) {
               breaks.
             </p>
           )}
-          {groups.map(
-            ([key, label, count]) =>
+          {long && dates.length > 0 && (
+            <div className={c.row}>
+              <Button variant="quiet" disabled={!first} onClick={() => setOffset(offset + 31)}>
+                Earlier
+              </Button>
+              <span className={c.small}>
+                {formatFullDate(dates[0])} – {formatFullDate(dates.at(-1)!)}
+              </span>
+              <Button variant="quiet" disabled={!offset} onClick={() => setOffset(offset - 31)}>
+                Later
+              </Button>
+            </div>
+          )}
+          {groups.map(([key, label, count]) => {
+            const matching = dates.filter((d) => status(d) === key);
+            return (
               count > 0 && (
                 <div key={key} className={c.measure}>
                   <strong>
                     {label} · {count}
                   </strong>
                   <span className={c.small}>
-                    {dates
-                      .filter((d) => status(d) === key)
-                      .map((d) => formatShortDate(d))
-                      .join(", ")}
+                    {matching.length ? matching.map(formatShortDate).join(", ") : "—"}
                   </span>
                 </div>
-              ),
+              )
+            );
+          })}
+          {long && (
+            <span className={c.small}>Counts cover the entire period. Dates are shown 31 at a time.</span>
           )}
         </div>
         {start <= filter.today && filter.today <= end && (

@@ -1,7 +1,6 @@
 import clsx from "clsx";
 
 export const foodJournalClasses = {
-  silent: clsx("sr-only"),
   correction: clsx(
     "flex min-h-11 flex-wrap items-center justify-between gap-x-2 rounded-xl bg-tint px-3 text-sm font-semibold text-accent [&>button]:text-accent",
   ),
@@ -9,9 +8,9 @@ export const foodJournalClasses = {
   meals: clsx("flex flex-col gap-1"),
   mealPanel: clsx("rounded-2xl bg-ground-raised border border-rule px-3 py-1 mb-2"),
   emptyMeal: clsx("border-b border-rule px-3"),
-  mealHeader: clsx("flex items-center gap-1"),
+  mealHeader: clsx("flex items-center gap-1 @max-[19rem]:flex-wrap"),
   mealName: clsx("mr-auto min-w-[min(5rem,38%)] max-w-[52%] text-base font-semibold wrap-anywhere"),
-  subtotal: clsx("text-balance text-xs text-muted font-semibold tabular-nums"),
+  subtotal: clsx("@max-[19rem]:order-last @max-[19rem]:w-full @max-[19rem]:pb-1 text-balance text-xs text-muted font-semibold tabular-nums"),
   menu: clsx("relative shrink-0"),
   menuBody: clsx(
     "absolute right-0 top-full z-10 flex min-w-44 flex-col rounded-xl border border-rule bg-ground-raised p-1 shadow-md",
@@ -80,12 +79,13 @@ export const foodJournalClasses = {
   statusOption: clsx("flex min-h-11 cursor-pointer items-center gap-3 py-3.5 text-sm"),
   today: clsx("text-xs font-semibold text-accent"),
   dateBar: clsx(
-    "grid grid-cols-[2.75rem_minmax(0,1fr)_auto_auto_2.75rem] items-center gap-1 text-xl [&>:last-child]:col-start-5",
-    "@max-[21rem]:grid-cols-[2.75rem_minmax(0,1fr)_auto_2.75rem] @max-[21rem]:[&>:last-child]:col-start-4",
-    "@max-[21rem]:[&>:nth-child(3)]:col-span-full @max-[21rem]:[&>:nth-child(3)]:row-start-2 @max-[21rem]:[&>:nth-child(3)]:justify-self-center",
+    "grid grid-cols-[2.75rem_minmax(0,1fr)_auto_auto_2.75rem] items-center text-xl [&>:last-child]:col-start-5",
+    "@max-[21.25rem]:grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] @max-[21.25rem]:[&>:last-child]:col-start-3",
+    "@max-[21.25rem]:[&>:last-child]:row-start-1 @max-[21.25rem]:[&>:nth-child(3)]:col-start-2",
+    "@max-[21.25rem]:[&>:nth-child(3)]:row-start-2 @max-[21.25rem]:[&>:nth-child(4):not(:last-child)]:col-start-3",
   ),
   date: clsx(
-    "relative flex min-w-0 min-h-11 flex-1 items-center justify-center text-sm wrap-anywhere font-semibold focus-within:ring-2 focus-within:ring-accent",
+    "relative flex min-w-0 min-h-11 flex-1 items-center justify-center whitespace-nowrap text-sm font-semibold focus-within:ring-2 focus-within:ring-accent",
   ),
   dateInput: clsx(
     "absolute inset-0 h-full min-w-0 w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full",

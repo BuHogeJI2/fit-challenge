@@ -160,7 +160,9 @@ export function FoodJournal() {
               <Icon name="Right" />
             </Button>
           </div>
-          {params.get("log") === "status" && <DayStatus key={"status-" + date} date={date} schedule={schedule} close={close} />}
+          {params.get("log") === "status" && (
+            <DayStatus key={"status-" + date} date={date} schedule={schedule} close={close} />
+          )}
           <FoodSummary
             key={date}
             date={date}

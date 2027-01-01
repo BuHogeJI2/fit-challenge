@@ -140,7 +140,7 @@ export function PortionSession({
           </Button>
         </div>
       )}
-      <div className={!source && correction ? c.correction : c.silent}>
+      <div className={!source && correction ? c.correction : c.live}>
         <span role="status" aria-atomic="true">
           {correction === "undone"
             ? "Correction undone"

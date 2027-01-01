@@ -199,7 +199,9 @@ test("merges only on confirmation and preserves individual exceptions", async ({
   expect(await plans(page)).toMatchObject([{ start: "2026-12-31", exceptions: ["2027-01-01"] }]);
 });
 
-test("future plans can be cancelled and stale previews cannot overwrite a newer schedule", async ({ page }) => {
+test("future plans can be cancelled and stale previews cannot overwrite a newer schedule", async ({
+  page,
+}) => {
   await customBreak(page, "No data", "2027-01-05", "2027-01-06");
   await button(page, "Pause for 2 days").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -243,4 +245,36 @@ test("travel changes the current day without shifting food or stored dates", asy
   await expect(page.getByRole("button", { name: /^Bake 100 g.*254 kcal/ })).toBeVisible();
   await expect(button(page, "Not tracking")).toBeVisible();
   expect(await plans(page)).toMatchObject([{ start: "2026-12-31", end: "2027-01-02" }]);
+});
+
+test("long coverage pages keep the period counts and expose earlier dates", async ({ page }) => {
+  await holiday(page);
+  await page.goto("/#/progress/nutrition?range=3M");
+  await page.getByRole("button", { name: /Tracking coverage/ }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("Not tracking · 1")).toBeVisible();
+  await expect(sheet.getByText("31.12", { exact: true })).toBeVisible();
+  await button(page, "Earlier").click();
+  await expect(sheet.getByText("Not tracking · 1")).toBeVisible();
+  await expect(sheet.getByText("31.12", { exact: true })).toHaveCount(0);
+  await button(page, "Later").click();
+  await expect(sheet.getByText("31.12", { exact: true })).toBeVisible();
+});
+
+test("the journal date stays on one line beside a pause", async ({ page }) => {
+  await holiday(page);
+  await page.goto("/#/food?date=2026-12-31");
+  await expect(button(page, "Not tracking")).toBeVisible();
+  for (const width of [320, 375, 390]) {
+    await page.setViewportSize({ width, height: 812 });
+    const date = page.getByLabel("Journal date");
+    expect(
+      await date.evaluate((input) => {
+        const label = input.closest("label")!;
+        const range = document.createRange();
+        range.selectNodeContents(label.firstChild!);
+        return range.getClientRects().length === 1 && label.scrollWidth <= label.clientWidth + 1;
+      }),
+    ).toBe(true);
+  }
 });
