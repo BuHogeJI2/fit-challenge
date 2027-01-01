@@ -159,3 +159,12 @@ it("keeps the week and scales while changing the days in the averages", () => {
   expect(logged.energy).toEqual(full.energy);
   expect(logged.points).toEqual(full.points);
 });
+
+import { holidayMeals } from "./holiday-fixture";
+
+it("preserves recorded amounts across the New Year boundary", () => {
+  const report = nutritionPeriod(holidayMeals(), 150, "2026-12-26", "2027-01-01");
+  expect(report.totals.kcal).toBe(5028);
+  expect(report.totals.protein).toBeCloseTo(361.2);
+  expect(report.days).toHaveLength(4);
+});

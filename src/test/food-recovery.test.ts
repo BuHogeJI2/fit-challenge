@@ -240,3 +240,38 @@ it("rejects stale draft writes, concurrent entry updates and pre-restore operati
   await restoreBackup(legacy.data);
   await expect(storePortionDraft(draft, undefined, generation)).rejects.toThrow(/replaced/);
 });
+
+import { commitCorrection, readFoodState } from "../lib/db/corrections.repo";
+import { previewCorrection } from "../lib/nutrition/corrections";
+
+it("round-trips the pre-break journal with linked corrections, settings and both drafts", async () => {
+  const fixture = legacyFoodJournal();
+  const parsed = parseBackup(JSON.stringify(fixture));
+  if (!parsed.ok) throw Error(parsed.errors.join());
+  await restoreBackup(parsed.data);
+  const generation = await getDataGeneration();
+  await db.settings.put({ key: "exerciseRange", value: "1M" });
+  await db.foods.update("p", { pinned: true });
+  const state = await readFoodState();
+  const source = state.foods.find((food) => food.id === "p")!;
+  const impact = previewCorrection(state, "p", { ...source.nutrients, kcal: 180 });
+  await commitCorrection(impact, generation, "applied");
+  const original = (await db.foodLog.get("l1"))!;
+  await markFoodDay(original.date, true, false, generation);
+  await storePortionDraft({
+    id: original.id, original, revision: 1, date: original.date, section: original.section,
+    custom: original.section, route: "#/food", focus: "Portion", scroll: 38,
+    sourceFactor: 250, value: portionValue(original, source),
+  }, undefined, generation);
+
+  const expected = await exportData();
+  const backup = parseBackup(serializeBackup(expected));
+  if (!backup.ok) throw Error(backup.errors.join());
+  await resetDatabase();
+  await restoreBackup(backup.data);
+  const actual = await exportData();
+  expect(actual.data).toEqual(expected.data);
+  expect(actual.data.sets).toHaveLength(775);
+  expect(actual.data.foodDays).toEqual([{ date: original.date, incomplete: true }]);
+  expect(actual.data.corrections?.[0].id).toBe("applied");
+});
