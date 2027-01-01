@@ -1,3 +1,4 @@
+import { validBreaks } from "../nutrition/breaks";
 import { parseDateKey } from "../dates";
 import { bumpDataGeneration, db } from "../db";
 import type { TBackupData, TBackupFile } from "./backup.types";
@@ -15,6 +16,7 @@ const dataTables = () => [
   db.corrections,
   db.foodDays,
   db.portionDrafts,
+  db.foodBreaks,
 ];
 
 export const exportData = (): Promise<TBackupFile> =>
@@ -32,6 +34,7 @@ export const exportData = (): Promise<TBackupFile> =>
       corrections,
       foodDays,
       portionDrafts,
+      foodBreaks,
     ] = await Promise.all([
       db.weightEntries.toArray(),
       db.exercises.toArray(),
@@ -45,11 +48,12 @@ export const exportData = (): Promise<TBackupFile> =>
       db.corrections.toArray(),
       db.foodDays.toArray(),
       db.portionDrafts.toArray(),
+      db.foodBreaks.toArray(),
     ]);
 
     return {
       app: "fit",
-      schemaVersion: 11,
+      schemaVersion: 12,
       exportedAt: new Date().toISOString(),
       data: {
         weightEntries,
@@ -64,6 +68,7 @@ export const exportData = (): Promise<TBackupFile> =>
         corrections,
         foodDays,
         portionDrafts,
+        foodBreaks,
       },
     };
   });
@@ -83,6 +88,7 @@ const clearData = async () => {
 
 export const restoreBackup = (data: TBackupData): Promise<void> =>
   db.transaction("rw", [...dataTables(), db.meta], async () => {
+    if (!validBreaks(data.foodBreaks ?? [])) throw Error("Invalid nutrition breaks.");
     await clearData();
     await db.weightEntries.bulkAdd(data.weightEntries);
     await db.exercises.bulkAdd(data.exercises);
@@ -96,6 +102,7 @@ export const restoreBackup = (data: TBackupData): Promise<void> =>
     await db.corrections.bulkAdd(data.corrections ?? []);
     await db.foodDays.bulkAdd(data.foodDays ?? []);
     await db.portionDrafts.bulkAdd(data.portionDrafts ?? []);
+    await db.foodBreaks.bulkAdd(data.foodBreaks ?? []);
     await bumpDataGeneration();
   });
 

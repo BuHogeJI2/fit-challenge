@@ -3,6 +3,7 @@ import { Sheet } from "../ui";
 import { Loading } from "../ui/loading";
 import { useProgressRange } from "../../lib/stats/use-progress-range";
 import { Icon } from "../ui/icon";
+import { readSchedule } from "../../lib/db/food-days.repo";
 import { DailyPlot } from "./daily-plot";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "wouter";
@@ -58,8 +59,8 @@ const usePeriodSearch = () => {
 };
 
 function useDayFilter(today: string, params: URLSearchParams) {
-  const flags = useLiveQuery(() => db.foodDays.toArray(), []);
-  return flags && { today, incomplete: new Set(flags.map((f) => f.date)), all: params.get("days") === "all" };
+  const flags = useLiveQuery(readSchedule, []);
+  return flags && { today, ...flags, all: params.get("days") === "all" };
 }
 
 function DayFilter({ all, onChange }: { all: boolean; onChange: (all: boolean) => void }) {

@@ -98,7 +98,7 @@ it("restores every user store together and rejects a replaced journal's stale wr
   const rows = startPortion([snapshotPortion(product, 75), snapshotPortion(product, 100)], date, "Lunch");
   await savePortions(rows, generation);
   const file = await exportData();
-  expect(file.schemaVersion).toBe(11);
+  expect(file.schemaVersion).toBe(12);
   const parsed = parseBackup(serializeBackup(file));
   if (!parsed.ok) throw Error(parsed.errors.join());
   expect(parsed.counts).toMatchObject({ drafts: 1, foods: 1, foodLog: 2 });

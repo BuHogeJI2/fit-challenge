@@ -292,6 +292,7 @@ export function SettingsScreen() {
               {plural(importState.counts.settings, "setting")}.{" "}
               {plural(importState.counts.foodVersions ?? 0, "food version")},{" "}
               {plural(importState.counts.portionDrafts ?? 0, "portion draft")},{" "}
+              {plural(importState.counts.foodBreaks ?? 0, "nutrition break")},{" "}
               {plural(importState.counts.foodDays ?? 0, "incomplete day")},{" "}
               {plural(importState.counts.corrections ?? 0, "correction")}.
             </p>

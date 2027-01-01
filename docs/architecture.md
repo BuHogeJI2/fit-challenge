@@ -281,3 +281,17 @@ is editable and optional. A date change in the active draft clears the
 time for manual entry. Finish carries the value into the training.
 The exercise chart and destination picker use the same session summary.
 Missing times remain unknown. Selection and navigation use training IDs.
+
+## Nutrition breaks
+
+Dexie 11 adds foodBreaks. Each record stores an ID, revision, inclusive
+local start and end dates, and exception dates. A break masks earlier
+foodDays flags. An exception uses the underlying flag or Automatic when
+absent. Ending a break reveals the underlying status. Meal writes never
+modify either table.
+
+The schedule repository compares both tables and the data generation
+inside the write transaction. JSON 12 adds foodBreaks to the atomic export,
+replacement and wipe paths. Readers for versions 1–11 supply an empty
+schedule and retain existing flags. Reject overlapping ranges, duplicate
+IDs and invalid exceptions before replacement.

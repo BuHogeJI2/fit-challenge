@@ -96,6 +96,7 @@ it("keeps automatic days in JSON 9 and validates, rolls back and restores explic
   const legacy = structuredClone(base);
   delete legacy.data.foodDays;
   delete legacy.data.portionDrafts;
+  delete legacy.data.foodBreaks;
   legacy.schemaVersion = 9;
   const parsed = parseBackup(serializeBackup(legacy));
   if (!parsed.ok) throw Error(parsed.errors.join());
@@ -127,7 +128,7 @@ it("keeps automatic days in JSON 9 and validates, rolls back and restores explic
   await expect(markFoodDay(date, false, true, generation)).rejects.toThrow();
 });
 
-it.each([8, 9])("preserves every table when upgrading version %i", async (version) => {
+it.each([8, 9, 10])("preserves every table when upgrading version %i", async (version) => {
   const old = new Dexie("fit-day-migration");
   old
     .version(8)
@@ -144,10 +145,11 @@ it.each([8, 9])("preserves every table when upgrading version %i", async (versio
       foodVersions: "[id+revision], id",
       corrections: "id, source",
     });
-  if (version === 9) old.version(9).stores({ foodDays: "date" });
+  if (version === 10) old.version(10).stores({ portionDrafts: "id" });
+  if (version >= 9) old.version(9).stores({ foodDays: "date" });
   const current = new FitDatabase(old.name);
   try {
-    if (version === 9) await old.table("foodDays").add({ date: "2026-12-27", incomplete: true });
+    if (version >= 9) await old.table("foodDays").add({ date: "2026-12-27", incomplete: true });
     const data = legacyFoodJournal().data;
     for (const [name, rows] of Object.entries({ ...data, foodVersions: data.foods }))
       await old.table(name).bulkAdd(rows);
@@ -157,7 +159,7 @@ it.each([8, 9])("preserves every table when upgrading version %i", async (versio
     old.close();
 
     const interrupted = new FitDatabase(old.name);
-    interrupted.version(10).upgrade(async (transaction) => {
+    interrupted.version(11).upgrade(async (transaction) => {
       await transaction.table("foodLog").clear();
       throw Error("Interrupted upgrade");
     });
@@ -171,6 +173,7 @@ it.each([8, 9])("preserves every table when upgrading version %i", async (versio
     await current.open();
     for (const { name, rows } of original) expect(await current.table(name).toArray()).toEqual(rows);
     expect(await current.portionDrafts.count()).toBe(0);
+    expect(await current.foodBreaks.count()).toBe(0);
   } finally {
     old.close();
     await current.delete();
@@ -183,6 +186,7 @@ it("restores v10 and retains unfinished fields, times and preferences through v1
   await restoreBackup(legacy.data);
   const old = await exportData();
   delete old.data.portionDrafts;
+  delete old.data.foodBreaks;
   old.schemaVersion = 10;
   expect(parseBackup(serializeBackup(old)).ok).toBe(true);
   const original = old.data.foodLog![0];

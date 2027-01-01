@@ -1,9 +1,10 @@
-import type { TPortionDraft, TFoodDay, TCorrection, TFood, TFoodEntry } from "../nutrition/food.types";
+import type { TPortionDraft, TFoodBreak, TFoodDay, TCorrection, TFood, TFoodEntry } from "../nutrition/food.types";
 import type { TDraft } from "../workout/workout.types";
 import type { TExercise, TSet, TSettingRecord, TTraining, TWeightEntry } from "../db";
 
 export type TBackupData = {
   portionDrafts?: TPortionDraft[];
+  foodBreaks?: TFoodBreak[];
   foodDays?: TFoodDay[];
   foodVersions?: TFood[];
   corrections?: TCorrection[];
@@ -19,7 +20,7 @@ export type TBackupData = {
 
 export type TBackupFile = {
   app: "fit";
-  schemaVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+  schemaVersion: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
   exportedAt: string;
   data: TBackupData;
 };
