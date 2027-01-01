@@ -144,3 +144,84 @@ test("weekly reports count Monday through yesterday separately from the prior we
   await expect(coverage).toContainText("No completed days yet");
   await expect(coverage).not.toContainText("Limited data");
 });
+
+const plans = (page: Page) =>
+  page.evaluate(async (path) => (await import(path)).db.foodBreaks.toArray(), "/src/lib/db/db.ts");
+
+async function customBreak(page: Page, from: string, start: string, end: string) {
+  await button(page, from).click();
+  await button(page, "Pause for multiple days").click();
+  await page.getByRole("radio", { name: "Custom dates" }).check();
+  await page.getByLabel("First day").fill(start);
+  await page.getByLabel("Last day").fill(end);
+}
+
+test("a holiday can be edited and resumed early without changing the prior day", async ({ page }) => {
+  await customBreak(page, "No data", "2026-12-31", "2026-12-30");
+  await expect(button(page, "Check dates")).toBeDisabled();
+  await page.getByLabel("Last day").fill("2027-01-02");
+  await expect(page.getByText("Tracking resumes on 03.01.2027.")).toBeVisible();
+  await button(page, "Pause for 3 days").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto("/#/today");
+  await button(page, "Resume tracking").click();
+  await button(page, "Keep break").click();
+  await button(page, "Resume tracking").click();
+  await button(page, "Edit dates").click();
+  await page.getByLabel("Last day").fill("2027-01-04");
+  await button(page, "Save dates").click();
+  await expect(page.getByText("Tracking resumes on 05.01.2027.")).toBeVisible();
+  await button(page, "Resume tracking").click();
+  await button(page, "Resume today").click();
+  await expect(button(page, "Resume tracking")).toHaveCount(0);
+  expect(await plans(page)).toMatchObject([{ start: "2026-12-31", end: "2026-12-31" }]);
+});
+
+test("merges only on confirmation and preserves individual exceptions", async ({ page }) => {
+  await holiday(page, false);
+  await changeMode(page, "Not tracking", "Automatic");
+  await customBreak(page, "No data", "2026-12-30", "2027-01-01");
+  await expect(page.getByText("Combined · 30.12.2026 – 02.01.2027")).toBeVisible();
+  await button(page, "Cancel").click();
+  expect(await plans(page)).toMatchObject([{ start: "2026-12-31", exceptions: ["2027-01-01"] }]);
+  await button(page, "Close").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await customBreak(page, "No data", "2026-12-30", "2027-01-01");
+  await button(page, "Merge breaks · 4 days").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(page, "No data").click();
+  await button(page, "Edit dates").click();
+  await page.getByLabel("First day").fill("2026-12-31");
+  await button(page, "Save dates").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto("/#/food?date=2026-12-30");
+  await expect(button(page, "Incomplete")).toBeVisible();
+  expect(await plans(page)).toMatchObject([{ start: "2026-12-31", exceptions: ["2027-01-01"] }]);
+});
+
+test("future plans can be cancelled and stale previews cannot overwrite a newer schedule", async ({ page }) => {
+  await customBreak(page, "No data", "2027-01-05", "2027-01-06");
+  await button(page, "Pause for 2 days").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(page, "No data").click();
+  await button(page, "Edit dates").click();
+  await button(page, "Cancel scheduled break").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await plans(page)).toEqual([]);
+  await customBreak(page, "No data", "2026-12-31", "2027-01-03");
+  await holiday(page, false);
+  await button(page, "Pause for 4 days").click();
+  await expect(page.getByRole("alert")).toContainText("schedule changed");
+  await expect(page.getByLabel("Last day")).toHaveValue("2027-01-03");
+  expect(await plans(page)).toMatchObject([{ end: "2027-01-02" }]);
+});
+
+test("a foreground date change ends a break without writing to the schedule", async ({ page }) => {
+  await holiday(page, false);
+  await page.goto("/#/today");
+  await expect(button(page, "Resume tracking")).toBeVisible();
+  await page.clock.setFixedTime(new Date(2027, 0, 3, 0, 1));
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(page.getByText(/Protein goal 150/)).toBeVisible();
+  expect(await plans(page)).toMatchObject([{ revision: 1, end: "2027-01-02" }]);
+});

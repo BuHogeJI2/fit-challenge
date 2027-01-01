@@ -22,10 +22,14 @@ export const useToday = () => {
       timer = window.setTimeout(schedule, Math.min(REFRESH_INTERVAL_MS, midnight.getTime() - now.getTime()));
     }
     schedule();
+    window.addEventListener("pageshow", refresh);
+    window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       window.clearTimeout(timer);
+      window.removeEventListener("pageshow", refresh);
+      window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);

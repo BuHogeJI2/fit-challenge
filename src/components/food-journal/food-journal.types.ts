@@ -83,6 +83,11 @@ export interface IJournalRowProps {
   remove: () => void;
 }
 
+export interface IBreakEditorProps extends IDayStatusProps {
+  plan?: import("../../lib/nutrition/food.types").TFoodBreak;
+  back: () => void;
+}
+
 export interface IDayStatusProps {
   date: string;
   schedule: TFoodSchedule;

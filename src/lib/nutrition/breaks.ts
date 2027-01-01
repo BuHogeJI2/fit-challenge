@@ -6,6 +6,7 @@ import { addDays, parseDateKey } from "../dates";
 export type TPlanChange =
   | { kind: "day"; date: string; mode: TDayMode }
   | { kind: "range"; start: string; end: string; id?: string }
+  | { kind: "cancel"; date: string; id: string }
   | { kind: "resume"; date: string; id: string };
 
 export function validBounds(start: string, end: string) {
@@ -84,6 +85,12 @@ export function changeSchedule(rows: TFoodBreak[], change: TPlanChange, confirme
     const base = merged[0] ?? { id: crypto.randomUUID(), revision: 0, exceptions: [], start, end };
     const updated = resized({ ...base, exceptions: merged.flatMap((row) => row.exceptions) }, start, end);
     return [...rows.filter((row) => !merged.includes(row)), updated];
+  }
+
+  if (change.kind === "cancel") {
+    const plan = rows.find((row) => row.id === change.id);
+    if (!plan || plan.start <= change.date) throw Error("Only a future break can be cancelled.");
+    return rows.filter((row) => row !== plan);
   }
 
   const { date } = change;

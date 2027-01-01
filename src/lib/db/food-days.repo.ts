@@ -1,4 +1,4 @@
-import { parseDateKey } from "../dates";
+import { getDateKey, parseDateKey } from "../dates";
 import { changeSchedule, validBreaks, type TPlanChange } from "../nutrition/breaks";
 import { db } from "./db";
 import { getDataGeneration } from "./data-generation";
@@ -32,6 +32,8 @@ export function saveSchedule(expected: TFoodSchedule, change: TPlanChange, confi
       throw Error("The schedule changed. Reopen this day.");
 
     if (change.kind !== "range" && !parseDateKey(change.date)) throw Error("Check the date.");
+    if (change.kind === "cancel" && change.date !== getDateKey(new Date()))
+      throw Error("The date changed. Reopen this day.");
     const next = changeSchedule(current.breaks, change, confirmed);
     if (!validBreaks(next)) throw Error("Check the break dates.");
 

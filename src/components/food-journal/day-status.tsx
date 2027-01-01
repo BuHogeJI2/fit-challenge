@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { formatFullDate } from "../../lib/dates";
+import { BreakEditor } from "./break-editor";
+import { formatFullDate, useToday } from "../../lib/dates";
 import { saveSchedule } from "../../lib/db/food-days.repo";
 import { dayMode, type TDayMode } from "../../lib/nutrition/day-status";
 import { Button, Sheet } from "../ui";
@@ -13,6 +14,8 @@ const choices = [
 ] as const;
 
 export function DayStatus({ date, schedule, close }: IDayStatusProps) {
+  const today = useToday();
+  const [editor, edit] = useState<string>();
   const [original] = useState(schedule);
   const [mode, choose] = useState<TDayMode>(() => dayMode(date, original));
   const [error, fail] = useState("");
@@ -31,6 +34,21 @@ export function DayStatus({ date, schedule, close }: IDayStatusProps) {
       wait(false);
     }
   }
+
+  if (editor !== undefined)
+    return (
+      <BreakEditor
+        date={date}
+        schedule={original}
+        plan={original.breaks.find((row) => row.id === editor)}
+        close={close}
+        back={() => edit(undefined)}
+      />
+    );
+
+  const plans = original.breaks
+    .filter((row) => row.start > today || (row.start !== row.end && row.start <= date && date <= row.end))
+    .sort((a, b) => a.start.localeCompare(b.start));
 
   return (
     <Sheet
@@ -60,6 +78,19 @@ export function DayStatus({ date, schedule, close }: IDayStatusProps) {
           </label>
         ))}
       </fieldset>
+      <Button variant="outline" disabled={busy} onClick={() => edit("")}>
+        Pause for multiple days
+      </Button>
+      {plans.map((row) => (
+        <div key={row.id} className={c.row}>
+          <span className={c.small}>
+            {formatFullDate(row.start)} – {formatFullDate(row.end)}
+          </span>
+          <Button variant="quiet" disabled={busy} onClick={() => edit(row.id)}>
+            Edit dates
+          </Button>
+        </div>
+      ))}
       <p className={c.small}>
         Your entries stay in the journal. You can still add food while tracking is paused.
       </p>

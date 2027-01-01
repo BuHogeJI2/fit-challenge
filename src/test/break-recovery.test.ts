@@ -56,3 +56,24 @@ it("rolls back a late failure and refuses a stale change", async () => {
   await saveSchedule(snapshot, edit);
   expect(dayMode(date, await readSchedule())).toBe("Incomplete");
 });
+
+it("merges only the confirmed overlaps and resumes the restored break independently", async () => {
+  await saveSchedule(await readSchedule(), range);
+  const next = { ...range, start: "2027-01-04", end: "2027-01-05" };
+  await saveSchedule(await readSchedule(), next);
+  const before = await readSchedule();
+  const extended = { ...range, start: date, end: "2027-01-03" };
+  await expect(saveSchedule(before, extended)).rejects.toThrow(/Confirm/);
+  expect(await readSchedule()).toEqual(before);
+  await saveSchedule(before, extended, true);
+  const data = await exportData();
+  await restoreBackup(data.data);
+  const current = await readSchedule();
+  const id = current.breaks.find((row) => row.start === range.start)!.id;
+  await saveSchedule(current, { kind: "resume", date, id });
+  const result = await readSchedule();
+  expect(dayMode(range.start, result)).toBe("Not tracking");
+  expect(dayMode(date, result)).toBe("Automatic");
+  expect(dayMode(extended.end, result)).toBe("Automatic");
+  expect(dayMode(next.start, result)).toBe("Not tracking");
+});
