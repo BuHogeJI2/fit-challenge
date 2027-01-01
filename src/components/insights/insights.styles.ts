@@ -1,6 +1,12 @@
 import clsx from "clsx";
 
 export const insightsClasses = {
+  coverage: clsx("flex flex-col gap-1.5 rounded-2xl border border-rule bg-ground-raised px-3 py-2 text-left text-sm tabular-nums"),
+  meter: clsx("h-1.5 w-full appearance-none overflow-hidden rounded-full bg-ground-sunken accent-accent [&::-webkit-progress-bar]:bg-ground-sunken [&::-webkit-progress-value]:bg-accent [&::-moz-progress-bar]:bg-accent"),
+  limited: clsx("rounded-full bg-partial-bg px-2 py-0.5 text-xs font-medium text-partial"),
+  legend: clsx("flex flex-wrap gap-3 px-1 text-xs text-muted empty:hidden"),
+  pause: clsx("fill-paused text-paused"),
+  today: clsx("fill-accent font-bold text-[11px]"),
   nutrition: clsx("flex flex-col gap-2"),
   nutrient: clsx("flex flex-col gap-1 border border-rule bg-ground-raised rounded-2xl px-3 py-2 text-sm"),
   review: clsx(

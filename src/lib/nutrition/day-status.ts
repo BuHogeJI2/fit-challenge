@@ -61,3 +61,20 @@ export function trackingCoverage(start: string, end: string, filter: TDayFilter,
 export function knownAmount(rows: TFoodEntry[], key: keyof TNutrients) {
   return sumPortions(rows.filter((row) => row.snapshot[key] !== null))[key];
 }
+
+export function pauseMarkers(start: string, end: string, filter: TDayFilter) {
+  const markers: string[] = [];
+  const stride = Math.max(1, Math.floor((differenceInDays(end, start) + 1) / 300));
+  for (const row of filter.breaks ?? []) {
+    const from = row.start < start ? start : row.start;
+    const to = row.end > end ? end : row.end;
+    if (to < from) continue;
+    const exceptions = new Set(row.exceptions);
+    const length = differenceInDays(to, from) + 1;
+    for (let i = 0; i < length; i += stride) {
+      const date = addDays(from, i);
+      if (!exceptions.has(date)) markers.push(date);
+    }
+  }
+  return markers;
+}

@@ -75,6 +75,7 @@ export function nutritionPeriod(
             {
               date: day.date,
               value,
+              paused: day.status === "Not tracking",
               striped: day.status === "Incomplete" || day.status === "In progress",
               partial: day[key] === null,
             },
@@ -86,8 +87,19 @@ export function nutritionPeriod(
   const kcal = eligible.flatMap((d) => d.kcal ?? []);
   const mean = (data: number[]) => (data.length ? data.reduce((a, b) => a + b, 0) / data.length : null);
   const totals = sumPortions(recorded);
+  const statuses = new Map(days.map((day) => [day.date, day.status]));
+  const contributions = [...new Set(statuses.values())].map((status) => ({
+    status,
+    kcal: knownAmount(
+      recorded.filter((row) => statuses.get(row.date) === status),
+      "kcal",
+    ),
+  }));
   return {
     totals,
+    contributions,
+    recordedKcal: knownAmount(recorded, "kcal"),
+    recordedProtein: knownAmount(recorded, "protein"),
     shares: macroEnergy(totals),
     points,
     days,

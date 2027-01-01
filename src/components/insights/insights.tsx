@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Sheet } from "../ui";
+import { Coverage } from "./coverage";
+import { RecordedTotals } from "./recorded-totals";
+import { pauseMarkers, resolveDay } from "../../lib/nutrition/day-status";
 import { Loading } from "../ui/loading";
 import { useProgressRange } from "../../lib/stats/use-progress-range";
 import { Icon } from "../ui/icon";
@@ -83,40 +84,29 @@ export function NutritionProgress() {
   const { period, selectRange, error, settings } = useProgressRange("nutritionRange", params, (value) =>
     set("range", value),
   );
-  const [info, explain] = useState(false);
   const logs = useLiveQuery(() => db.foodLog.orderBy("date").toArray(), []);
-  useRestoreView(getAppPath(), !!logs && !!settings);
+  useRestoreView(getAppPath(), !!filter && !!logs && !!settings);
   if (!filter || !logs || !settings) return <Loading label="nutrition progress" />;
-  const start = startOfPeriod(period, end, logs[0]?.date ?? end);
+  const first = [logs[0]?.date ?? end, ...filter.incomplete, ...filter.breaks.map((b) => b.start)].reduce(
+    (a, b) => (a < b ? a : b),
+  );
+  const start = startOfPeriod(period, end, first);
   const target = settings.proteinGoal;
-  const {
-    totals,
-    shares,
-    points,
-    energy,
-    days,
-    energyDays,
-    proteinDays,
-    carbDays,
-    fatDays,
-    meanKcal,
-    meanProtein,
-    reached,
-    coverage,
-  } = nutritionPeriod(logs, target, start, end, filter);
-  const included = days.filter((d) => d.eligible).length;
-  const counts = [
-    [included, included === 1 ? "day included" : "days included"],
-    [days.filter((d) => d.status === "Incomplete").length, "marked"],
-    [days.filter((d) => d.status === "In progress").length, "in progress"],
-    [coverage - days.length, "empty"],
-  ]
-    .filter(([n]) => n)
-    .map(([count, label]) => count + " " + label);
+  const report = nutritionPeriod(logs, target, start, end, filter);
+  const { points, energy, days, energyDays, proteinDays, carbDays, fatDays, meanKcal, meanProtein, reached } =
+    report;
+  const pauses = pauseMarkers(start, end, filter);
   const span = periods[period];
   const selected = selectedDay(params, start, end, days.at(-1)?.date ?? end);
   const day = days.find((d) => d.date === selected);
-  const inspect = { start, end, selected, onSelect: (date: string) => set("selected", date) };
+  const status = resolveDay(selected, today, !!day, filter);
+  const inspect = {
+    start,
+    end,
+    selected,
+    nutrition: { filter, status, pauses } as const,
+    onSelect: (date: string) => set("selected", date),
+  };
   return (
     <section className={c.nutrition}>
       <Range value={period} onChange={selectRange} />
@@ -131,107 +121,75 @@ export function NutritionProgress() {
         onEnd={(date) => set("until", date)}
       />
       <DayFilter all={filter.all} onChange={(all) => set("days", all ? "all" : null)} />
-      <div className={c.row}>
-        <span className={c.small}>{counts.join(" · ")}</span>
-        <Button variant="quiet" aria-label="Which days count" onClick={() => explain(true)}>
-          ⓘ
-        </Button>
-      </div>
-      <Sheet open={info} title="Which days count" onClose={() => explain(false)}>
-        <strong>{counts.join(" · ")}</strong>
-        <p>
-          Full days counts past logs unless marked Incomplete. Today stays in progress. All logged includes
-          both.
-        </p>
-        <p>Striped days are {filter.all ? "included" : "excluded"}. Empty days never count.</p>
-        <p>
-          Known calories on {energyDays} days · protein on {proteinDays} days. Each average includes known
-          zeros and skips missing values.
-        </p>
-        <Button onClick={() => explain(false)}>Done</Button>
-      </Sheet>
-      {days.length ? (
-        <>
-          <div className={c.nutrient}>
-            <div className={c.row}>
-              <h2 className={c.title}>Protein</h2>
-              <strong className={c.selected}>{displayAmount(meanProtein)} g avg</strong>
-            </div>
-            {target === null ? (
-              <span className={c.small}>
-                {proteinDays} {proteinDays === 1 ? "day" : "days"} counted
-              </span>
-            ) : (
-              <p className={c.small}>
-                Goal {target} g · {reached} of {proteinDays} known {proteinDays === 1 ? "day" : "days"} at
-                goal
-              </p>
-            )}
-            <DailyPlot
-              {...inspect}
-              series={[{ name: "Protein", unit: "g", points, goal: target, bars: true }]}
-            />
-          </div>
-          <div className={c.nutrient}>
-            <div className={c.row}>
-              <h2 className={c.title}>Calories</h2>
-              <strong className={c.selected}>{displayAmount(meanKcal, 0)} kcal avg</strong>
-            </div>
-            <span className={c.small}>
-              {energyDays} {energyDays === 1 ? "day" : "days"} counted · label energy
-            </span>
-            <DailyPlot
-              {...inspect}
-              series={[{ name: "Label energy", unit: "kcal", points: energy, bars: true, energy: true }]}
-            />
-          </div>
-          {(!energyDays || !proteinDays) && (
-            <p className={c.small}>— No eligible days with complete values for this metric.</p>
+      <Coverage report={report} filter={filter} start={start} end={end} />
+      <div className={c.nutrient}>
+        <div className={c.row}>
+          <h2 className={c.title}>Protein</h2>
+          <strong className={c.selected}>{displayAmount(meanProtein)} g avg</strong>
+        </div>
+        <span className={c.small}>
+          {proteinDays} {proteinDays === 1 ? "day" : "days"} counted
+          {target !== null && (
+            <>
+              {" "}
+              · Goal {target} g · met {reached} of {proteinDays}
+            </>
           )}
-          <span className={c.small}>Striped days {filter.all ? "included" : "excluded"}</span>
-          <Link className={c.review} href={"/food?date=" + selected}>
-            {formatFullDate(selected)} · {day?.status ?? "No entries"} <Icon name="Right" />
-            {day && (
-              <span className={c.small}>
-                {displayAmount(day.knownKcal)} kcal{day.kcal === null ? " (partial)" : ""} ·{" "}
-                {displayAmount(day.knownProtein)} g protein{day.protein === null ? " (partial)" : ""}
-              </span>
-            )}
-          </Link>
-          <div className={c.panel}>
-            <div className={c.row}>
-              <h2 className={c.title}>Macro energy</h2>
-              <strong>{formatShortDate(selected)}</strong>
-            </div>
-            {day ? (
-              <>
-                <MacroShares shares={macroEnergy(day)} kcal={day.kcal} />
-                <p>
-                  {displayAmount(day.protein)} g protein · {displayAmount(day.carbs)} g carbs ·{" "}
-                  {displayAmount(day.fat)} g fat
-                </p>
-              </>
-            ) : (
-              <p>No food logged this day.</p>
-            )}
-            <p className={c.small}>
-              Known days in period · Protein {proteinDays} · Carbs {carbDays} · Fat {fatDays}
-            </p>
-            <details>
-              <summary className={c.summary}>All logged totals and shares</summary>
-              <p>
-                {displayAmount(totals.kcal)} kcal · {displayAmount(totals.protein)} g protein ·{" "}
-                {displayAmount(totals.carbs)} g carbs · {displayAmount(totals.fat)} g fat
-              </p>
-              <MacroShares ring shares={shares} kcal={totals.kcal} />
-            </details>
-          </div>
-        </>
-      ) : (
-        <Link className={c.link} href={"/food?date=" + end}>
-          Nothing recorded · Open journal <Icon name="Right" />
-        </Link>
+        </span>
+        <DailyPlot {...inspect} series={[{ name: "Protein", unit: "g", points, goal: target, bars: true }]} />
+      </div>
+      <div className={c.nutrient}>
+        <div className={c.row}>
+          <h2 className={c.title}>Calories</h2>
+          <strong className={c.selected}>{displayAmount(meanKcal, 0)} kcal avg</strong>
+        </div>
+        <span className={c.small}>
+          {energyDays} {energyDays === 1 ? "day" : "days"} counted · label energy
+        </span>
+        <DailyPlot
+          {...inspect}
+          series={[{ name: "Label energy", unit: "kcal", points: energy, bars: true, energy: true }]}
+        />
+      </div>
+      {(!energyDays || !proteinDays) && (
+        <p className={c.small}>— No eligible days with complete values for this metric.</p>
       )}
+      <div className={c.legend}>
+        {days.some((d) => d.status === "Incomplete") && <span>▨ Incomplete</span>}
+        {days.some((d) => d.status === "In progress") && <span>▨ In progress</span>}
+        {pauses.length > 0 && <span className={c.pause}>Ⅱ Not tracking</span>}
+      </div>
+      <Link className={c.review} href={"/food?date=" + selected}>
+        {formatFullDate(selected)} · {status} <Icon name="Right" />
+        {status === "Not tracking" && <span className={c.small}>Excluded from both averages and goals</span>}
+        {day && (
+          <span className={c.small}>
+            {displayAmount(day.knownKcal)} kcal{day.kcal === null ? " (partial)" : ""} ·{" "}
+            {displayAmount(day.knownProtein)} g protein{day.protein === null ? " (partial)" : ""}
+          </span>
+        )}
+      </Link>
+      <div className={c.panel}>
+        <div className={c.row}>
+          <h2 className={c.title}>Macro energy</h2>
+          <strong>{formatShortDate(selected)}</strong>
+        </div>
+        {day ? (
+          <>
+            <MacroShares shares={macroEnergy(day)} kcal={day.kcal} />
+            <p>
+              {displayAmount(day.protein)} g protein · {displayAmount(day.carbs)} g carbs ·{" "}
+              {displayAmount(day.fat)} g fat
+            </p>
+          </>
+        ) : (
+          <p>No food logged this day.</p>
+        )}
+        <p className={c.small}>
+          Known days in period · Protein {proteinDays} · Carbs {carbDays} · Fat {fatDays}
+        </p>
+        <RecordedTotals report={report} />
+      </div>
     </section>
   );
 }

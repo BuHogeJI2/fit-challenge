@@ -150,6 +150,11 @@ export function Header() {
         <div className={c.titles}>
           <div className={c.row}>
             <h1 className={c.title}>{title}</h1>
+            {title === "Progress" && path !== "/progress/weekly" && path !== "/progress/exercises" && (
+              <Link className={c.overview} href={appHref("/progress/weekly", { from: getAppPath() })}>
+                Weekly overview <Icon name="Right" />
+              </Link>
+            )}
             {path === "/today" && <p className={c.date}>{formatFullDate(today)}</p>}
             {path === "/food" && foodParams.has("library") && (
               <Button
@@ -188,11 +193,6 @@ export function Header() {
                 Nutrition
               </Link>
             </nav>
-          )}
-          {title === "Progress" && path !== "/progress/weekly" && path !== "/progress/exercises" && (
-            <Link className={c.overview} href={appHref("/progress/weekly", { from: getAppPath() })}>
-              Weekly overview <Icon name="Right" />
-            </Link>
           )}
         </div>
       )}

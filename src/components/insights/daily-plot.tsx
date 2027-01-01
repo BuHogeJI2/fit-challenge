@@ -7,7 +7,7 @@ import { insightsClasses as c } from "./insights.styles";
 import type { IDailyPlotProps } from "./insights.types";
 
 const width = 300;
-export function DailyPlot({ start, end, selected, onSelect, series }: IDailyPlotProps) {
+export function DailyPlot({ start, end, selected, onSelect, series, nutrition }: IDailyPlotProps) {
   const pattern = useId();
   const span = differenceInDays(end, start);
   const index = differenceInDays(selected, start);
@@ -26,7 +26,12 @@ export function DailyPlot({ start, end, selected, onSelect, series }: IDailyPlot
     const point = item.points.find((p) => p.date === selected);
     const unit = item.markers && point?.value === 1 ? "session" : item.unit;
     const value = point ? displayAmount(point.value) + " " + unit + (point.partial ? " partial" : "") : "—";
-    return { ...item, value };
+    const included =
+      nutrition && point && !point.partial && !point.paused && (!point.striped || nutrition.filter.all);
+    const detail = nutrition
+      ? " · " + nutrition.status + " · " + (included ? "counts in average" : "excluded from average")
+      : "";
+    return { ...item, value: value + detail };
   });
   const readout = [formatFullDate(selected), ...rows.map((row) => row.name + " " + row.value)].join(" · ");
 
@@ -68,11 +73,14 @@ export function DailyPlot({ start, end, selected, onSelect, series }: IDailyPlot
               : height / 2
             : height - ((height - 5) * (v - min)) / (max - min);
         const size = Math.min(24, (width / (span + 1)) * 0.66);
-        const coords = points.map((point) => ({
-          ...point,
-          x: x(differenceInDays(point.date, start)),
-          y: y(point.value),
-        }));
+        const coords = points
+          .filter((p) => !p.paused || nutrition?.filter.all)
+          .map((point) => ({
+            ...point,
+            x: x(differenceInDays(point.date, start)),
+            y: y(point.value),
+          }));
+        const positions = new Map(coords.map(point => [point.date, point.y]));
         const path = coords
           .map(
             (p, i) => (i && differenceInDays(p.date, coords[i - 1].date) === 1 ? "L" : "M") + p.x + " " + p.y,
@@ -124,6 +132,26 @@ export function DailyPlot({ start, end, selected, onSelect, series }: IDailyPlot
                   />
                 ),
               )}
+              {nutrition?.pauses.map((date) => {
+                const at = x(differenceInDays(date, start));
+                const point = positions.get(date);
+                const top = Math.max(0, (point ?? height) - 13);
+                return size < 9 ? (
+                  <rect
+                    key={date}
+                    x={at - size / 2}
+                    y={height - 3}
+                    width={Math.max(1, size)}
+                    height="3"
+                    className={c.pause}
+                  />
+                ) : (
+                  <g key={date} transform={`translate(${at} ${top})`} className={c.pause}>
+                    <rect x="-6" width="12" height="11" rx="3" opacity=".14" />
+                    <path d="M-3 2h2v7h-2z M1 2h2v7H1z" />
+                  </g>
+                );
+              })}
               {goal != null && <line className={c.goal} x2={width} y1={y(goal)} y2={y(goal)} />}
             </svg>
           </div>
@@ -134,7 +162,7 @@ export function DailyPlot({ start, end, selected, onSelect, series }: IDailyPlot
           <text
             key={date}
             y="13"
-            className={c.axis}
+            className={date === nutrition?.filter.today ? c.today : c.axis}
             textAnchor="middle"
             x={Math.max(17, Math.min(width - 17, x(differenceInDays(date, start))))}
           >

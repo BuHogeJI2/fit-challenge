@@ -25,6 +25,9 @@
   --color-timer-ink: #f3f8f6;
   --color-carbs: #597fa4;
   --color-fat: #b17c32;
+  --color-paused: #5e5089;
+  --color-partial: #875000;
+  --color-partial-bg: #ffefd2;
   --color-disabled: #697678;
   --color-overlay: #0a1e29a6;
   --font-sans: system-ui, sans-serif;
@@ -57,6 +60,9 @@
   --color-danger: #ffabaa;
   --color-carbs: #91b9df;
   --color-fat: #e5b870;
+  --color-paused: #c4b8f5;
+  --color-partial: #ffda95;
+  --color-partial-bg: #513916;
   --color-disabled: #9daaaa;
   --color-overlay: #000a;
   }
@@ -79,6 +85,9 @@
   --color-danger: #ffabaa;
   --color-carbs: #91b9df;
   --color-fat: #e5b870;
+  --color-paused: #c4b8f5;
+  --color-partial: #ffda95;
+  --color-partial-bg: #513916;
   --color-disabled: #9daaaa;
   --color-overlay: #000a;
 }
