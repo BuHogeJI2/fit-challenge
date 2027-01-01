@@ -201,6 +201,7 @@ function selectedDay(params: URLSearchParams, start: string, end: string, fallba
 
 function Comparison({ name, value, previous, unit, detail }: ICompareProps) {
   const change = compareKnown(value, previous);
+  const reading = (v: number) => displayAmount(v, unit === "kcal" ? 0 : 1);
   const unitFor = (count: number | null) =>
     unit === "sessions" && count !== null && Math.abs(count) === 1 ? "session" : unit;
   return (
@@ -210,12 +211,10 @@ function Comparison({ name, value, previous, unit, detail }: ICompareProps) {
         <span className={c.small}>{detail}</span>
       </div>
       <div className={c.right}>
-        <strong>
-          {displayAmount(value)} {unitFor(value)}
-        </strong>
+        <strong>{value === null ? "—" : reading(value) + " " + unitFor(value)}</strong>
         <p className={c.small}>
-          {previous === null ? "No prior log" : "Prior " + displayAmount(previous) + " " + unitFor(previous)}
-          {change !== null && " · " + (change > 0 ? "+" : "") + displayAmount(change) + " " + unitFor(change)}
+          {previous === null ? "No prior log" : "Prior " + reading(previous) + " " + unitFor(previous)}
+          {change !== null && " · " + (change > 0 ? "+" : "") + reading(change) + " " + unitFor(change)}
         </p>
       </div>
     </div>
@@ -252,8 +251,11 @@ export function Overview() {
   const compare = (key: "meanKcal" | "meanProtein", days: number, old: number) => ({
     value: a.food[key],
     previous: b.food[key],
-    detail: days + "/" + current.length + " days · prior " + old + "/" + previous.length,
+    detail: days + (days === 1 ? " day counted" : " days counted") + " · prior " + old,
   });
+  const selected = selectedDay(params, current.start, current.end, current.end);
+  const day = a.food.days.find((d) => d.date === selected);
+  const status = resolveDay(selected, today, !!day, filter);
   const grouped = params.get("by") === "group";
   const items = breakdown(sets, exercises, current.start, current.end, grouped);
   return (
@@ -285,56 +287,77 @@ export function Overview() {
         onEnd={(date) => set("until", date)}
       />
       <DayFilter all={filter.all} onChange={(all) => set("days", all ? "all" : null)} />
+      <Coverage report={a.food} filter={filter} start={current.start} end={current.end} />
       <div className={c.panel}>
-        <p className={c.small}>
-          {current.pending && "Partial period · "}Compared with {range(previous)}
-        </p>
         <Comparison
-          name="Mean weight"
-          value={a.meanKg}
-          previous={b.meanKg}
-          unit="kg"
-          detail={a.measured + "/" + current.length + " days · prior " + b.measured + "/" + previous.length}
-        />
-        <Comparison
-          name="Label energy"
+          name="Average calories"
           unit="kcal"
           {...compare("meanKcal", a.food.energyDays, b.food.energyDays)}
         />
         <Comparison
-          name="Mean protein"
+          name="Average protein"
           unit="g"
           {...compare("meanProtein", a.food.proteinDays, b.food.proteinDays)}
         />
-        <p className={c.small}>
-          {a.food.days.length} food {a.food.days.length === 1 ? "day" : "days"} ·{" "}
-          {a.food.days.filter((d) => d.protein === null).length} with incomplete protein
-        </p>
+        <Comparison
+          name="Average weight"
+          value={a.meanKg}
+          previous={b.meanKg}
+          unit="kg"
+          detail={a.measured ? a.measured + " weigh-in" + (a.measured === 1 ? "" : "s") : "No weigh-ins"}
+        />
         <Comparison
           name="Training"
           unit="sessions"
           value={a.sessions}
           previous={b.sessions}
-          detail={
-            a.active + "/" + current.length + " active days · prior " + b.active + "/" + previous.length
-          }
+          detail={a.active + " active " + (a.active === 1 ? "day" : "days") + " · prior " + b.active}
         />
-        <p className={c.small}>Averages include only recorded values. Coverage describes your log.</p>
+        <span className={c.small}>
+          {a.food.days.length} food {a.food.days.length === 1 ? "day" : "days"} ·{" "}
+          {a.food.days.filter((d) => d.protein === null).length} with incomplete protein
+        </span>
+        <span className={c.small}>
+          {current.pending && "Partial period · "}Compared with {range(previous)}
+          {b.food.tracking && (
+            <>
+              {" "}
+              · Prior coverage{" "}
+              {b.food.tracking.completed
+                ? b.food.tracking.full +
+                  " of " +
+                  b.food.tracking.completed +
+                  " (" +
+                  b.food.tracking.percent +
+                  "%)"
+                : "—"}
+            </>
+          )}
+        </span>
       </div>
       <div className={c.panel}>
         <h2 className={c.title}>Compare trends</h2>
         <DailyPlot
           start={current.start}
           end={current.end}
-          selected={selectedDay(params, current.start, current.end, current.end)}
+          selected={selected}
           onSelect={(date) => set("selected", date)}
           series={[
             { name: "Weight", unit: "kg", points: a.weight },
-            { name: "Energy", unit: "kcal", points: a.food.energy, energy: true },
-            { name: "Protein", unit: "g", points: a.food.points },
+            {
+              name: "Energy",
+              unit: "kcal",
+              points: a.food.energy.filter((p) => filter.all || !p.paused),
+              energy: true,
+            },
+            { name: "Protein", unit: "g", points: a.food.points.filter((p) => filter.all || !p.paused) },
             { name: "Training", unit: "sessions", points: a.training, markers: true },
           ]}
         />
+        <span className={c.small}>
+          Nutrition · {status}
+          {status === "Not tracking" && " · Excluded from both averages"}
+        </span>
       </div>
       <div className={c.panel}>
         <div className={c.row}>

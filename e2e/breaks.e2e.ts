@@ -125,3 +125,22 @@ test("Today keeps goals hidden when adding and deleting food on a one-day break"
   await button(page, "Resume tracking").click();
   await expect(page.getByText(/Protein goal 150/)).toBeVisible();
 });
+
+test("weekly reports count Monday through yesterday separately from the prior week", async ({ page }) => {
+  await holiday(page);
+  await page.goto("/#/progress/weekly");
+  const coverage = page.getByRole("button", { name: /Tracking coverage/ });
+  await expect(coverage).toContainText("1 of 4 · 25%");
+  await expect(page.getByText("2,300 kcal", { exact: true })).toBeVisible();
+  await expect(page.getByText("160 g", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Prior coverage 0 of 5/)).toBeVisible();
+  await button(page, "All logged").click();
+  await expect(page.getByText("1,337 kcal", { exact: true })).toBeVisible();
+  await expect(page.getByText("95.8 g", { exact: true })).toBeVisible();
+  await expect(coverage).toContainText("1 of 4 · 25%");
+  await button(page, "4 weeks").click();
+  await expect(coverage).toContainText("2 of 27");
+  await button(page, "Month").click();
+  await expect(coverage).toContainText("No completed days yet");
+  await expect(coverage).not.toContainText("Limited data");
+});

@@ -74,7 +74,7 @@ export function DailyPlot({ start, end, selected, onSelect, series, nutrition }:
             : height - ((height - 5) * (v - min)) / (max - min);
         const size = Math.min(24, (width / (span + 1)) * 0.66);
         const coords = points
-          .filter((p) => !p.paused || nutrition?.filter.all)
+          .filter((p) => !p.paused || !nutrition || nutrition.filter.all)
           .map((point) => ({
             ...point,
             x: x(differenceInDays(point.date, start)),
