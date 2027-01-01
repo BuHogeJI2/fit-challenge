@@ -38,8 +38,7 @@ import {
   getLoads,
   getProgressBars,
   getProgressLoad,
-  getTrainingTitle,
-  trainingDestination,
+  trainingDestinations,
   groupSetsByDay,
 } from "../../lib/stats";
 import { BarChart, LineChart } from "../charts";
@@ -145,6 +144,9 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
   const daily = getDailyProgress(exercise, sets, loadKg);
   const progress = getExerciseProgress(daily);
   const days = groupSetsByDay(sets);
+  const destinations = new Map(
+    trainingDestinations(trainings, allSets, exercises).map((item) => [item.training.id, item]),
+  );
   const lastSet = getLatestSet(sets);
   const isArchived = Boolean(exercise.archivedAt);
   const isSession = exercise.metric === "session";
@@ -205,7 +207,7 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
       const targetTraining = trainings.find((training) => training.id === undo.record.trainingId);
       const trainingContext =
         targetTraining && trainings.filter((training) => training.date === date).length > 1
-          ? ` · ${getTrainingTitle(targetTraining, allSets, exercises)}`
+          ? ` · ${destinations.get(targetTraining.id)?.title}`
           : "";
       toast.show({
         message: `Logged ${formatSetValues(exercise.metric, undo.record)}${dateContext}${trainingContext}`,
@@ -421,12 +423,10 @@ export function ExerciseDetailScreen({ exerciseId }: IExerciseDetailScreenProps)
           {days.map((day) => {
             const bestValue = dailyBest.find((item) => item.date === day.date)?.value ?? null;
             const dayLastSet = day.sets.at(-1);
-            const repeatTraining = trainings.find((training) => training.id === dayLastSet?.trainingId);
+            const repeatTraining = dayLastSet && destinations.get(dayLastSet.trainingId);
             const repeatTarget =
               repeatTraining && trainings.filter((training) => training.date === day.date).length > 1
-                ? Object.values(trainingDestination(repeatTraining, allSets, exercises))
-                    .filter(Boolean)
-                    .join(" · ")
+                ? [repeatTraining.title, repeatTraining.detail].filter(Boolean).join(" · ")
                 : null;
             return (
               <li

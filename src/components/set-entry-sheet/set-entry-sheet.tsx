@@ -9,7 +9,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { formatDateInContext } from "../../lib/dates";
 import { addSet, isRepositoryError, listTrainings, updateSet, type TExercise, type TSet } from "../../lib/db";
 import { formatDuration, formatLoadValue, parseDecimal } from "../../lib/numbers";
-import { formatSetValues, getEntryNoun, getLatestSet, trainingDestination } from "../../lib/stats";
+import { formatSetValues, getEntryNoun, getLatestSet, trainingDestinations } from "../../lib/stats";
 import { Button, Field, Sheet, Stepper } from "../ui";
 import { setEntrySheetClasses } from "./set-entry-sheet.styles";
 import type {
@@ -84,10 +84,7 @@ function SetEntryForm({
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const dayTrainings = trainings.filter((training) => training.date === date);
-  const destinations = dayTrainings.map((training) => ({
-    training,
-    ...trainingDestination(training, sets, exercises),
-  }));
+  const destinations = trainingDestinations(dayTrainings, sets, exercises);
   const matching =
     !set && !fixedTraining && !chooseActivity && active?.draft.date === date ? active : undefined;
   const completed = matching?.draft.blocks
@@ -97,7 +94,7 @@ function SetEntryForm({
   const resolvedTarget =
     target ??
     (matching && !dayTrainings.length ? matching : undefined) ??
-    (!matching && (!dayTrainings.length || isSession || dayTrainings.length === 1)
+    (!matching && (!dayTrainings.length || (isSession && chooseActivity) || dayTrainings.length === 1)
       ? { newTraining: true as const }
       : undefined);
   const selectedDestination = destinations.find(
@@ -347,11 +344,7 @@ function SetEntryForm({
                 completed
               </button>
             )}
-            {destinations.map(({ training, title, detail }) => {
-              const matching = destinations.filter(
-                (other) => title === other.title && detail === other.detail,
-              );
-              const ordinal = matching.findIndex((item) => item.training.id === training.id) + 1;
+            {destinations.map(({ training, title, detail, reference, rows }) => {
               const isSelected = Boolean(
                 resolvedTarget && "trainingId" in resolvedTarget && resolvedTarget.trainingId === training.id,
               );
@@ -360,33 +353,26 @@ function SetEntryForm({
                   <button
                     type="button"
                     disabled={fixedTraining}
-                    aria-label={[title, matching.length > 1 ? ordinal : "", detail]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    aria-label={[title, detail].filter(Boolean).join(" · ")}
                     aria-pressed={isSelected}
                     className={setEntrySheetClasses.destination}
                     onClick={() => onTargetChange({ trainingId: training.id })}
                   >
                     <Icon name="Check" className={setEntrySheetClasses.selected} />
-                    <strong>
-                      {title}
-                      {matching.length > 1 ? ` · ${ordinal}` : ""}
-                    </strong>
+                    <strong>{title}</strong>
                     {detail && <span className={setEntrySheetClasses.destinationDetail}>{detail}</span>}
                   </button>
-                  {matching.length > 1 && (
+                  {reference && (
                     <details>
-                      <summary className={setEntrySheetClasses.summary}>Session {ordinal} details</summary>
-                      {sets
-                        .filter((s) => s.trainingId === training.id)
-                        .map((s) => {
-                          const item = exercises.find((e) => e.id === s.exerciseId);
-                          return (
-                            <p key={s.id} className={setEntrySheetClasses.hint}>
-                              {item?.name} · {item && formatSetValues(item.metric, s)} {s.note}
-                            </p>
-                          );
-                        })}
+                      <summary className={setEntrySheetClasses.summary}>Session {reference} details</summary>
+                      {rows.map((s) => {
+                        const item = exercises.find((e) => e.id === s.exerciseId);
+                        return (
+                          <p key={s.id} className={setEntrySheetClasses.hint}>
+                            {item?.name} · {item && formatSetValues(item.metric, s)} {s.note}
+                          </p>
+                        );
+                      })}
                     </details>
                   )}
                 </Fragment>
@@ -442,10 +428,7 @@ function SetEntryForm({
           {resolvedTarget && "draft" in resolvedTarget
             ? "Add to active workout"
             : selectedDestination && !set && !fixedTraining
-              ? "Add to " +
-                (selectedDestination.training.startTime
-                  ? selectedDestination.training.startTime + " training"
-                  : selectedDestination.title)
+              ? "Add to " + selectedDestination.action
               : set
                 ? "Save"
                 : chooseActivity

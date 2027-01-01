@@ -4,7 +4,7 @@ import { Link } from "wouter";
 import { formatDateInContext, addDays, parseDateKey } from "../../lib/dates";
 import { appHref, getAppPath, navigateApp, useAppSearch } from "../../lib/navigation";
 import { formatDuration } from "../../lib/numbers";
-import { trainingDestination } from "../../lib/stats";
+import { trainingDestinations } from "../../lib/stats";
 import { exerciseRecords } from "../../lib/stats/records";
 import { periods, startOfPeriod } from "../../lib/stats/trend";
 import { PeriodNav, Range, Trend } from "../charts/trend";
@@ -48,6 +48,13 @@ export function ExerciseProgress({
     if (metric === "reps_weight") return row.weightKg + " kg × " + row.reps;
     return row.reps + " reps";
   };
+  const activeCount = sets.filter((s) => s.date === active?.date).length;
+  const destinations = trainingDestinations(
+    trainings.filter((t) => t.date === active?.date),
+    allSets,
+    exercises,
+  );
+
   return (
     <section className={c.panel}>
       {activity ? (
@@ -143,18 +150,23 @@ export function ExerciseProgress({
           <strong>{date(active.date)}</strong>
           <span>
             {active.ids.length} {active.ids.length === 1 ? "session" : "sessions"} ·{" "}
-            {sets.filter((s) => s.date === active.date).length} sets
+            {activeCount} {activeCount === 1 ? "set" : "sets"}
           </span>
         </div>
       )}
       {active?.ids.map((id) => {
-        const training = trainings.find((row) => row.id === id);
-        if (!training) return null;
-        const { title, detail } = trainingDestination(training, allSets, exercises);
+        const destination = destinations.find((item) => item.training.id === id);
+        if (!destination) return null;
+        const { training, title, detail } = destination;
         return (
-          <Link className={c.training} key={id} href={appHref("/trainings/" + id, { from: getAppPath() })}>
+          <Link
+            className={c.training}
+            key={id}
+            aria-label={[title, date(training.date), detail].filter(Boolean).join(" · ")}
+            href={appHref("/trainings/" + id, { from: getAppPath() })}
+          >
             <span>
-              {title} · {date(training.date)}
+              {title}{activity && " · " + date(training.date)}
               <span className={c.detail}>{detail}</span>
             </span>
             <Icon name="Right" />

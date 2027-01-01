@@ -746,6 +746,40 @@ test("same-day session labels match and a fourth set goes to 18:10 alone", async
   expect(data.sets.filter(s=>s.trainingId==="work1")).toHaveLength(1);
 });
 
+test("untimed sessions retain separate totals and require an explicit destination", async ({page}) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 29, 19));
+  await page.reload();
+  await page.evaluate(async path => {
+    const { db } = await import(path);
+    for (const [index,startTime] of [null,null].entries()) {
+      const id = "work" + index;
+      await db.trainings.add({...await db.trainings.get("t0"), id, name:null,date:"2026-12-29",startTime});
+      for (let i=0;i<(index ? 1 : 3);i++)
+        await db.sets.add({...await db.sets.get("s0"),id:id+i,trainingId:id,date:"2026-12-29"});
+    }
+    await db.trainings.add({...await db.trainings.get("t0"), id:"box",name:null,date:"2026-12-29"});
+    await db.sets.add({...await db.sets.get("s3"),id:"boxing",trainingId:"box",date:"2026-12-29",durationSeconds:3600});
+  }, "/src/lib/db/db.ts");
+  await page.goto("/#/progress/weekly");
+  await expect(page.getByText("2,240 kg × reps")).toBeVisible();
+  await expect(page.getByText("1 visit", {exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:/Boxing.*60 min/})).toBeVisible();
+  await expect(page.getByRole("link",{name:/Bench press.*3 sets/})).toBeVisible();
+  await page.goto("/#/exercises/x0");
+  await expect(page.getByRole("link",{name:/Bench press.*3 sets/})).toBeVisible();
+  await expect(page.getByRole("link",{name:/Bench press.*1 set/})).toBeVisible();
+  await button(page,"Log set").click();
+  await page.getByRole("button",{name:/^Bench press.*1 set/}).click();
+  await expect(button(page,"Add to Bench press · 1 set")).toBeVisible();
+  await page.getByRole("button",{name:/^Bench press.*3 sets/}).click();
+  await button(page,"Add to Bench press · 3 sets").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const data = await snapshot(page);
+  expect(data.sets.filter(s=>s.trainingId==="box")).toHaveLength(1);
+  expect(data.sets.filter(s=>s.trainingId==="work0")).toHaveLength(4);
+  expect(data.sets.filter(s=>s.trainingId==="work1")).toHaveLength(1);
+});
+
 test("workout start time is editable and persists across reload", async ({page}) => {
   await button(page,"Start workout").click();
   const time = input(page,"Start time, optional");

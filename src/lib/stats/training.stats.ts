@@ -123,6 +123,67 @@ export function trainingDestination(
   return { title, detail: details.join(" · ") };
 }
 
+export function trainingDestinations(
+  trainings: readonly TTraining[],
+  sets: readonly TSet[],
+  exercises: readonly TExercise[],
+) {
+  const entries = new Map<string, TSet[]>();
+  for (const set of sets) {
+    const rows = entries.get(set.trainingId) ?? [];
+    rows.push(set);
+    entries.set(set.trainingId, rows);
+  }
+  const summaries = trainings.map((training) => {
+    const rows = entries.get(training.id) ?? [];
+    const sessions = rows.filter(
+      (s) => exercises.find((e) => e.id === s.exerciseId)?.metric === "session",
+    ).length;
+    const count = rows.length - sessions;
+    const amount = count
+      ? count + (count === 1 ? " set" : " sets")
+      : sessions
+        ? sessions + (sessions === 1 ? " session" : " sessions")
+        : "";
+    return { training, rows, amount, ...trainingDestination(training, rows, exercises) };
+  });
+  const days = new Map<string, typeof summaries>();
+  for (const row of summaries) {
+    const day = days.get(row.training.date) ?? [];
+    day.push(row);
+    days.set(row.training.date, day);
+  }
+
+  return summaries.map(({ training, rows, title, detail, amount }) => {
+    const day = days.get(training.date)!;
+    const identical = day.filter((item) => item.title === title && item.detail === detail);
+    let reference = "";
+    if (identical.length > 1) {
+      let size = 4;
+      while (
+        size < training.id.length &&
+        identical.some(
+          ({ training: other }) =>
+            other.id !== training.id && other.id.slice(-size) === training.id.slice(-size),
+        )
+      )
+        size++;
+      reference = "#" + training.id.slice(-size);
+    }
+
+    const uniqueTime =
+      training.startTime && day.filter((item) => item.training.startTime === training.startTime).length === 1;
+    const label = reference ? title + " · " + reference : title;
+    const ambiguous = !reference && day.some((item) =>
+      item.training.id !== training.id && item.title === title && item.amount === amount
+    );
+    const action = uniqueTime
+      ? training.startTime + " training"
+      : [label, ambiguous ? detail : amount].filter(Boolean).join(" · ");
+    return { training, rows, title: label, detail, reference, action };
+  });
+}
+
 export type TTrainingDayCount = {
   date: string;
   count: number;

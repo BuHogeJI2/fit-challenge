@@ -38,6 +38,26 @@ describe("choosing a training", () => {
     expect((await db.sets.toArray())[0].trainingId).toBe(evening.id);
   });
 
+  it("saves by the selected full ID when names and counts are identical", async () => {
+    await createExercise({ name: "Push-ups", metric: "reps" });
+    const first = await createTraining({ date: "2026-10-19", name: "Gym" });
+    const second = await createTraining({ date: "2026-10-19", name: "Gym" });
+    window.location.hash = "#/exercises?view=library";
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Log set" }));
+    const sheet = within(screen.getByRole("dialog"));
+    await user.type(sheet.getByLabelText("Reps"), "10");
+    let size = 4;
+    while (first.id.slice(-size) === second.id.slice(-size)) size++;
+    const label = "Gym · #" + second.id.slice(-size);
+    await user.click(sheet.getByRole("button", { name: label }));
+    await user.click(sheet.getByRole("button", { name: "Add to " + label }));
+    await screen.findByText("Set logged.");
+    expect(await db.sets.where("trainingId").equals(first.id).count()).toBe(0);
+    expect(await db.sets.where("trainingId").equals(second.id).count()).toBe(1);
+  });
+
   it("keeps a chosen historical training when switching exercises", async () => {
     await createExercise({ name: "Push-ups", metric: "reps" });
     const sitUps = await createExercise({ name: "Sit-ups", metric: "reps" });

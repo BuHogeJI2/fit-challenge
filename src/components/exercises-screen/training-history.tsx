@@ -2,21 +2,17 @@ import { Icon } from "../ui/icon";
 import { Link } from "wouter";
 import { addDays, formatDateRange, formatDateInContext, getWeekStart } from "../../lib/dates";
 import { appHref, getAppPath, rememberView } from "../../lib/navigation";
-import { getTrainingTitle } from "../../lib/stats";
-import { formatDuration } from "../../lib/numbers";
-import type { TTraining, TSet } from "../../lib/db";
+import { trainingDestinations } from "../../lib/stats";
+import type { TTraining } from "../../lib/db";
 import { Button } from "../ui";
 import { exercisesScreenClasses as c } from "./exercises-screen.styles";
 import type { IHistoryProps } from "./exercises-screen.types";
 
 export function TrainingHistory({ today, trainings, exercises, sets, limit, more }: IHistoryProps) {
   const weeks = new Map<string, TTraining[]>();
-  const byTraining = new Map<string, TSet[]>();
-  for (const set of sets) {
-    const rows = byTraining.get(set.trainingId) ?? [];
-    rows.push(set);
-    byTraining.set(set.trainingId, rows);
-  }
+  const byTraining = new Map(
+    trainingDestinations(trainings, sets, exercises).map((item) => [item.training.id, item]),
+  );
   for (const row of [...trainings].sort(
     (a, b) =>
       b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
@@ -34,16 +30,7 @@ export function TrainingHistory({ today, trainings, exercises, sets, limit, more
     );
   const current = getWeekStart(today);
   function session(training: TTraining) {
-    const rows = byTraining.get(training.id) ?? [];
-    const duration = training.durationSeconds ?? (rows.length === 1 ? rows[0].durationSeconds : undefined);
-    const total = new Set(rows.map((s) => s.exerciseId)).size;
-    const label = duration
-      ? formatDuration(duration)
-      : !total
-        ? "No entries yet"
-        : total > 1
-          ? total + " exercises"
-          : rows.length + (rows.length === 1 ? " entry" : " sets");
+    const { title, detail } = byTraining.get(training.id)!;
     return (
       <li key={training.id}>
         <Link
@@ -52,9 +39,9 @@ export function TrainingHistory({ today, trainings, exercises, sets, limit, more
           onClick={() => rememberView()}
         >
           <span className={c.rowText}>
-            <strong className={c.name}>{getTrainingTitle(training, rows, exercises)}</strong>
+            <strong className={c.name}>{title}</strong>
             <span className={c.last}>
-              {formatDateInContext(training.date, today)} · {label}
+              {formatDateInContext(training.date, today)} · {detail || "No entries yet"}
             </span>
           </span>
           <span aria-hidden>
@@ -67,7 +54,7 @@ export function TrainingHistory({ today, trainings, exercises, sets, limit, more
   return (
     <>
       {[...weeks].slice(0, limit).map(([start, items]) => {
-        const count = items.filter((t) => byTraining.has(t.id)).length;
+        const count = items.filter((t) => byTraining.get(t.id)?.rows.length).length;
         const title =
           start === current
             ? "This week"

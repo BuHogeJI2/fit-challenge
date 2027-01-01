@@ -18,6 +18,7 @@ import {
   useToday,
 } from "../../lib/dates";
 import {
+  rememberView,
   getReturnPath,
   useRestoreView,
   appHref,
@@ -33,6 +34,7 @@ import {
   periodOverview,
   breakdown,
 } from "../../lib/stats/overview";
+import { trainingDestinations } from "../../lib/stats";
 import { periods, startOfPeriod } from "../../lib/stats/trend";
 import { MacroShares } from "../food-journal";
 import { Button, SegmentedControl } from "../ui";
@@ -257,6 +259,14 @@ export function Overview() {
   const day = a.food.days.find((d) => d.date === selected);
   const status = resolveDay(selected, today, !!day, filter);
   const grouped = params.get("by") === "group";
+  const sessions = trainingDestinations(
+    trainings.filter((t) => t.date >= current.start && t.date <= current.end),
+    sets,
+    exercises,
+  );
+  const dates = [...new Set(sessions.filter((item) => item.rows.length).map((item) => item.training.date))]
+    .sort()
+    .reverse();
   const items = breakdown(sets, exercises, current.start, current.end, grouped);
   return (
     <section className={c.stack}>
@@ -377,24 +387,32 @@ export function Overview() {
           <div key={item.name + item.unit} className={c.measure}>
             <span>{item.name}</span>
             <strong>
-              {displayAmount(item.value, 2)} {item.unit}
+              {displayAmount(item.value, 2)}{" "}
+              {item.unit === "visits" && item.value === 1 ? "visit" : item.unit}
             </strong>
           </div>
         ))}
-        {trainings
-          .filter(
-            (t) =>
-              t.date >= current.start && t.date <= current.end && sets.some((row) => row.trainingId === t.id),
-          )
-          .map((training) => (
-            <Link
-              key={training.id}
-              className={c.link}
-              href={appHref("/trainings/" + training.id, { from: getAppPath() })}
-            >
-              {formatShortDate(training.date)} · {training.name ?? "Training"} <Icon name="Right" />
-            </Link>
-          ))}
+        {dates.map((date) => (
+          <section key={date} className={c.sessions}>
+            <h3 className={c.small}>{formatFullDate(date)}</h3>
+            {sessions
+              .filter((item) => item.training.date === date && item.rows.length)
+              .map(({ training, title, detail }) => (
+                <Link
+                  key={training.id}
+                  className={c.link}
+                  onClick={() => rememberView()}
+                  href={appHref("/trainings/" + training.id, { from: getAppPath() })}
+                >
+                  <span className={c.session}>
+                    {title}
+                    <span className={c.small}>{detail}</span>
+                  </span>
+                  <Icon name="Right" />
+                </Link>
+              ))}
+          </section>
+        ))}
       </div>
     </section>
   );

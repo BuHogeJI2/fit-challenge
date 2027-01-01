@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TExercise, TSet, TTraining } from "../lib/db";
-import { getTrainingDayCounts, getTrainingExercises, getTrainingTitle, trainingDestination } from "../lib/stats";
+import { getTrainingDayCounts, getTrainingExercises, getTrainingTitle, trainingDestination, trainingDestinations } from "../lib/stats";
 
 const stamp = { createdAt: "2026-10-19T08:00:00.000Z", updatedAt: "2026-10-19T08:00:00.000Z" };
 const training: TTraining = { id: "training", date: "2026-10-19", name: null, note: null, ...stamp };
@@ -32,6 +32,15 @@ describe("training summaries", () => {
 
     expect(trainingDestination(boxing, sets, exercises)).toEqual({ title: "Boxing", detail: "1 session · 30 min" });
     expect(trainingDestination(training, sets, exercises)).toEqual({ title: "Bench press", detail: "3 sets · 70 kg × 8" });
+  });
+
+  it("disambiguates identical sessions by date and stable ID even with a shared suffix", () => {
+    const first = { ...training, id: "a1234" };
+    const second = { ...training, id: "b1234" };
+    const other = { ...training, date: "2026-10-18" };
+    const labels = trainingDestinations([second, other, first], [], []);
+    expect(labels.map((item) => item.title)).toEqual(["Training · #b1234", "Training", "Training · #a1234"]);
+    expect(trainingDestinations([first, second], [], [])[0].action).toBe("Training · #a1234");
   });
 
   it("keeps session, time, reps and different loads separate", () => {
