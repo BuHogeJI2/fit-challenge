@@ -2,7 +2,7 @@ import { Icon } from "../ui/icon";
 import { useState } from "react";
 import { formatFullDate } from "../../lib/dates";
 import { markFoodDay } from "../../lib/db/food-days.repo";
-import { dayStatus } from "../../lib/nutrition/day-status";
+import { resolveDay } from "../../lib/nutrition/day-status";
 import { Button, Sheet } from "../ui";
 import { foodJournalClasses as c } from "./food-journal.styles";
 import type { IDayStatusProps } from "./food-journal.types";
@@ -11,7 +11,7 @@ export function DayStatus({ date, today, marked, generation }: IDayStatusProps) 
   const [draft, set] = useState<{ expected: boolean; value: boolean }>();
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
-  const status = dayStatus(date, today, marked);
+  const status = resolveDay(date, today, true, { incomplete: new Set(marked ? [date] : []) });
   async function save() {
     if (!draft || busy) return;
     wait(true);
@@ -35,7 +35,6 @@ export function DayStatus({ date, today, marked, generation }: IDayStatusProps) 
       >
         <span className={c.pill}>
           {status}
-          {marked && date === today ? " *" : ""}
         </span>
       </button>
       {draft && (

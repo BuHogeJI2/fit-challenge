@@ -1,7 +1,13 @@
 import { addDays, differenceInDays, getMonthKey, getMonthRange, getWeekStart, shiftMonth } from "../dates";
 import type { TSet, TExercise, TWeightEntry } from "../db";
 import type { TFoodEntry } from "../nutrition/food.types";
-import { dayStatus, knownAmount, type TDayFilter } from "../nutrition/day-status";
+import {
+  resolveDay,
+  countsForAverage,
+  trackingCoverage,
+  knownAmount,
+  type TDayFilter,
+} from "../nutrition/day-status";
 import { sumPortions, macroEnergy } from "../nutrition/nutrients";
 
 type TInterval = "week" | "month" | "4w";
@@ -37,7 +43,9 @@ export function nutritionPeriod(
   end: string,
   filter?: TDayFilter,
 ) {
-  const recorded = rows.filter((row) => row.date >= start && row.date <= end);
+  const recorded = rows.filter(
+    (row) => row.date >= start && row.date <= end && (!filter || row.date <= filter.today),
+  );
   const buckets = new Map<string, TFoodEntry[]>();
   for (const row of recorded) {
     const group = buckets.get(row.date) ?? [];
@@ -47,12 +55,12 @@ export function nutritionPeriod(
   const days = [...buckets]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, items]) => {
-      const status = filter ? dayStatus(date, filter.today, filter.incomplete.has(date)) : "Included";
+      const status = filter ? resolveDay(date, filter.today, true, filter) : ("Included" as const);
       return {
         date,
         ...sumPortions(items),
         status,
-        eligible: !filter || filter.all || status === "Included",
+        eligible: !filter || countsForAverage(status, filter.all),
         knownKcal: knownAmount(items, "kcal"),
         knownProtein: knownAmount(items, "protein"),
       };
@@ -63,7 +71,14 @@ export function nutritionPeriod(
       const value = key === "protein" ? day.knownProtein : day.knownKcal;
       return value === null
         ? []
-        : [{ date: day.date, value, striped: day.status !== "Included", partial: day[key] === null }];
+        : [
+            {
+              date: day.date,
+              value,
+              striped: day.status === "Incomplete" || day.status === "In progress",
+              partial: day[key] === null,
+            },
+          ];
     });
   const points = series("protein");
   const energy = series("kcal");
@@ -81,6 +96,7 @@ export function nutritionPeriod(
     proteinDays: protein.length,
     carbDays: eligible.filter((day) => day.carbs !== null).length,
     fatDays: eligible.filter((day) => day.fat !== null).length,
+    tracking: filter ? trackingCoverage(start, end, filter, new Set(buckets.keys())) : null,
     coverage: differenceInDays(end, start) + 1,
     meanKcal: mean(kcal),
     meanProtein: mean(protein),
