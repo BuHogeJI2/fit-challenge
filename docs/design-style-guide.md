@@ -44,3 +44,12 @@ Keep the food picker order and feedback height fixed while adding items.
 The short confirmation shows the amount. The live region announces the
 name, quantity, meal and date. The date row includes Today only on other
 dates. Move the status to its own line when the controls no longer fit.
+
+Place tracking coverage above both nutrition charts. Show counts beside
+the corresponding average. Use the pause glyph and text for Not tracking,
+stripes for partial days and gaps for absent values. Mark today separately
+from the selected date. A pause hides goals and remaining amounts on Today.
+
+Keep the source correction and its Undo action on one line when space
+allows. Wrap at larger text sizes and retain a 44 px target. After Undo,
+replace the message, remove the action and return focus to the draft.

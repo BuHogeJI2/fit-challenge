@@ -225,3 +225,22 @@ test("a foreground date change ends a break without writing to the schedule", as
   await expect(page.getByText(/Protein goal 150/)).toBeVisible();
   expect(await plans(page)).toMatchObject([{ revision: 1, end: "2027-01-02" }]);
 });
+
+test("travel changes the current day without shifting food or stored dates", async ({ page }) => {
+  const client = await page.context().newCDPSession(page);
+  const zone = async (timezoneId: string) => {
+    await client.send("Emulation.setTimezoneOverride", { timezoneId });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  };
+  await zone("America/New_York");
+  await page.clock.setFixedTime(new Date("2027-01-03T02:00:00Z"));
+  await holiday(page);
+  await page.goto("/#/today");
+  await expect(button(page, "Resume tracking")).toBeVisible();
+  await zone("Europe/Minsk");
+  await expect(page.getByText(/Protein goal 150/)).toBeVisible();
+  await page.goto("/#/food?date=2026-12-31");
+  await expect(page.getByRole("button", { name: /^Bake 100 g.*254 kcal/ })).toBeVisible();
+  await expect(button(page, "Not tracking")).toBeVisible();
+  expect(await plans(page)).toMatchObject([{ start: "2026-12-31", end: "2027-01-02" }]);
+});

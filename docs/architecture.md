@@ -280,7 +280,9 @@ A workout started today records the local start time as HH:mm. The field
 is editable and optional. A date change in the active draft clears the
 time for manual entry. Finish carries the value into the training.
 The exercise chart and destination picker use the same session summary.
-Missing times remain unknown. Selection and navigation use training IDs.
+Training history, Weekly overview and Repeat use the same labels.
+Missing times remain unknown. Identical summaries on the same date
+use a distinguishing ID suffix. Selection and navigation use full IDs.
 
 ## Nutrition breaks
 

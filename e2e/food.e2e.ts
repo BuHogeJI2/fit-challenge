@@ -85,6 +85,10 @@ test("repeat previews a changed breakfast and reverses the whole copy", async ({
   }, "/src/lib/db/db.ts");
   const read = () =>
     page.evaluate(async (path) => (await import(path)).db.foodLog.toArray(), "/src/lib/db/db.ts");
+  await button(page, "No data").click();
+  await page.getByRole("radio", { name: /^Not tracking/ }).check();
+  await button(page, "Done").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const original = await read();
   const repeat = button(page, "Repeat yesterday’s breakfast");
   await repeat.click();
@@ -102,6 +106,7 @@ test("repeat previews a changed breakfast and reverses the whole copy", async ({
   expect(await read()).toHaveLength(3);
   await button(page, "Undo").click();
   await expect(repeat).toBeVisible();
+  await expect(button(page, "Not tracking")).toBeVisible();
   expect(await read()).toEqual(original);
 });
 
@@ -280,6 +285,10 @@ for (const save of [true, false]) {
 
 test("undoing a source keeps unsaved fields, even incomplete input", async ({ page }) => {
   await seedDish(page);
+  await button(page, "Included").click();
+  await page.getByRole("radio", { name: /^Not tracking/ }).check();
+  await button(page, "Done").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: /^Bake 150/ }).click();
   const field = page.getByLabel("Portion", { exact: true });
   await field.fill("2,");
@@ -311,6 +320,7 @@ test("undoing a source keeps unsaved fields, even incomplete input", async ({ pa
     return (await db.corrections.toArray()).filter((r: { undone: boolean }) => r.undone).length;
   }, "/src/lib/db/db.ts")).toBe(1);
   await button(page, "Cancel").click();
+  await expect(button(page, "Not tracking")).toBeVisible();
   await expect(page.getByText("672 kcal", { exact: true })).toBeVisible();
 });
 

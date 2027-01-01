@@ -28,7 +28,18 @@ test.beforeEach(async ({ page }) => {
   await expect(button(page, "+ Log weight")).toBeVisible();
 });
 
+async function pauseToday(page: Page) {
+  await page.evaluate(async (path) => {
+    const { db } = await import(path);
+    await db.foodBreaks.put({
+      id: "pause", start: "2026-12-27", end: "2026-12-29", revision: 1, exceptions: [],
+    });
+  }, "/src/lib/db/db.ts");
+  await expect(button(page, "Resume tracking")).toBeVisible();
+}
+
 test("cancel Back keeps a changed weight, then save updates one date", async ({ page }) => {
+  await pauseToday(page);
   await button(page, "+ Log weight").click();
   const weight = input(page, "Weight in kg");
   await weight.fill("82,3");
@@ -194,6 +205,7 @@ test("a cooked portion retains its nutrient snapshot across reload", async ({ pa
 });
 
 test("timer survives delayed frames and pause, saves one separate activity", async ({ page }) => {
+  await pauseToday(page);
   await button(page, "Start workout").click();
   await expect(button(page, "+ Add exercise")).toBeVisible();
   await expect.poll(async () => (await snapshot(page)).drafts?.length).toBe(1);
@@ -747,6 +759,7 @@ test("same-day session labels match and a fourth set goes to 18:10 alone", async
 });
 
 test("untimed sessions retain separate totals and require an explicit destination", async ({page}) => {
+  await pauseToday(page);
   await page.clock.setFixedTime(new Date(2026, 11, 29, 19));
   await page.reload();
   await page.evaluate(async path => {
@@ -775,6 +788,7 @@ test("untimed sessions retain separate totals and require an explicit destinatio
   await button(page,"Add to Bench press · 3 sets").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const data = await snapshot(page);
+  expect(data.foodBreaks).toMatchObject([{ id: "pause", revision: 1 }]);
   expect(data.sets.filter(s=>s.trainingId==="box")).toHaveLength(1);
   expect(data.sets.filter(s=>s.trainingId==="work0")).toHaveLength(4);
   expect(data.sets.filter(s=>s.trainingId==="work1")).toHaveLength(1);

@@ -262,11 +262,22 @@ Not planned yet. Collected so they are not lost.
 - Additional languages.
 - A server or API of our own.
 
-Full days excludes today and manually marked dates. A logged day counts
-automatically after local midnight unless marked Incomplete in Food.
-All logged includes those dates. Both filters keep the same observations
-and scales. A missing label excludes only that nutrient from its mean
-and goal count. Known subtotals stay visible as partial values. Zero counts.
+## Nutrition tracking
+
+A logged automatic day counts as full after local midnight. All logged
+also includes Incomplete and In progress dates. Both filters exclude
+Not tracking dates from averages and protein goals. Recorded totals and
+macro shares include food on those dates. A missing label excludes only
+that nutrient from its mean and goal count. Known subtotals stay visible
+as partial values. Zero counts.
+
+Coverage divides full days by completed calendar days. Show Limited data
+below half, before rounding. Today stays outside both counts. Use the
+same rule for each comparison window in Weekly overview.
+
+Breaks include both endpoints. A day edit inside a break applies only to
+that date. Review the combined dates before merging breaks. Resume today
+keeps past dates paused and removes the remaining part of this break.
 
 ## Progress ranges
 
@@ -274,3 +285,5 @@ Nutrition starts at one week, Weight at one month and Exercises at three
 months. Each remembers its last selection on the device. A range in a
 link overrides the saved value for that view. Both nutrition charts share
 the day cursor and filter. Stripes identify partial days in both modes.
+A pause marker stays visible in both filters. All logged also shows a
+paused day's recorded bar when the amount is known.

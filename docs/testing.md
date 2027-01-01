@@ -163,3 +163,14 @@ dates against the export. Change the Nutrition range and leave a portion
 unfinished. Reload offline and check the range, draft quantity and active
 workout. Export again and restore the file into a fresh profile. Compare
 every table except the export timestamp.
+
+The holiday fixture in `src/test/holiday-fixture.ts` ends on 01.01.2027.
+Check 2 of 6 completed days in Nutrition and 1 of 4 in Weekly overview.
+Full days averages 155 g of protein. All logged averages 113.9 g.
+Both include 361.2 g in recorded totals. `e2e/breaks.e2e.ts` exercises
+status edits, coverage, date selection, merging, early resume and travel.
+
+For an offline check, pause 31.12.2026 through 02.01.2027. Export and
+restore the file during the break. Reopen offline on 03.01.2027. Verify
+that tracking has resumed and the December journal still shows the pause.
+Use a build supporting Dexie 11 or later to reopen the upgraded database.

@@ -27,9 +27,15 @@ across linked meals. Returning to the portion keeps its draft until Save entry
 or Cancel. Change history in the food library shows past corrections and
 whether Undo is available.
 
-Each Progress tab remembers its range. In Nutrition, Full days excludes today
-and dates marked Incomplete. All logged includes both. Each average counts
-only dates with a known value for that nutrient.
+Each Progress tab remembers its range. In Food, tap the day status to
+mark a partial log or pause tracking for one or more days. Today shows
+when tracking resumes and lets you return early. You can log meals during
+a break. Weight, workouts and the timer remain available.
+
+Full days averages use completed automatic logs. All logged adds today's
+log and incomplete days. Both exclude paused days and count only dates
+with a known value for each nutrient. Recorded totals include paused
+meals. Tracking coverage measures full days across all completed dates.
 
 ## Stack
 
