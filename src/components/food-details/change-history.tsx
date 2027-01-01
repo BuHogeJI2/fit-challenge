@@ -49,8 +49,8 @@ export function CorrectionUndo({
     wait(true);
     try {
       if (await undoCorrection(record.id, generation)) {
-        notify("Previous values restored.");
-        onUndo?.();
+        if (onUndo) onUndo();
+        else notify("Previous values restored.");
       } else notify("Entries changed. Undo unavailable.");
     } catch {
       notify("Could not undo. Try again.");
@@ -65,7 +65,12 @@ export function CorrectionUndo({
         (safe === false ? (
           <p className={c.small}>Undo unavailable. A later change depends on these values.</p>
         ) : (
-          <Button size="sm" variant="outline" disabled={!safe || busy} onClick={() => void undo()}>
+          <Button
+            size="sm"
+            variant={onUndo ? "quiet" : "outline"}
+            disabled={!safe || busy}
+            onClick={() => void undo()}
+          >
             Undo
           </Button>
         ))}

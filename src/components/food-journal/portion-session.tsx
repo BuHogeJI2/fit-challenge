@@ -30,7 +30,7 @@ export function PortionSession({
   const { draft, change, finish, failure, flush } = usePortionDraft(row, food, restored, generation);
   const [source, edit] = useState<TFood>();
   const [dirty, mark] = useState(false);
-  const [correction, corrected] = useState<TCorrection>();
+  const [correction, corrected] = useState<TCorrection | "undone">();
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
   const pending = useRef(false);
@@ -59,7 +59,7 @@ export function PortionSession({
       dialog.scrollTop = scroll;
     });
     return () => cancelAnimationFrame(frame);
-  }, [source]);
+  }, [source, correction]);
 
   async function run(action: () => Promise<void>) {
     if (pending.current) return;
@@ -140,6 +140,31 @@ export function PortionSession({
           </Button>
         </div>
       )}
+      <div className={!source && correction ? c.correction : c.silent}>
+        <span role="status" aria-atomic="true">
+          {correction === "undone"
+            ? "Correction undone"
+            : correction && (
+                <>
+                  Source updated · {correction.after.foodLog.length}{" "}
+                  {correction.after.foodLog.length === 1 ? "entry" : "entries"}
+                </>
+              )}
+        </span>
+        {!source && correction && correction !== "undone" && (
+          <CorrectionUndo
+            record={correction}
+            generation={generation}
+            onUndo={() => {
+              const prior = correction.before.foodLog.find((r) => r.id === original.id);
+              const after = correction.after.foodLog.find((r) => r.id === original.id);
+              if (prior && same(after, original))
+                change({ original: { ...prior, revision: prior.revision + 2 } });
+              corrected("undone");
+            }}
+          />
+        )}
+      </div>
       {source ? (
         <div
           onChange={() => mark(true)}
@@ -182,25 +207,6 @@ export function PortionSession({
         </div>
       ) : (
         <>
-          {correction && (
-            <div className={c.panel}>
-              <strong>
-                Source updated · {correction.after.foodLog.length}{" "}
-                {correction.after.foodLog.length === 1 ? "entry" : "entries"}
-              </strong>
-              <CorrectionUndo
-                record={correction}
-                generation={generation}
-                onUndo={() => {
-                  const prior = correction.before.foodLog.find((r) => r.id === original.id);
-                  const after = correction.after.foodLog.find((r) => r.id === original.id);
-                  if (prior && same(after, original))
-                    change({ original: { ...prior, revision: prior.revision + 2 } });
-                  corrected(undefined);
-                }}
-              />
-            </div>
-          )}
           {conflict && (
             <div className={c.panel} role="alert">
               Saved entry changed · {formatFullDate(current.date)} · {current.section} ·{" "}

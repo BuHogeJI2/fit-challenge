@@ -137,7 +137,7 @@ export function Portions({ session, rows, foods, today, save, cancel, busy }: IP
                   }
                 />
                 {edit && value.resolved !== row.grams && (
-                  <span className={c.equivalent}>Was {servingText(row)}</span>
+                  <span className={c.equivalent}>Was {servingText(row)} · Unsaved portion</span>
                 )}
               </>
             )}

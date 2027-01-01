@@ -1,6 +1,10 @@
 import clsx from "clsx";
 
 export const foodJournalClasses = {
+  silent: clsx("sr-only"),
+  correction: clsx(
+    "flex min-h-11 flex-wrap items-center justify-between gap-x-2 rounded-xl bg-tint px-3 text-sm font-semibold text-accent [&>button]:text-accent",
+  ),
   repeat: clsx("w-full mb-3 wrap-anywhere"),
   meals: clsx("flex flex-col gap-1"),
   mealPanel: clsx("rounded-2xl bg-ground-raised border border-rule px-3 py-1 mb-2"),

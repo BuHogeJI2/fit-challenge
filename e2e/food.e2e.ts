@@ -292,9 +292,24 @@ test("undoing a source keeps unsaved fields, even incomplete input", async ({ pa
   await page.getByLabel("Calories", { exact: true }).fill("180");
   await button(page, "Review changes").click();
   await button(page, "Save and update all").click();
-  await button(page, "Undo").click();
+  const feedback = page.getByRole("dialog").getByRole("status").filter({ hasText: "Source updated" });
+  await expect(feedback).toHaveText("Source updated · 2 entries");
+  await expect(field).toBeFocused();
+  await expect(page.getByText("360 kcal", { exact: true })).toBeVisible();
+  const undo = button(page, "Undo");
+  await expect(undo).toBeEnabled();
+  expect((await undo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await undo.click();
+  await expect(page.getByText("Correction undone")).toBeVisible();
+  await expect(undo).toHaveCount(0);
   await expect(field).toHaveValue("200");
+  await expect(field).toBeFocused();
   await expect(page.getByText("336 kcal", { exact: true })).toBeVisible();
+  await expect(button(page, "Save entry")).toBeEnabled();
+  expect(await page.evaluate(async (path) => {
+    const { db } = await import(path);
+    return (await db.corrections.toArray()).filter((r: { undone: boolean }) => r.undone).length;
+  }, "/src/lib/db/db.ts")).toBe(1);
   await button(page, "Cancel").click();
   await expect(page.getByText("672 kcal", { exact: true })).toBeVisible();
 });
