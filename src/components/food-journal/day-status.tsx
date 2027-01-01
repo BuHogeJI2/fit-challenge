@@ -1,83 +1,76 @@
-import { Icon } from "../ui/icon";
 import { useState } from "react";
 import { formatFullDate } from "../../lib/dates";
-import { markFoodDay } from "../../lib/db/food-days.repo";
-import { resolveDay } from "../../lib/nutrition/day-status";
+import { saveSchedule } from "../../lib/db/food-days.repo";
+import { dayMode, type TDayMode } from "../../lib/nutrition/day-status";
 import { Button, Sheet } from "../ui";
-import { foodJournalClasses as c } from "./food-journal.styles";
 import type { IDayStatusProps } from "./food-journal.types";
+import { foodJournalClasses as c } from "./food-journal.styles";
 
-export function DayStatus({ date, today, marked, generation }: IDayStatusProps) {
-  const [draft, set] = useState<{ expected: boolean; value: boolean }>();
+const choices = [
+  ["Automatic", "Count a logged day after it ends."],
+  ["Incomplete", "Count this day only in All logged averages."],
+  ["Not tracking", "Leave this day out of both averages."],
+] as const;
+
+export function DayStatus({ date, schedule, close }: IDayStatusProps) {
+  const [original] = useState(schedule);
+  const [mode, choose] = useState<TDayMode>(() => dayMode(date, original));
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
-  const status = resolveDay(date, today, true, { incomplete: new Set(marked ? [date] : []) });
+
   async function save() {
-    if (!draft || busy) return;
+    if (busy) return;
     wait(true);
+    fail("");
     try {
-      await markFoodDay(date, draft.value, draft.expected, generation);
-      set(undefined);
+      if (mode !== dayMode(date, original)) await saveSchedule(original, { kind: "day", date, mode });
+      close();
     } catch (e) {
       fail((e as Error).message);
     } finally {
       wait(false);
     }
   }
+
   return (
-    <>
-      <button
-        className={c.dayStatus}
-        onClick={() => {
-          fail("");
-          set({ value: marked, expected: marked });
-        }}
-      >
-        <span className={c.pill}>
-          {status}
-        </span>
-      </button>
-      {draft && (
-        <Sheet
-          open
-          title="Day status"
-          dirty={false}
-          onClose={() => {
-            if (!busy) set(undefined);
-          }}
-        >
-          <strong>{formatFullDate(date)}</strong>
-          {[false, true].map((value) => (
-            <button
-              key={String(value)}
-              className={c.statusOption}
-              aria-pressed={draft.value === value}
-              disabled={busy}
-              onClick={() => set({ ...draft, value })}
-            >
-              <strong>
-                {value ? "Incomplete" : "Automatic"} {draft.value === value && <Icon name="Check" />}
-              </strong>
-              <span className={c.small}>
-                {value
-                  ? "Exclude from Full days averages."
-                  : date === today
-                    ? "Counts tomorrow if food is logged."
-                    : "Include this logged day."}
-              </span>
-            </button>
-          ))}
-          <p className={c.small}>Your entries stay visible in the journal and charts.</p>
-          {error && (
-            <p role="alert" className={c.error}>
-              {error}
-            </p>
-          )}
-          <Button disabled={busy} onClick={() => void save()}>
-            Done
-          </Button>
-        </Sheet>
+    <Sheet
+      open
+      title="Day status"
+      dirty={false}
+      onClose={() => {
+        if (!busy) close();
+      }}
+    >
+      <span className={c.small}>{formatFullDate(date)}</span>
+      <fieldset className={c.modes} disabled={busy} aria-label="Nutrition tracking">
+        {choices.map(([value, detail]) => (
+          <label key={value} className={c.statusOption}>
+            <input
+              type="radio"
+              name="tracking"
+              value={value}
+              checked={value === mode}
+              className={c.radio}
+              onChange={() => choose(value)}
+            />
+            <span>
+              <strong>{value}</strong>
+              <span className={c.help}>{detail}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <p className={c.small}>
+        Your entries stay in the journal. You can still add food while tracking is paused.
+      </p>
+      {error && (
+        <p role="alert" className={c.error}>
+          {error}
+        </p>
       )}
-    </>
+      <Button disabled={busy} onClick={() => void save()}>
+        Done
+      </Button>
+    </Sheet>
   );
 }

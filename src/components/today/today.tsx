@@ -17,6 +17,8 @@ import { formatSignedWeightValue, formatWeightValue } from "../../lib/numbers";
 import { getTrainingDayCounts } from "../../lib/stats";
 import { weightTrend } from "../../lib/stats/trend";
 import { Trend } from "../charts/trend";
+import { Loading } from "../ui/loading";
+import { readSchedule } from "../../lib/db/food-days.repo";
 import { FoodSummary } from "../food-journal";
 import { WorkoutAction } from "../workout";
 import { Button } from "../ui";
@@ -25,6 +27,7 @@ import type { ITodayProps } from "./today.types";
 
 export function Today({ log }: ITodayProps) {
   const today = useToday();
+  const schedule = useLiveQuery(readSchedule, []);
   const weights = useLiveQuery(listWeightEntries, []);
   const trainings = useLiveQuery(listTrainings, []);
   const sets = useLiveQuery(listSets, []);
@@ -71,11 +74,17 @@ export function Today({ log }: ITodayProps) {
           </span>
         </Link>
       </div>
-      <FoodSummary
-        compact
-        date={today}
-        log={() => navigateApp("/today?log=food", { state: { journal: true } })}
-      />
+      {schedule ? (
+        <FoodSummary
+          key={today}
+          schedule={schedule}
+          compact
+          date={today}
+          log={() => navigateApp("/today?log=food", { state: { journal: true } })}
+        />
+      ) : (
+        <Loading label="nutrition" compact />
+      )}
       <div className={c.panel}>
         <Link className={c.row} href={"/exercises?week=" + start}>
           <h2 className={c.heading}>Training this week</h2>

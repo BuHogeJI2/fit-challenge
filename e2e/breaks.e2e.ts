@@ -62,3 +62,66 @@ test("empty pauses have no invented values and remain keyboard accessible", asyn
   await slider.press("ArrowLeft");
   await expect(slider).toHaveAttribute("aria-valuetext", /31.12.2026.*Not tracking/);
 });
+
+async function changeMode(page: Page, from: string, mode: string) {
+  await button(page, from).click();
+  await page.getByRole("radio", { name: new RegExp("^" + mode) }).check();
+  await button(page, "Done").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+test("empty day status can be cancelled, changed and cleared without creating food", async ({ page }) => {
+  await button(page, "Previous day").click();
+  await button(page, "No data").click();
+  await page.getByRole("radio", { name: /^Not tracking/ }).check();
+  await page.goBack();
+  await expect(button(page, "No data")).toBeVisible();
+  await changeMode(page, "No data", "Not tracking");
+  await page.reload();
+  await button(page, "Edit status").click();
+  await page.getByRole("radio", { name: /^Automatic/ }).check();
+  await button(page, "Done").click();
+  await expect(button(page, "No data")).toBeVisible();
+  await changeMode(page, "No data", "Incomplete");
+  await expect(button(page, "Incomplete")).toBeVisible();
+  expect(
+    await page.evaluate(async (path) => (await import(path)).db.foodLog.count(), "/src/lib/db/db.ts"),
+  ).toBe(0);
+});
+
+test("Today keeps goals hidden when adding and deleting food on a one-day break", async ({ page }) => {
+  await page.evaluate(
+    async (paths) => {
+      const { db } = await import(paths.db);
+      const { legacyFoodJournal } = await import(paths.fixture);
+      const [product] = legacyFoodJournal().data.foods;
+      await db.foods.add(product);
+      await db.foodVersions.add(product);
+      await db.settings.put({ key: "proteinGoal", value: 150 });
+    },
+    { db: "/src/lib/db/db.ts", fixture: "/src/test/legacy-food-fixture.ts" },
+  );
+  await changeMode(page, "No data", "Not tracking");
+  await page.goto("/#/today");
+  await expect(page.getByText("Tracking resumes tomorrow.")).toBeVisible();
+  await expect(page.getByText(/Protein goal/)).toHaveCount(0);
+  await button(page, "Add food").click();
+  await page.getByRole("combobox", { name: "Meal" }).selectOption("Breakfast");
+  await page.getByRole("button", { name: /Add Cheese.*usual portion/ }).click();
+  await expect(page.getByText(/Added ·/)).toBeVisible();
+  await button(page, "Close").click();
+  await expect(page.getByText("210 kcal")).toBeVisible();
+  await expect(page.getByText(/remaining/)).toHaveCount(0);
+  await page.goto("/#/food");
+  await page
+    .getByRole("button", { name: /^Cheese/ })
+    .first()
+    .click();
+  await button(page, "Delete entry").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("No food logged")).toBeVisible();
+  await expect(button(page, "Not tracking")).toBeVisible();
+  await page.getByRole("link", { name: "Today", exact: true }).click();
+  await button(page, "Resume tracking").click();
+  await expect(page.getByText(/Protein goal 150/)).toBeVisible();
+});

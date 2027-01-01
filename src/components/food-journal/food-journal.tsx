@@ -5,7 +5,9 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { addDays, formatFullDate, useToday, parseDateKey } from "../../lib/dates";
 import { closeJournal, appHref, navigateApp, useAppSearch } from "../../lib/navigation";
 import { DayStatus } from "./day-status";
-import { db, getDataGeneration } from "../../lib/db";
+import { readSchedule } from "../../lib/db/food-days.repo";
+import { resolveDay } from "../../lib/nutrition/day-status";
+import { db } from "../../lib/db";
 import { journalOn, removePortion, restorePortion } from "../../lib/db/food.repo";
 import { displayAmount, sumPortions } from "../../lib/nutrition/nutrients";
 import { sections, startPortion } from "../../lib/nutrition/entry";
@@ -25,18 +27,20 @@ export function FoodJournal() {
   const selected = params.get("date");
   const date = selected && parseDateKey(selected) && selected <= today ? selected : today;
   const rows = useLiveQuery(() => journalOn(date), [date]);
-  const marked = useLiveQuery(async () => !!(await db.foodDays.get(date)), [date]);
+  const schedule = useLiveQuery(readSchedule, []);
   const drafts = useLiveQuery(() => db.portionDrafts.toArray(), []);
   const previous = useLiveQuery(() => journalOn(addDays(date, -1)), [date]);
   const [copy, setCopy] = useState<{ source: TFoodEntry[]; date: string; generation: number } | null>(null);
   const yesterday = (previous ?? []).filter((r) => r.date === addDays(date, -1));
-  const generation = useLiveQuery(getDataGeneration, []);
+  const generation = schedule?.generation;
   const [picked, setPicked] = useState<TFoodEntry[] | null>(null);
   const section = params.get("meal") ?? "";
   const toast = useToast();
-  if (!drafts || !rows || marked === undefined || !previous || generation === undefined)
+  if (!drafts || !rows || !schedule || !previous || generation === undefined)
     return <Loading label="food journal" />;
   const library = params.has("library");
+  const status = resolveDay(date, today, rows.length > 0, schedule);
+  const editStatus = () => navigateApp(appHref("/food", { date, log: "status" }), { state: { journal: true } });
   const change = (date: string) => {
     if (parseDateKey(date) && date <= today) navigateApp(appHref("/food", { date }), { replace: true });
   };
@@ -128,11 +132,15 @@ export function FoodJournal() {
                 onChange={(event) => change(event.target.value)}
               />
             </label>
-            {rows.length > 0 && marked !== undefined ? (
-              <DayStatus key={date} date={date} today={today} marked={marked} generation={generation} />
-            ) : (
-              <span />
-            )}
+            <button type="button" className={c.dayStatus} onClick={editStatus} aria-haspopup="dialog">
+              <span
+                className={
+                  status === "Not tracking" ? c.paused : status === "Incomplete" ? c.partial : c.pill
+                }
+              >
+                {status} <Icon name="Down" />
+              </span>
+            </button>
             {date !== today && (
               <Button
                 variant="quiet"
@@ -152,7 +160,14 @@ export function FoodJournal() {
               <Icon name="Right" />
             </Button>
           </div>
-          <FoodSummary date={date} log={() => open("")} />
+          {params.get("log") === "status" && <DayStatus key={"status-" + date} date={date} schedule={schedule} close={close} />}
+          <FoodSummary
+            key={date}
+            date={date}
+            log={() => open("")}
+            schedule={schedule}
+            editStatus={editStatus}
+          />
           {drafts.map((draft) => (
             <Button key={draft.id} variant="soft" onClick={() => open(draft.section, [draft.original])}>
               Resume {draft.original.name} · {formatFullDate(draft.original.date)}

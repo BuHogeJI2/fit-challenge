@@ -1,6 +1,7 @@
 import { formatFullDate } from "../../lib/dates";
 import { Loading } from "../ui/loading";
-import { knownAmount } from "../../lib/nutrition/day-status";
+import { PausedToday } from "./paused-today";
+import { knownAmount, dayMode } from "../../lib/nutrition/day-status";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { getSettings } from "../../lib/db";
@@ -10,19 +11,56 @@ import { Button, Sheet } from "../ui";
 import { foodJournalClasses as c } from "./food-journal.styles";
 import type { IFoodSummaryProps } from "./food-journal.types";
 
-export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
+export function FoodSummary(props: IFoodSummaryProps) {
+  const { date, log, compact = false, schedule, editStatus } = props;
   const rows = useLiveQuery(() => journalOn(date), [date]);
   const settings = useLiveQuery(getSettings, []);
   const [info, show] = useState(false);
   if (!rows || !settings) return <Loading label="nutrition" compact />;
-  const goal = settings.proteinGoal;
+  const mode = dayMode(date, schedule);
+  const paused = mode === "Not tracking";
+  const goal = paused ? null : settings.proteinGoal;
   const { values, remaining, shares } = dailyNutrition(rows, goal);
   const reading = (key: "kcal" | "protein") => {
     const value = values[key] ?? knownAmount(rows, key);
     return displayAmount(value, key === "kcal" ? 0 : 1) + (value !== null && values[key] === null ? "*" : "");
   };
+  if (compact && paused)
+    return (
+      <PausedToday {...props}>
+        {rows.length > 0 && (
+          <>
+            <div className={c.row}>
+              <div>
+                <p className={c.detail}>Recorded calories</p>
+                <strong className={c.metric}>{reading("kcal")} kcal</strong>
+              </div>
+              <div className={c.right}>
+                <p className={c.detail}>Protein</p>
+                <strong className={c.metric}>{reading("protein")} g</strong>
+              </div>
+            </div>
+            <span className={c.small}>Recorded so far · Excluded from averages</span>
+          </>
+        )}
+      </PausedToday>
+    );
+
   return (
     <section className={c.panel}>
+      {!compact && mode !== "Automatic" && (
+        <div className={c.notice}>
+          <div className={c.row}>
+            <strong>{paused ? "Ⅱ Tracking paused" : "ⓘ Partial food log"}</strong>
+            <Button variant="quiet" onClick={editStatus}>
+              Edit status
+            </Button>
+          </div>
+          <span className={c.small}>
+            {paused ? "Excluded from both averages." : "Excluded from Full days averages."}
+          </span>
+        </div>
+      )}
       {compact && (
         <div className={c.row}>
           <h2 className={c.title}>Nutrition</h2>
@@ -37,7 +75,7 @@ export function FoodSummary({ date, log, compact = false }: IFoodSummaryProps) {
         <>
           <div className={c.row}>
             <div>
-              <span className={c.detail}>Calories</span>
+              <span className={c.detail}>{paused ? "Recorded calories" : "Calories"}</span>
               <strong className={c.metric}>{reading("kcal")} kcal</strong>
             </div>
             <div className={c.right}>

@@ -7,7 +7,11 @@ import type {
   TIngredient,
 } from "../../lib/nutrition/food.types";
 
+import type { TFoodSchedule } from "../../lib/db/food-days.repo";
+
 export interface IFoodSummaryProps {
+  schedule: TFoodSchedule;
+  editStatus?: () => void;
   date: string;
   log: () => void;
   compact?: boolean;
@@ -81,9 +85,8 @@ export interface IJournalRowProps {
 
 export interface IDayStatusProps {
   date: string;
-  today: string;
-  marked: boolean;
-  generation: number;
+  schedule: TFoodSchedule;
+  close: () => void;
 }
 
 export interface IPortionSessionProps extends Pick<IFoodLogProps, "close" | "remove" | "restored" | "today"> {

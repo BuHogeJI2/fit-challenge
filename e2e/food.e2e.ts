@@ -111,7 +111,7 @@ test("marked days stay visible across filters, reload and automatic rollover", a
   await expect(page.getByText("Added · 200 ml")).toBeVisible();
   await button(page, "Close").click();
   await button(page, "In progress").click();
-  await page.getByRole("button", { name: /^Incomplete/ }).click();
+  await page.getByRole("radio", { name: /^Incomplete/ }).click();
   await button(page, "Done").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.clock.setFixedTime(new Date(2026, 11, 31, 9));
@@ -123,7 +123,7 @@ test("marked days stay visible across filters, reload and automatic rollover", a
   await expect(page.getByText("6.4 g avg")).toBeVisible();
   await page.getByText(/30.12.2026 · Incomplete/).click();
   await button(page, "Incomplete").click();
-  await page.getByRole("button", { name: /^Automatic/ }).click();
+  await page.getByRole("radio", { name: /^Automatic/ }).click();
   await button(page, "Done").click();
   await expect(button(page, "Included")).toBeVisible();
 });
